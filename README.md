@@ -11,6 +11,8 @@ NADIR Station takes baseband from an SDR or recording on Windows and GNU/Linux. 
 | Satellite | Link | Frequency | Modulation and coding |
 |---|---|---|---|
 | FY-2G / FY-2H | S-VISSR | 1687.5 MHz | BPSK 660 ksym/s, NRZ-M, PN sync |
+| FY-4B | HRIT-II | 1679.000 MHz | DVB-S2 QPSK 6.0 Msym/s, LDPC 8/9 |
+| FY-4C | HRIT | 1679.000 / 1680.000 MHz | DVB-S2 8PSK 4.3 / 5.7 Msym/s, LDPC 3/4 |
 | GK-2A | LRIT | 1692.14 MHz | BPSK 128 ksym/s, Viterbi r=1/2, RS(255,223) |
 | GK-2A | HRIT | 1695.4 MHz | QPSK 3 Msym/s, Viterbi r=1/2, RS(255,223) |
 | ELEKTRO-L | LRIT | 1691.0 MHz | BPSK 294 ksym/s, Viterbi, RS |
@@ -33,6 +35,7 @@ NADIR Station takes baseband from an SDR or recording on Windows and GNU/Linux. 
 ## Products
 
 - FY-2 S-VISSR provides calibrated VIS and IR brightness temperatures, false colour, overlays, regional products and L1B NetCDF export.
+- FY-4 HRIT decodes the DVB-S2 link and saves transport stream data, MPE/IP captures, and session statistics. FY-4B also extracts CADUs and available unencrypted HRIT files. Encrypted records are identified and counted. The FY-4 packets page displays reception and transport statistics.
 - GK-2A LRIT and HRIT provide full-disk imagery and ADD products such as schedules, text and charts. HRIT supports JPEG and JPEG 2000.
 - ELEKTRO-L LRIT and HRIT provide xRIT imagery with wavelet, JPEG and T.4 decompression and L2 composites. The GGAK page shows physical telemetry and space-weather products.
 - GOES GVAR provides visible and infrared products, composites and Block 0 telemetry. GOES SD provides stitched, calibrated scans and L2 processing through `tools/sd_l2.py`.

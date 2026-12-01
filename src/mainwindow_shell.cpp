@@ -1,5 +1,6 @@
 // The window's shell: the navigation rail, the link strip across the top, and page switching.
 #include "mainwindow.h"
+#include "fy4page.h"
 #include "ggakpage.h"
 #include "passpage.h"
 #include "decoderpage.h"
@@ -30,7 +31,7 @@
 
 namespace {
 // Stack positions, in the order the constructor adds the pages.
-enum Page { Live = 0, Images = 1, AddData = 2, System = 3, Telemetry = 4, Settings = 5, Ggak = 6, Globe = 7, Passes = 8, Decoder = 9 };
+enum Page { Live = 0, Images = 1, AddData = 2, System = 3, Telemetry = 4, Settings = 5, Ggak = 6, Globe = 7, Passes = 8, Decoder = 9, Fy4Packets = 10 };
 }
 
 QWidget* MainWindow::makeNavRail() {
@@ -76,6 +77,7 @@ QWidget* MainWindow::makeNavRail() {
     group(QStringLiteral("Receive"));
     item(QStringLiteral("Live"), Live, QStringLiteral("Receiver, spectrum, constellation and decoder state"));
     item(QStringLiteral("Decoder"), Decoder, QStringLiteral("Every stage of the receive chain, live: where data is lost and why"));
+    item(QStringLiteral("FY-4 packets"), Fy4Packets, QStringLiteral("FY-4C / FY-4B HRIT transport stream: PIDs, PSI, MPE / IP flows, CADUs and HRIT files, encryption, latest packets"));
     group(QStringLiteral("Products"));
     item(QStringLiteral("Images"), Images, QStringLiteral("Decoded observations, channels and regional products"));
     item(QStringLiteral("Globe"), Globe, QStringLiteral("GK-2A imagery on a globe, with the AI nowcast"));
@@ -144,6 +146,9 @@ QWidget* MainWindow::makeLinkStrip() {
     satelliteSelector_->addItem(QStringLiteral("MetOp AHRPT · polar · 1701.300 MHz"), 16);
     satelliteSelector_->addItem(QStringLiteral("METEOR HRPT · polar · 1700.000 MHz"), 17);
     satelliteSelector_->addItem(QStringLiteral("GOES SD · GOES-N/O/P · 1676.000 MHz"), 18);
+    satelliteSelector_->addItem(QStringLiteral("FY-4C HRIT · 4.3 MSym/s · 1679.000 MHz"), 19);
+    satelliteSelector_->addItem(QStringLiteral("FY-4C HRIT · 5.7 MSym/s · 1680.000 MHz"), 20);
+    satelliteSelector_->addItem(QStringLiteral("FY-4B HRIT-II · 6.0 MSym/s · 1679.000 MHz"), 21);
     satelliteSelector_->addItem(QStringLiteral("METEOR LRPT · 72 ksym/s · 137.900 MHz"), 22);
     satelliteSelector_->addItem(QStringLiteral("METEOR LRPT · 72 ksym/s · 137.100 MHz"), 23);
     satelliteSelector_->setMinimumWidth(268);
@@ -156,7 +161,9 @@ QWidget* MainWindow::makeLinkStrip() {
         "  GK-2A LRIT 1692.140 MHz · GK-2A HRIT 1695.400 MHz\n"
         "  ELEKTRO-L GGAK 1693.000 MHz (telemetry, 5 kBd PM/BPSK)\n"
         "  ELEKTRO-L LRIT 1691.000 MHz (BPSK 294 ksym/s) · ELEKTRO-L HRIT 1691.000 MHz (OQPSK 1.15 Msym/s)\n"
-        "  GOES GVAR 1685.700 MHz · GOES SD 1676.000 MHz (sensor data: imager 2.6208 Mbit/s + sounder)"));
+        "  GOES GVAR 1685.700 MHz · GOES SD 1676.000 MHz (sensor data: imager 2.6208 Mbit/s + sounder)\n"
+        "  FY-4C HRIT (DVB-S2 8PSK 3/4) 1679.000 MHz 4.3 MSym/s · 1680.000 MHz 5.7 MSym/s\n"
+        "  FY-4B HRIT-II (DVB-S2 QPSK 8/9) 1679.000 MHz 6.0 MSym/s"));
     h->addWidget(satelliteSelector_);
     // The service description the selection sets; shown as the picker's status tip, not as a line.
     satelliteState_ = label(QStringLiteral("Select a satellite · projection locked"), "TopTarget");
@@ -306,6 +313,7 @@ void MainWindow::switchPage(int index) {
     if (systemPage_) systemPage_->setActive(index == System);
     // The decoder page animates only while it is shown; it collects its history either way.
     if (decoderPage_) decoderPage_->setActive(index == Decoder);
+    if (fy4Page_) fy4Page_->setActive(index == Fy4Packets);
     if (index == System) refreshSystemStatus();
     refreshLinkStrip();
 }

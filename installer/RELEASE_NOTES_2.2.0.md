@@ -1,5 +1,6 @@
 # NADIR Station 2.2.0
 
+- **FY-4B / FY-4C HRIT** adds DVB-S2 reception and IQ playback, a live FY-4 packets page, and TS/MPE exports. FY-4B also exports CADUs and available unencrypted HRIT files. Encrypted HRIT files are identified in the packet diagnostics.
 - **METEOR-M LRPT** adds 72 ksym/s OQPSK reception and IQ playback with 137.100 MHz and 137.900 MHz presets, a live constellation, a live MSU-MR preview, and saved channel images. The decoder uses soft Viterbi, differential decoding and Reed–Solomon erasure recovery. Timestamp-aligned channels can also generate a false-colour image, a normalised digital-count difference and a band-validity mask.
 - **GNU/Linux** adds an amd64 DEB for Ubuntu 24.04, a desktop entry and source-build packaging. [Issue #1](https://github.com/AGcovStudio/NadirStation/issues/1)
 - **HackRF** adds independent RF amplifier, LNA and VGA controls. [Issue #5](https://github.com/AGcovStudio/NadirStation/issues/5)

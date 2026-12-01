@@ -122,12 +122,13 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
     const bool acquiring = uptime < kAcquireGraceS;
 
     // ---- which link, and how its stages are built ------------------------------------------------
-    enum class Link { Fy2, Gk2aLrit, Gk2aHrit, ElektroLrit, ElektroHrit, Gvar, GoesSd, Metop, Meteor, MeteorLrpt, Ggak };
+    enum class Link { Fy2, Gk2aLrit, Gk2aHrit, ElektroLrit, ElektroHrit, Gvar, GoesSd, Fy4, Metop, Meteor, MeteorLrpt, Ggak };
     const Link link = isGgak() ? Link::Ggak
                     : isMeteorLrpt() ? Link::MeteorLrpt
                     : isPolar() ? (isMetop() ? Link::Metop : Link::Meteor)
                     : isElektro() ? (isElektroHrit() ? Link::ElektroHrit : Link::ElektroLrit)
                     : isGoesSd() ? Link::GoesSd
+                    : isFy4Hrit() ? Link::Fy4
                     : isGvar() ? Link::Gvar
                     : isHrit() ? Link::Gk2aHrit
                     : isGk2a() ? Link::Gk2aLrit
@@ -150,6 +151,8 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
         snap.chain = QStringLiteral("BPSK 2.111 Msym/s · NRZ-S · block sync · header CRC · soft pixels"); weak = 3.0; good = 6.0; break;
     case Link::GoesSd: snap.link = QStringLiteral("GOES SD");
         snap.chain = QStringLiteral("BPSK 2.6208 Mbit/s · NRZ-M · 14-bit block sync · PN · imager scans + sounder"); weak = 4.0; good = 8.0; break;
+    case Link::Fy4: snap.link = isFy4bHrit() ? QStringLiteral("FY-4B HRIT-II") : QStringLiteral("FY-4C HRIT");
+        snap.chain = QStringLiteral("DVB-S2 8PSK 3/4 · PLHEADER · LDPC (rescue priors) · BCH-less CRC check · TS · MPE"); weak = 6.5; good = 8.0; break;
     case Link::Metop: snap.link = QStringLiteral("MetOp AHRPT");
         snap.chain = QStringLiteral("QPSK 2.33 Msym/s · Viterbi r=3/4 · ASM · RS · AVHRR / MHS / AMSU / IASI"); weak = 4.0; good = 5.5; break;
     case Link::Meteor: snap.link = QStringLiteral("METEOR HRPT");
@@ -238,6 +241,7 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
         carrierErrDeg = meteorLrpt_.carrierErrorRms() * 57.29578; timingErrRms = meteorLrpt_.timingErrorRms(); break;
     case Link::Gvar: carrierMeasure = gvar_ ? gvar_->lockMeasure() : std::nan(""); break;
     case Link::GoesSd: carrierMeasure = goessd_ ? goessd_->lockMeasure() : std::nan(""); break;
+    case Link::Fy4: carrierMeasure = fy4_ ? fy4_->lockMeasure() : std::nan(""); break;
     case Link::Ggak: {
         const auto& g = ggakDemod_.stats();
         carrierFound = g.carrierFound;
@@ -375,6 +379,29 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
         fecWarnAt = 0.05; fecErrorAt = 0.30;
         if (gvar_) fecMetrics << metric(QStringLiteral("Soft blocks"), n0(double(gvar_->softBlocks())), Ok,
                                         QStringLiteral("Blocks whose pixels came from the soft-decision path"));
+        break;
+    }
+    case Link::Fy4: {
+        syncUnit = QStringLiteral("frames");
+        syncCount = fy4_ ? double(fy4_->framesSeen()) : 0.0;
+        syncLocked = fy4_ && fy4_->locked();
+        syncPartial = syncCount > 0;
+        syncDetail = QStringLiteral("PLHEADER (SOF + PLS code) every 21690 symbols");
+        if (fy4_) {
+            syncMetrics << metric(QStringLiteral("PLHEADER"), fy4_->locked() ? QStringLiteral("locked") : QStringLiteral("searching"), fy4_->locked() ? Ok : Error)
+                        << metric(QStringLiteral("Frames"), n0(double(fy4_->framesSeen())))
+                        << metric(QStringLiteral("Fill frames (recognised)"), n0(double(fy4_->framesFill())));
+            fecTitle = QStringLiteral("LDPC 3/4");
+            fecDetail = QStringLiteral("Min-sum LDPC; failed frames retried with cross-frame and null-fill priors; BBHEADER CRC-8 decides");
+            fecUnit = QStringLiteral("frames");
+            fecPassed = double(fy4_->framesDecoded());
+            fecRejected = double(fy4_->framesFailed());
+            fecWarnAt = 0.10; fecErrorAt = 0.50;
+            fecMetrics << metric(QStringLiteral("Decoded directly"), n0(double(fy4_->framesDirect())))
+                       << metric(QStringLiteral("Rescued"), n0(double(fy4_->framesRescued())))
+                       << metric(QStringLiteral("Dropped (CPU)"), n0(double(fy4_->framesDropped())), fy4_->framesDropped() > 0 ? Warn : Ok,
+                                 QStringLiteral("Frames not decoded because the decoder threads were busy"));
+        }
         break;
     }
     case Link::GoesSd: {
@@ -662,6 +689,21 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
                    : h == Warn ? QStringLiteral("The image assembler is falling behind.") : QStringLiteral("Scan lines assembling.");
             break;
         }
+        case Link::Fy4: {
+            st.detail = QStringLiteral("BBFRAMEs → TS packets → PSI / MPE sections");
+            st.unit = QStringLiteral("packets");
+            if (fy4_) {
+                const double pk = double(fy4_->tsPackets());
+                st.passed = pk;
+                st.headline = n0(pk);
+                st.caption = QStringLiteral("TS packets");
+                h = pk > 0 ? Ok : Idle;
+                st.metrics << metric(QStringLiteral("Data PID packets"), n0(double(fy4_->dataPackets())))
+                           << metric(QStringLiteral("IP datagrams"), n0(double(fy4_->ipDatagrams())));
+                st.why = h == Idle ? QStringLiteral("No TS packet yet.") : QStringLiteral("Transport stream arriving; see the FY-4C packets page.");
+            }
+            break;
+        }
         case Link::GoesSd: {
             st.detail = QStringLiteral("Blocks → imager scans + sounder frames");
             st.unit = QStringLiteral("scans");
@@ -760,6 +802,8 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
             break;
         case Link::Gvar: files = gvar_ ? double(gvar_->linesStored()) : 0.0; what = QStringLiteral("lines");
             st.detail = QStringLiteral("Imager sectors, live view"); break;
+        case Link::Fy4: files = fy4_ ? double(fy4_->ipDatagrams()) : 0.0; what = QStringLiteral("IP datagrams");
+            st.detail = QStringLiteral("FY4C_HRIT.ts, FY4C_HRIT_MPE.pcap, session JSON"); break;
         case Link::GoesSd: files = goessd_ ? double(goessd_->scans()) : 0.0; what = QStringLiteral("scans");
             st.detail = QStringLiteral("Imager pictures, sounder frames"); break;
         case Link::MeteorLrpt: files = double(meteorLrptImages_.segments()); what = QStringLiteral("segments");

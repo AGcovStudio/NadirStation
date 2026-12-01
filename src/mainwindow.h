@@ -186,6 +186,7 @@ private:
     class PassPage* passPage_ = nullptr;
     // Every stage of the receive chain, live (decoderpage.*).
     class DecoderPage* decoderPage_ = nullptr;
+    class Fy4HritPage* fy4Page_ = nullptr;
     QDoubleSpinBox* stationLat_ = nullptr;
     QDoubleSpinBox* stationLon_ = nullptr;
     QDoubleSpinBox* stationAlt_ = nullptr;

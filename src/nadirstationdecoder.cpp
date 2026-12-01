@@ -404,6 +404,7 @@ bool savePng(const QImage& image, const QString& path) {
 NadirStationDecoder::NadirStationDecoder(QObject* parent) : QObject(parent) {
     recentLines_.reserve(SVISSR_SCAN_LINES + 32);
     qRegisterMetaType<nadirstation::diag::Snapshot>("nadirstation::diag::Snapshot");
+    qRegisterMetaType<nadirstation::fy4hrit::Snapshot>("nadirstation::fy4hrit::Snapshot");
     // Every link reports its symbol SNR through this signal; the Decoder page's demodulator stage
     // reads the last value from here instead of each link keeping a copy for it.
     connect(this, &NadirStationDecoder::demodSnrMetricsReady, this,
@@ -412,11 +413,12 @@ NadirStationDecoder::NadirStationDecoder(QObject* parent) : QObject(parent) {
     ingressTimer_->setInterval(5);
     ingressTimer_->setTimerType(Qt::PreciseTimer);
     connect(ingressTimer_, &QTimer::timeout, this, [this]{
-        if(!((isHrit()||isGvar()||isGoesSd()||isElektroHrit()||isPolar()) && hritDspRunningNow())) drainQueuedSamplesLimited(8);
+        if(!((isHrit()||isGvar()||isGoesSd()||isFy4Hrit()||isElektroHrit()||isPolar()) && hritDspRunningNow())) drainQueuedSamplesLimited(8);
         if(isHrit())publishHritPreview();
         if(isElektro())publishElektro();
         if(isGvar())publishGvarUpdates();
         if(isGoesSd())publishGoesSdUpdates();
+        if(isFy4Hrit())publishFy4Updates();
     });
 }
 
@@ -453,6 +455,16 @@ void NadirStationDecoder::configurePsk() {
         } : nadirstation::goessd::Engine::FrameSink{});
         goessd_->configure(sampleRate_);
         goessd_->reset();
+    }
+    if(isFy4Hrit()){
+        // FY-4C HRIT: DVB-S2 receiver with its own matched filter, PLHEADER tracking and LDPC (fy4hrit.h).
+        // FY-4B HRIT-II (6 MSym/s, QPSK 8/9) has its own engine (fy4bhrit.h); the two share one interface
+        const bool wantB=isFy4bHrit();
+        if(fy4_ && (fy4_->linkName()==QStringLiteral("FY-4B HRIT-II"))!=wantB) fy4_.reset();
+        if(!fy4_){ if(wantB) fy4_=std::make_unique<nadirstation::fy4bhrit::Engine>(); else fy4_=std::make_unique<nadirstation::fy4hrit::Engine>(); }
+        fy4_->setOutputRoot(outputRoot_);
+        fy4_->configure(sampleRate_,symbolRate_);
+        fy4LastSnapshotMs_=0;
     }
     // HRIT runs on its own QPSK demodulator (polyphase matched filter, works from 1.5 samples a
     // symbol); see processHritSamples().
@@ -583,7 +595,7 @@ void NadirStationDecoder::beginObservation() {
     // (the engines create that folder when something is saved). A session folder made here would only stay empty.
     const QString folder = spacecraftFolder();
     // MetOp / METEOR passes go to <root>/<MetOp|METEOR>/<AHRPT|HRPT>_<first line time>/ (finalizePolarPass).
-    const bool ownsItsFolders = folder == QStringLiteral("GK-2A HRIT") || folder == QStringLiteral("GOES GVAR") || folder == QStringLiteral("GOES SD") || isPolar();
+    const bool ownsItsFolders = folder == QStringLiteral("GK-2A HRIT") || folder == QStringLiteral("GOES GVAR") || folder == QStringLiteral("GOES SD") || folder == QStringLiteral("FY-4C HRIT") || folder == QStringLiteral("FY-4B HRIT") || isPolar();
     if (!ownsItsFolders) {
         QDir().mkpath(spacecraftDir);
         QDir().mkpath(sessionDir_);
@@ -679,6 +691,7 @@ void NadirStationDecoder::resetDecoderState() {
     hritDemod_.reset();
     if(gvar_&&isGvar())gvar_->reset();
     if(goessd_&&isGoesSd())goessd_->reset();
+    if(fy4_&&isFy4Hrit())fy4_->reset();
     resetGgak();
     elektroLrit_.reset();
     elektroLrit_.setRescueEnabled(true);
@@ -729,7 +742,7 @@ void NadirStationDecoder::setEnabledImpl(bool enabled) {
         resetDecoderState();
         beginObservation();
             enabled_ = true;
-        if (isHrit() || isGvar() || isGoesSd() || isElektroHrit() || isPolar()) startHritDsp();
+        if (isHrit() || isGvar() || isGoesSd() || isFy4Hrit() || isElektroHrit() || isPolar()) startHritDsp();
         if (ingressTimer_ && !ingressTimer_->isActive()) ingressTimer_->start();
         nadirstation::log::write(QStringLiteral(
             "Decoder enabled; inputRate=%1 decimation=%2 demodRate=%3 samples/symbol=%4")
@@ -748,7 +761,9 @@ void NadirStationDecoder::setEnabledImpl(bool enabled) {
                 ? QStringLiteral("ELEKTRO-L HRIT: OQPSK 1.15 Msym/s, soft-decision Viterbi + RS, waiting for CADUs…")
                 : QStringLiteral("ELEKTRO-L LRIT: BPSK 294 ksym/s, soft-decision Viterbi + RS, waiting for CADUs…"));
         else
-        emit statusMessage(isGoesSd() ? QStringLiteral("GOES SD: imager 2.6208 Mbit/s + sounder 40 kbit/s, soft-decision, waiting for sync…")
+        emit statusMessage(isFy4bHrit() ? QStringLiteral("FY-4B HRIT-II: DVB-S2 QPSK 8/9 6.0 MSym/s, LDPC soft decoding with structure priors, waiting for PLHEADER…")
+                           : isFy4Hrit() ? QStringLiteral("FY-4C HRIT: DVB-S2 8PSK 3/4 %1 MSym/s, LDPC soft decoding with rescue, waiting for PLHEADER…").arg(symbolRate_ / 1e6, 0, 'f', 1)
+                           : isGoesSd() ? QStringLiteral("GOES SD: imager 2.6208 Mbit/s + sounder 40 kbit/s, soft-decision, waiting for sync…")
                            : isGvar() ? QStringLiteral("GOES GVAR: BPSK 2.111 Msym/s, soft-decision block sync + soft pixel recovery, waiting for GVAR sync…")
                            : isHrit() ? QStringLiteral("GK-2A HRIT: QPSK 3 Msym/s, soft-decision decoding, waiting for CADUs / VIS segments…") : QStringLiteral("FY-2G S-VISSR: 660 kbit/s BPSK→NRZ-M, waiting for S-VISSR PN sync…"));
         return;
@@ -878,6 +893,11 @@ void NadirStationDecoder::processSamplesCore(const std::shared_ptr<std::vector<s
         gk2aStreamMs_ = static_cast<qint64>(std::llround(gk2aStreamMsExact_));
     }
 
+    if(isFy4Hrit()) {
+        try { processFy4Samples(*samples); }
+        catch(const std::exception& e){ emit statusMessage(QStringLiteral("%1 error: %2").arg(fy4_ ? fy4_->linkName() : QStringLiteral("FY-4 HRIT"), QString::fromUtf8(e.what()))); }
+        return;
+    }
     if (isMeteorLrpt()) {
         processMeteorLrpt(*samples);
         return;
@@ -3876,6 +3896,11 @@ void NadirStationDecoder::finishDecoding() {
     if(isGoesSd()) {
         drainQueuedSamples();
         finalizeGoesSdObservation();
+        return;
+    }
+    if(isFy4Hrit()) {
+        drainQueuedSamples();
+        finalizeFy4Observation();
         return;
     }
     if(isGvar()) {

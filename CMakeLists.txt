@@ -61,6 +61,7 @@ set(SOURCES
     src/mainwindow_images.cpp
     src/mainwindow_add.cpp
     src/mainwindow_settings.cpp
+    src/fy4page.cpp src/fy4page.h
     src/spectrumwidget.cpp
     src/constellationwidget.cpp
     src/imageview.cpp
@@ -587,17 +588,25 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
         endif()
     endforeach()
 endif()
+add_library(nadir_fy4 STATIC
+    src/fy4hrit.cpp src/fy4hrit.h src/fy4hrit_ldpc34.inc
+    src/fy4bhrit.cpp src/fy4bhrit.h src/fy4bhrit_ldpc89.inc)
+target_link_libraries(nadir_fy4 PUBLIC Qt6::Core)
+add_executable(NadirStation_Fy4HritFile tools/fy4_hrit_file.cpp)
+target_link_libraries(NadirStation_Fy4HritFile PRIVATE nadir_fy4)
+
 get_property(nadir_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
 foreach(nadir_target IN LISTS nadir_targets)
     get_target_property(nadir_sources ${nadir_target} SOURCES)
     if("src/nadirstationdecoder.cpp" IN_LIST nadir_sources)
         target_sources(${nadir_target} PRIVATE src/nadirstationhrit.cpp
             src/gvarengine.cpp src/nadirstationgvar.cpp src/goessd.cpp src/goessd.h src/nadirstationgoessd.cpp src/nadirstationelektro.cpp src/nadirstationdiag.cpp src/pipelinediag.h
-            src/polarhrpt.cpp src/polarhrpt.h src/meteorlrpt.cpp src/meteorlrpt.h src/nadirstationframes.cpp src/polarinstruments.cpp src/polarinstruments.h src/ascatl2.cpp src/ascatl2.h src/geomap.cpp src/geomap.h src/metopmaps.cpp src/nadirstationpolar.cpp src/snrmeter.h)
+            src/polarhrpt.cpp src/polarhrpt.h src/meteorlrpt.cpp src/meteorlrpt.h src/nadirstationframes.cpp src/polarinstruments.cpp src/polarinstruments.h src/ascatl2.cpp src/ascatl2.h src/geomap.cpp src/geomap.h src/metopmaps.cpp src/nadirstationpolar.cpp src/snrmeter.h
+            src/nadirstationfy4.cpp)
         if(NOT "src/passpredict.cpp" IN_LIST nadir_sources)
             target_sources(${nadir_target} PRIVATE src/passpredict.cpp src/passpredict.h)
         endif()
-        target_link_libraries(${nadir_target} PRIVATE nadir_hrit nadir_elektro nadirstation_sgp4)
+        target_link_libraries(${nadir_target} PRIVATE nadir_hrit nadir_elektro nadir_fy4 nadirstation_sgp4)
     endif()
 endforeach()
 add_executable(NadirStation_HritTest tools/gk2a_hrit_test.cpp

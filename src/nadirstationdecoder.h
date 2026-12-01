@@ -41,6 +41,8 @@
 
 namespace nadirstation::gvar { class Engine; }
 namespace nadirstation::goessd { class Engine; }
+#include "fy4hrit.h"
+#include "fy4bhrit.h"
 class NadirStationDecoder : public QObject {
     Q_OBJECT
 public:
@@ -130,6 +132,8 @@ signals:
     // The whole receive chain, stage by stage, about four times a second while samples flow
     // (built in nadirstationdiag.cpp, shown on the Decoder page).
     void pipelineSnapshot(const nadirstation::diag::Snapshot& snapshot);
+    // FY-4C HRIT packet page (fy4page.h), about twice a second while that link decodes.
+    void fy4Snapshot(const nadirstation::fy4hrit::Snapshot& snapshot);
 
 private:
     struct DeframedFrame {
@@ -525,6 +529,14 @@ private:
     void finalizeGoesSdObservation();
     uint64_t goesSdLastSyncs_ = 0;
     qint64 goesSdLastSyncMs_ = 0;
+    // FY-4C HRIT (DVB-S2 8PSK 3/4): 4.3 MSym/s at 1679.000 MHz or 5.7 MSym/s at 1680.000 MHz, fy4hrit.h
+    bool isFy4Hrit() const { return std::fabs(symbolRate_-4300000.0)<1.0 || std::fabs(symbolRate_-5700000.0)<1.0 || isFy4bHrit(); }
+    bool isFy4bHrit() const { return std::fabs(symbolRate_-6000000.0)<1.0; }   // FY-4B HRIT-II, QPSK 8/9
+    std::unique_ptr<nadirstation::fy4hrit::IEngine> fy4_;
+    void processFy4Samples(const std::vector<std::complex<float>>& iq);
+    void publishFy4Updates();
+    void finalizeFy4Observation();
+    qint64 fy4LastSnapshotMs_ = 0;
     nadirstation::gk2a::HritDecoder hritDecoder_;
     // HRIT has its own QPSK demodulator; pskDemod_ stays the BPSK one for FY-2 / LRIT. Loop
     // bandwidths are the ones the HRIT simulation settled on (2026-11-01): a carrier loop at

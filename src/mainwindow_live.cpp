@@ -647,6 +647,8 @@ QString modulationOf(int sat) {
     case 16: return QStringLiteral("QPSK");
     case 17: return QStringLiteral("PM · Manchester");
     case 18: return QStringLiteral("BPSK · NRZ-M (I imager / Q sounder)");
+    case 19: case 20: return QStringLiteral("DVB-S2 8PSK 3/4 (LDPC)");
+    case 21: return QStringLiteral("DVB-S2 QPSK 8/9 (LDPC)");
     case 22: case 23: return QStringLiteral("OQPSK · NRZ-M");
     default: return QStringLiteral("—");
     }
@@ -656,6 +658,7 @@ double symbolRateOf(int sat) {
          : sat == 12 ? 3000000.0 : sat == 13 ? 2111360.0
          : sat == 14 ? 294000.0 : sat == 15 ? 1150000.0
          : sat == 16 ? 2333333.0 : sat == 17 ? 665400.0 : sat == 18 ? 2620800.0
+         : sat == 19 ? 4300000.0 : sat == 20 ? 5700000.0 : sat == 21 ? 6000000.0
          : (sat == 22 || sat == 23) ? nadirstation::meteor::kSymbolRate : 0.0;
 }
 }

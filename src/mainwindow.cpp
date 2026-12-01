@@ -4,6 +4,7 @@
 #include "snrtrend.h"
 #include "mainwindow_common.h"
 #include "decoderpage.h"
+#include "fy4page.h"
 #include <QApplication>
 #include <QStandardItemModel>
 #include <utility>
@@ -64,6 +65,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     decoderPage_ = new DecoderPage;
     stack_->addWidget(decoderPage_);   // 9
     connect(decoder_.get(), &NadirStationDecoder::pipelineSnapshot, decoderPage_, &DecoderPage::setSnapshot, Qt::QueuedConnection);
+    fy4Page_ = new Fy4HritPage;
+    stack_->addWidget(fy4Page_);   // 10
+    connect(decoder_.get(), &NadirStationDecoder::fy4Snapshot, fy4Page_, &Fy4HritPage::setSnapshot, Qt::QueuedConnection);
     // Space weather is a view of the GGAK data, so it is the first tab of the GGAK page.
     spaceWeatherPage_ = new SpaceWeatherPage;
     spaceWeatherPage_->setDataRoot(outputRootPath_);
@@ -524,6 +528,24 @@ void MainWindow::applySatelliteSelection() {
         satelliteSelected_ = true;
         presetMHz = 1676.000;
         satelliteState_->setText(QStringLiteral("GOES SD · imager 2.6208 Mbit/s + sounder 40 kbit/s · raw detector data"));
+    } else if (satelliteId == 19 || satelliteId == 20) {
+        // FY-4C HRIT: DVB-S2, 8PSK 3/4, normal frames without pilots, one transport stream (PSI + MPE
+        // data on PID 0x0BB9, null packets as fill). Two carriers were seen on 2026-11-28, overlapping
+        // in frequency; a dish pointed so that the other one is suppressed is needed (fy4hrit.h).
+        selectedSatelliteName_ = QStringLiteral("FY-4C HRIT");
+        selectedSatelliteLongitudeDeg_ = 133.0;
+        satelliteSelected_ = true;
+        presetMHz = satelliteId == 19 ? 1679.000 : 1680.000;
+        satelliteState_->setText(satelliteId == 19 ? QStringLiteral("FY-4C HRIT · DVB-S2 8PSK 3/4 · 4.3 MSym/s")
+                                                   : QStringLiteral("FY-4C HRIT · DVB-S2 8PSK 3/4 · 5.7 MSym/s"));
+    } else if (satelliteId == 21) {
+        // FY-4B HRIT-II: DVB-S2 QPSK 8/9, 6 MSym/s at 1679 MHz (LHCP), normal frames without pilots;
+        // MPE / UDP / CADU / CCSDS packets / HRIT files, AGRI channel 12 unencrypted (fy4bhrit.h).
+        selectedSatelliteName_ = QStringLiteral("FY-4B HRIT");
+        selectedSatelliteLongitudeDeg_ = 105.0;
+        satelliteSelected_ = true;
+        presetMHz = 1679.000;
+        satelliteState_->setText(QStringLiteral("FY-4B HRIT-II · DVB-S2 QPSK 8/9 · 6.0 MSym/s"));
     } else if (satelliteId == 14 || satelliteId == 15) {
         // ELEKTRO-L xRIT at 1691 MHz: LRIT BPSK 294 ksym/s or HRIT OQPSK 1.15 Msym/s (SatDump's
         // Elektro_Arktika pipelines). The sub-satellite point comes from the image navigation header.
@@ -571,6 +593,8 @@ void MainWindow::applySatelliteSelection() {
     if (snrMeter_) {
         const std::pair<float, float> z =
               satelliteId == 18 ? std::pair{4.0f, 8.0f}   // GOES SD: needs ~9 dB for clean pictures; soft decoding works below
+            : (satelliteId == 19 || satelliteId == 20) ? std::pair{6.5f, 8.0f}   // FY-4C HRIT: 7.9 dB per frame; fill priors rescue from ~6.5
+            : satelliteId == 21 ? std::pair{5.5f, 6.5f}   // FY-4B HRIT-II QPSK 8/9: ~21% of frames at 5.7 dB, all at ~6.5
             : satelliteId == 13 ? std::pair{3.0f, 6.0f}   // GVAR: red < 3, amber < 6, green < 10, teal above
             : (satelliteId == 8 || satelliteId == 9) ? std::pair{1.5f, 4.0f}
             : satelliteId == 10 ? std::pair{1.0f, 4.0f}
@@ -605,6 +629,7 @@ void MainWindow::applySatelliteSelection() {
                                  : satelliteId == 10 ? 128000.0
                                  : satelliteId == 11 ? 5000.0 : satelliteId == 12 ? 3000000.0
                                  : satelliteId == 13 ? 2111360.0 : satelliteId == 18 ? 2620800.0
+                                 : satelliteId == 19 ? 4300000.0 : satelliteId == 20 ? 5700000.0 : satelliteId == 21 ? 6000000.0
                                  : satelliteId == 14 ? 294000.0 : satelliteId == 15 ? 1150000.0
                                  : satelliteId == 16 ? 2333333.0 : satelliteId == 17 ? 665400.0
                                  : (satelliteId == 22 || satelliteId == 23) ? nadirstation::meteor::kSymbolRate : 0.0;
@@ -641,6 +666,14 @@ void MainWindow::applySatelliteSelection() {
     if (satelliteId == 10 || satelliteId == 11) {
         setBandwidthPreset(1000000);
     }
+    if (satelliteId == 19 || satelliteId == 20) {
+        // 4.3 MSym/s x 1.35 = 5.8 MHz, 5.7 MSym/s x 1.35 = 7.7 MHz: 8 MS/s holds either.
+        if (sampleRate_) sampleRate_->setCurrentText(QStringLiteral("8.000 MS/s"));
+    }
+    if (satelliteId == 21) {
+        // 6 MSym/s x 1.35 = 8.1 MHz: 10 MS/s.
+        if (sampleRate_) sampleRate_->setCurrentText(QStringLiteral("10.000 MS/s"));
+    }
     if (satelliteId == 16) {
         // 2.33 Msym/s with roll-off 0.5 occupies 3.5 MHz, and the Doppler moves it +-40 kHz.
         if (sampleRate_) sampleRate_->setCurrentText(QStringLiteral("6.000 MS/s"));
@@ -664,7 +697,7 @@ void MainWindow::applySatelliteSelection() {
     // service here specifies. The PLL bandwidth is the BPSK carrier loop; GK-2A HRIT runs its own QPSK
     // demodulator with fixed loops (carrier 0.0003, timing 0.0002), so the box shows that and is locked.
     {
-        const bool hrit = satelliteId == 12 || satelliteId == 15 || satelliteId == 16 || satelliteId == 17 || satelliteId == 22 || satelliteId == 23;
+        const bool hrit = satelliteId == 12 || satelliteId == 15 || satelliteId == 16 || satelliteId == 17 || (satelliteId >= 19 && satelliteId <= 21) || satelliteId == 22 || satelliteId == 23;
         // ELEKTRO-L LRIT: a narrower carrier loop than the BPSK default, 0.005 against 0.020, passed
         // 53 % against 44 % and 62 % against 54 % of CADUs on the two LRIT recordings at the same
         // noise (and the same 637 / 635 frames over a 40 s span with a carrier jump in it).
@@ -679,7 +712,8 @@ void MainWindow::applySatelliteSelection() {
         // ELEKTRO-L LRIT's spectrum is the same shape, and 0.80 beats 0.50 there as well (at the same
         // noise 98 % against 92 % and 98 % against 88 % of CADUs on the two LRIT recordings).
         // Everything else here is shaped with roll-off 0.5.
-        if (rrcAlpha_) rrcAlpha_->setCurrentText(satelliteId == 15 ? QStringLiteral("0.85")
+        if (rrcAlpha_) rrcAlpha_->setCurrentText((satelliteId >= 19 && satelliteId <= 21) ? QStringLiteral("0.35")
+                                                 : satelliteId == 15 ? QStringLiteral("0.85")
                                                  : satelliteId == 14 ? QStringLiteral("0.80")
                                                  : (satelliteId == 22 || satelliteId == 23) ? QStringLiteral("0.60") : QStringLiteral("0.50"));
         if (rrcAlpha_) rrcAlpha_->setEnabled(satelliteId != 22 && satelliteId != 23);
@@ -707,6 +741,9 @@ void MainWindow::applySatelliteSelection() {
                               : satelliteId == 15 ? QStringLiteral("ELEKTRO-L HRIT")
                               : satelliteId == 14 ? QStringLiteral("ELEKTRO-L LRIT")
                               : satelliteId == 18 ? QStringLiteral("GOES SD")
+                              : satelliteId == 19 ? QStringLiteral("FY-4C HRIT 4.3 MSym/s")
+                              : satelliteId == 20 ? QStringLiteral("FY-4C HRIT 5.7 MSym/s")
+                              : satelliteId == 21 ? QStringLiteral("FY-4B HRIT-II 6.0 MSym/s")
                               : satelliteId == 13 ? QStringLiteral("GOES GVAR")
                               : satelliteId == 12 ? QStringLiteral("GK-2A HRIT")
                               : satelliteId == 11 ? QStringLiteral("ELEKTRO-L GGAK")
@@ -737,6 +774,12 @@ void MainWindow::applySatelliteSelection() {
         else if (satelliteId == 14)
             constellation_->setAnnotation(QStringLiteral("Constellation · ELEKTRO-L LRIT BPSK"),
                                           QStringLiteral("Re axis · 2 clusters · polarity resolved"));
+        else if (satelliteId == 21)
+            constellation_->setAnnotation(QStringLiteral("Constellation · FY-4B HRIT-II QPSK (DVB-S2)"),
+                                          QStringLiteral("Payload symbols after PL descrambling · carrier from the PLHEADERs and the 4th power"));
+        else if (satelliteId == 19 || satelliteId == 20)
+            constellation_->setAnnotation(QStringLiteral("Constellation · FY-4C HRIT 8PSK (DVB-S2)"),
+                                          QStringLiteral("Payload symbols after PL descrambling · carrier from the PLHEADERs"));
         else if (satelliteId == 18)
             constellation_->setAnnotation(QStringLiteral("Constellation · GOES SD imager BPSK (NRZ-M, 2.6208 Mbit/s)"),
                                           QStringLiteral("Re axis · 2 clusters · near threshold, soft decisions"));
@@ -773,6 +816,10 @@ void MainWindow::applySatelliteSelection() {
             ? QStringLiteral("IQ → RRC 0.85 → offset-Q Gardner → QPSK Costas → soft Viterbi → RS → xRIT → JPEG → channels")
             : satelliteId == 14
             ? QStringLiteral("IQ → RRC 0.8 → Gardner → BPSK Costas → soft Viterbi → RS → xRIT → JPEG → channels")
+            : satelliteId == 21
+            ? QStringLiteral("IQ → RRC 0.35 → PLHEADER acquisition/tracking → 4th-power carrier → PL descramble → QPSK LLR → LDPC 8/9 (+ structure priors) → BBFRAME → TS → MPE → UDP → CADU → CCSDS packets → HRIT files")
+            : (satelliteId == 19 || satelliteId == 20)
+            ? QStringLiteral("IQ → RRC 0.35 → PLHEADER acquisition/tracking → carrier between headers → PL descramble → 8PSK LLR → LDPC 3/4 (+ fill priors) → BBFRAME → TS → PSI / MPE → pcap")
             : satelliteId == 18
             ? QStringLiteral("IQ → RRC → timing → BPSK Costas → soft NRZ-M → PN sync (14 bit) → dewhiten → soft bit-plane vote → scan split / direction → detector images + sounder")
             : satelliteId == 13
@@ -796,6 +843,8 @@ void MainWindow::applySatelliteSelection() {
 int MainWindow::satelliteIdFromName(const QString& text) {
     if (text.contains(QStringLiteral("GK-2A HRIT"))) return 12;
     if (text.contains(QStringLiteral("GOES SD"))) return 18;
+    if (text.contains(QStringLiteral("FY-4B HRIT"))) return 21;
+    if (text.contains(QStringLiteral("FY-4C HRIT"))) return text.contains(QStringLiteral("5.7")) ? 20 : 19;
     if (text.contains(QStringLiteral("GOES GVAR"))) return 13;
     if (text.contains(QStringLiteral("ELEKTRO-L LRIT"), Qt::CaseInsensitive)) return 14;
     if (text.contains(QStringLiteral("ELEKTRO-L HRIT"), Qt::CaseInsensitive)) return 15;
@@ -1317,6 +1366,13 @@ QString MainWindow::selectSatelliteForFile(const QString& path) {
         else if (std::fabs(mhz - 1700.0) < 0.15) sat = QStringLiteral("METEOR HRPT");
         else if (std::fabs(mhz - 1685.7) < 0.3) sat = QStringLiteral("GOES GVAR");
         else if (std::fabs(mhz - 1676.0) < 0.3) sat = QStringLiteral("GOES SD");
+        else if (std::fabs(mhz - 1679.0) < 0.05) {
+            // FY-4C HRIT 4.3 MSym/s and FY-4B HRIT-II 6 MSym/s share 1679 MHz: FY-4B needs more than
+            // 8.1 MHz of sampling, so a recording at 9.5 MS/s or more is taken as FY-4B
+            static const QRegularExpression spsRx(QStringLiteral("([0-9]{6,9})\\s*SPS"), QRegularExpression::CaseInsensitiveOption);
+            const auto sm = spsRx.match(QFileInfo(path).fileName());
+            sat = sm.hasMatch() && sm.captured(1).toDouble() >= 9.5e6 ? QStringLiteral("FY-4B HRIT") : QStringLiteral("FY-4C HRIT · 4.3");
+        }
         if (!sat.isEmpty() && satelliteSelector_ && !satelliteSelector_->currentText().contains(sat, Qt::CaseInsensitive)) {
             selectSatelliteByName(sat);
             note += QStringLiteral(" · %1 MHz in the name, satellite set to %2").arg(mhz, 0, 'f', 3).arg(sat);
