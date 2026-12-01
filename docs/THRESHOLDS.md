@@ -1,23 +1,18 @@
-# 解码门限实测 · Measured decoding thresholds
+# Measured decoding thresholds
 
-## 方法
+## Method
 
-每条链路先生成一段**无噪声的合成基带**，格式与真实下行一致：CCSDS 链路是 CADU、RS(255,223) 双基、I=4 交织、CCSDS 加扰、K=7 卷积码和 RRC 成形（MetOp 为 3/4 删余）；FY-2 是完整的 S-VISSR 帧，包括 PN 前导、12 个扇区、CRC-16、填充区和 NRZ-M。信号带少量载波频偏、随机载波相位和随机符号定时偏移。
+Each test starts with noise-free simulated IQ in the downlink format. The CCSDS tests use CADUs, dual-basis RS(255,223), depth-4 interleaving, CCSDS randomisation, a K=7 convolutional code and RRC pulse shaping. MetOp uses puncturing at rate 3/4. The FY-2 test uses full S-VISSR frames with the PN preamble, 12 sectors, CRC-16, filler and NRZ-M. The generator adds a small carrier frequency offset and randomises carrier phase and symbol timing.
 
-然后按 Es/N0 逐档加入白噪声。原信号本身不含噪声，所以每一档的 Es/N0 是精确值，不需要从频谱估计。每一档生成一份 16 位 IQ 文件，同一份文件分别交给两个解码器：
-- NadirStation：`tools/threshold_probe.cpp`，内部就是程序本身的解码器；
-- 一个逐级硬判决的传统解码方案。
+The generator adds white noise at each specified Es/N₀ and writes 16-bit IQ. Both NADIR Station (`tools/threshold_probe.cpp`) and the conventional hard-decision receiver process the same file.
 
-**成功率**：数通过完整性校验的帧。
-- CCSDS 链路：NadirStation 数 Reed-Solomon 校验通过的帧；传统方案的输出逐帧与发送内容比对，数据完全一致才算。
-- S-VISSR：数帧被接受的次数，判据是 DOC 扇区标识正确，并且至少 4 个扇区标识正确（每个最多错 2 位）。传统方案的帧用这条判据在输出里数；NadirStation 用程序自己的接受计数。
-- 两个解码器各自除以自己在无噪声文件上的帧数。
+- For CCSDS, NADIR Station counts frames that pass Reed–Solomon. The conventional receiver's output is compared byte for byte with the transmitted frames.
+- For S-VISSR, an accepted frame has a valid DOC identifier and at least four valid sector identifiers, with up to two bit errors per identifier. Both receivers use this acceptance criterion.
+- Each receiver's count is divided by its own count on the noise-free file. The threshold is the Es/N₀ where recovery falls below 99%, linearly interpolated between the adjacent measurements.
 
-**门限**：成功率跌破 99% 时的 Es/N0，在相邻两档之间线性插值。数值越低，说明能解越弱的信号。
+## Results
 
-## 结果
-
-| 链路 | NadirStation 门限 | 传统硬判决方案门限 | 差值 |
+| Downlink | NADIR Station threshold | Conventional threshold | Improvement |
 |---|---|---|---|
 | GK-2A LRIT | -1.5 dB | 1.6 dB | +3.2 dB |
 | ELEKTRO-L LRIT | -1.6 dB | 1.4 dB | +2.9 dB |
@@ -26,15 +21,15 @@
 | ELEKTRO-L HRIT | 1.5 dB | 2.9 dB | +1.4 dB |
 | FY-2G S-VISSR | -7.6 dB | 4.7 dB | +12.3 dB |
 
-MetOp AHRPT 的合成流按真实下行的格式生成：3/4 删余，G2 输出取反。用同一台接收机录下的真实 MetOp 录音核对过，两个解码器都能解这种格式。
+The simulated MetOp AHRPT stream uses the downlink's 3/4 puncturing and inverted G2 output. Both decoders recovered frames in this format from a recording made on the same receiver.
 
-`≤` 表示测到最低一档时成功率仍在 99% 以上，真实门限只会更低。
+`≤` means the frame recovery rate stayed above 99% at the lowest SNR tested.
 
-## 逐档数据
+## Measurements by SNR
 
-### GK-2A LRIT（共发 236 帧）
+### GK-2A LRIT (236 transmitted frames)
 
-| Es/N0 (dB) | NadirStation | 传统硬判决方案 |
+| Es/N0 (dB) | NadirStation | Conventional decoder |
 |---|---|---|
 | 3.00 | 100.0% | 100.0% |
 | 2.00 | 100.0% | 100.0% |
@@ -51,9 +46,9 @@ MetOp AHRPT 的合成流按真实下行的格式生成：3/4 删余，G2 输出�
 | -2.50 | 0.0% | 0.0% |
 | -3.50 | 0.0% | 0.0% |
 
-### ELEKTRO-L LRIT（共发 360 帧）
+### ELEKTRO-L LRIT (360 transmitted frames)
 
-| Es/N0 (dB) | NadirStation | 传统硬判决方案 |
+| Es/N0 (dB) | NadirStation | Conventional decoder |
 |---|---|---|
 | 3.00 | 100.0% | 99.7% |
 | 2.00 | 100.0% | 99.7% |
@@ -70,9 +65,9 @@ MetOp AHRPT 的合成流按真实下行的格式生成：3/4 删余，G2 输出�
 | -2.50 | 0.0% | 0.0% |
 | -3.50 | 0.0% | 0.0% |
 
-### MetOp AHRPT（共发 1710 帧）
+### MetOp AHRPT (1710 transmitted frames)
 
-| Es/N0 (dB) | NadirStation | 传统硬判决方案 |
+| Es/N0 (dB) | NadirStation | Conventional decoder |
 |---|---|---|
 | 8.00 | 100.0% | 100.0% |
 | 7.00 | 100.0% | 99.9% |
@@ -85,9 +80,9 @@ MetOp AHRPT 的合成流按真实下行的格式生成：3/4 删余，G2 输出�
 | 3.50 | 0.0% | 0.0% |
 | 2.50 | 0.0% | 0.0% |
 
-### GK-2A HRIT（共发 1100 帧）
+### GK-2A HRIT (1100 transmitted frames)
 
-| Es/N0 (dB) | NadirStation | 传统硬判决方案 |
+| Es/N0 (dB) | NadirStation | Conventional decoder |
 |---|---|---|
 | 7.00 | 100.0% | 100.0% |
 | 6.00 | 100.0% | 100.0% |
@@ -104,9 +99,9 @@ MetOp AHRPT 的合成流按真实下行的格式生成：3/4 删余，G2 输出�
 | 0.50 | 0.0% | 0.0% |
 | -0.50 | 0.0% | 0.0% |
 
-### ELEKTRO-L HRIT（共发 844 帧）
+### ELEKTRO-L HRIT (844 transmitted frames)
 
-| Es/N0 (dB) | NadirStation | 传统硬判决方案 |
+| Es/N0 (dB) | NadirStation | Conventional decoder |
 |---|---|---|
 | 7.00 | 100.0% | 99.4% |
 | 6.00 | 100.0% | 100.0% |
@@ -121,9 +116,9 @@ MetOp AHRPT 的合成流按真实下行的格式生成：3/4 删余，G2 输出�
 | 0.50 | 0.0% | 0.0% |
 | -0.50 | 0.0% | 0.0% |
 
-### FY-2G S-VISSR（共发 61 帧）
+### FY-2G S-VISSR (61 transmitted frames)
 
-| Es/N0 (dB) | NadirStation | 传统硬判决方案 |
+| Es/N0 (dB) | NadirStation | Conventional decoder |
 |---|---|---|
 | 12.00 | 100.0% | 100.0% |
 | 11.00 | 100.0% | 100.0% |

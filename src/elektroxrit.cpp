@@ -69,7 +69,7 @@ XritHeader parseXrit(const std::vector<std::uint8_t>& b) {
         case 5:
             if (n >= 7) {
                 // CCSDS day segmented time: days since 1958-01-01 and milliseconds of the day.
-                const QDateTime epoch(QDate(1958, 1, 1), QTime(0, 0), QTimeZone::UTC);
+                const QDateTime epoch(QDate(1958, 1, 1), QTime(0, 0), QTimeZone::utc());
                 h.time = epoch.addDays(be16(d + 1)).addMSecs(be32(d + 3));
             }
             break;
@@ -226,7 +226,7 @@ void XritProducts::submit(gk2a::LritFile&& file, const QString& root) {
     QString band;
     if (fields.size() >= 7) {
         const QDateTime t = QDateTime::fromString(fields.at(6).left(12), QStringLiteral("yyyyMMddHHmm"));
-        if (t.isValid()) when = QDateTime(t.date(), t.time(), QTimeZone::UTC);
+        if (t.isValid()) when = QDateTime(t.date(), t.time(), QTimeZone::utc());
         const QString ch = fields.at(4).section(QLatin1Char('_'), 0, 1);   // "00_7"
         bool ok1 = false, ok2 = false;
         const int whole = ch.section(QLatin1Char('_'), 0, 0).toInt(&ok1);

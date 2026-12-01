@@ -9,6 +9,8 @@
 #include "gk2aproducts.h"
 #include "elektroxrit.h"
 #include "polarhrpt.h"
+#include "meteorlrpt.h"
+#include <QFile>
 #include "polarinstruments.h"
 #include <QObject>
 #include <QImage>
@@ -51,6 +53,7 @@ public:
     ~NadirStationDecoder() override;
 
     void setOutputRoot(const QString& root);
+    void setFrameExport(bool enabled) { frameExport_ = enabled; }
     // Read back the folder products are written under, so a viewer can look for them.
     QString outputRoot() const { return outputRoot_; }
     void setEnabled(bool enabled);
@@ -312,7 +315,7 @@ private:
     bool dspStop_ = true;
     bool hritDspRunning_ = false;   // guarded by ingressMutex_; read by the capture path
 
-    QString outputRoot_ = QStringLiteral("NadirStation_DATA");
+    QString outputRoot_ = QStringLiteral("NadirStationDATA");
     QString sessionDir_;
     std::atomic<bool> enabled_{false};
     // Set while setEnabled(false) runs: new IQ is refused at once, so the drain only has to empty
@@ -503,6 +506,18 @@ private:
     qint64 lastGvarTelemetryMs_ = 0;
     void finalizeGvarObservation();
     // GOES-N/O/P Sensor Data (1676 MHz): imager 2.6208 Mbit/s BPSK + sounder, goessd.h
+    bool isMeteorLrpt() const { return std::fabs(symbolRate_ - nadirstation::meteor::kSymbolRate) < 1.0; }
+    void processMeteorLrpt(const std::vector<std::complex<float>>& iq);
+    void finishMeteorLrpt();
+    void archiveFrame(const QString& name, const std::uint8_t* data, qsizetype size);
+    void archiveCadu(const nadirstation::gk2a::Cadu& frame);
+    bool frameExport_ = false;
+    std::map<QString, std::unique_ptr<QFile>> frameFiles_;
+    nadirstation::meteor::LrptReceiver meteorLrpt_;
+    nadirstation::meteor::LrptImages meteorLrptImages_;
+    qsizetype meteorLrptPreviewAt_ = 0;
+    double meteorLrptMoment2_ = 0.0;
+    double meteorLrptMoment4_ = 0.0;
     bool isGoesSd() const { return std::fabs(symbolRate_-2620800.0)<1.0; }
     std::unique_ptr<nadirstation::goessd::Engine> goessd_;
     void processGoesSdSamples(const std::vector<std::complex<float>>& iq);

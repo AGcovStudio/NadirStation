@@ -1,6 +1,7 @@
 // The Settings page: ground station, output folder, station log, attribution.
 #include "mainwindow.h"
 #include "mainwindow_common.h"
+#include <QHostAddress>
 
 QWidget* MainWindow::makeSettingsPage() {
     auto* page = new QWidget;
@@ -9,7 +10,7 @@ QWidget* MainWindow::makeSettingsPage() {
     root->setSpacing(10);
 
     root->addWidget(nadirstation::ui::pageHeader(QStringLiteral("Settings"),
-        QStringLiteral("Ground station, output folder, station log and attribution")));
+        QStringLiteral("Receiver, ground station, output folder and station log")));
 
     auto* content = new QHBoxLayout;
     content->setSpacing(14);
@@ -37,6 +38,40 @@ QWidget* MainWindow::makeSettingsPage() {
         chainHint_->setText(QStringLiteral("Select a satellite to show its receive chain."));
         chainLayout->addWidget(chainHint_);
         leftLayout->addWidget(chainFrame);
+    }
+
+    {
+        auto connection = nadirstation::ui::card(QStringLiteral("PlutoSDR network"));
+        auto* row = new QWidget;
+        nadirstation::ui::Form form(row);
+        auto* fields = new QWidget;
+        auto* fieldLayout = new QHBoxLayout(fields);
+        fieldLayout->setContentsMargins(0, 0, 0, 0);
+        auto* addressEdit = new QLineEdit(plutoIp_);
+        addressEdit->setObjectName(QStringLiteral("PlutoIpAddress"));
+        addressEdit->setPlaceholderText(QStringLiteral(NADIRSTATION_DEFAULT_PLUTO_IP));
+        auto* applyAddress = new QPushButton(QStringLiteral("Apply"));
+        fieldLayout->addWidget(addressEdit, 1);
+        fieldLayout->addWidget(applyAddress);
+        form.row(QStringLiteral("Pluto IP address"), fields);
+        connection.body->addWidget(row);
+        const auto saveAddress = [this, addressEdit] {
+            const QString text = addressEdit->text().trimmed();
+            QHostAddress address;
+            if (!address.setAddress(text)) {
+                statusBar()->showMessage(QStringLiteral("Enter a valid IPv4 or IPv6 address."), 8000);
+                addressEdit->setFocus();
+                return;
+            }
+            plutoIp_ = address.toString();
+            addressEdit->setText(plutoIp_);
+            QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"))
+                .setValue(QStringLiteral("pluto/ip"), plutoIp_);
+            statusBar()->showMessage(QStringLiteral("Pluto IP saved. It applies the next time Pluto IP reception starts."), 7000);
+        };
+        connect(applyAddress, &QPushButton::clicked, this, saveAddress);
+        connect(addressEdit, &QLineEdit::returnPressed, this, saveAddress);
+        leftLayout->addWidget(connection.frame);
     }
 
     leftLayout->setContentsMargins(0, 0, 0, 0);
@@ -123,6 +158,14 @@ QWidget* MainWindow::makeSettingsPage() {
     auto* pathHint = new QLabel(QStringLiteral("A new path applies from the next observation; existing observation files are not moved."));
     pathHint->setObjectName(QStringLiteral("Note"));
     outputLayout->addWidget(pathHint);
+    auto* exportFrames = new QCheckBox(QStringLiteral("Save decoded frames (CADU or native format)"));
+    exportFrames->setChecked(QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"))
+                                 .value(QStringLiteral("record/decodedFrames"), false).toBool());
+    exportFrames->setToolTip(QStringLiteral("Writes frame files for the next decode session, alongside observation products."));
+    connect(exportFrames, &QCheckBox::toggled, this, [](bool enabled) {
+        QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation")).setValue(QStringLiteral("record/decodedFrames"), enabled);
+    });
+    outputLayout->addWidget(exportFrames);
     // 3x3 median filter on the finished images. Not remembered: it is on again at every start.
     auto* medianCheck = new QCheckBox(QStringLiteral("Apply a 3×3 median filter when building images"));
     medianCheck->setChecked(true);
@@ -169,37 +212,35 @@ QWidget* MainWindow::makeSettingsPage() {
         auto* creditLayout = new QVBoxLayout(creditFrame);
         creditLayout->setContentsMargins(14, 12, 14, 12);
         creditLayout->setSpacing(6);
-        auto* creditTitle = new QLabel(QStringLiteral("数据归属与免责声明 · Attribution & disclaimer"));
+        auto* creditTitle = new QLabel(QStringLiteral("Attribution & disclaimer"));
         creditTitle->setObjectName(QStringLiteral("CardTitle"));
         creditLayout->addWidget(creditTitle);
         // Rich text so the three parts read as sections. Kept in step with THIRD_PARTY_NOTICES.md:
         // what is someone else's data, what is someone else's code,
         // and what this station does not promise.
         auto* creditBody = new QLabel(QStringLiteral(
-            "<p style='margin:0 0 4px 0;color:#d6d8db;'><b>数据归属</b></p>"
+            "<p style='margin:0 0 4px 0;color:#d6d8db;'><b>Data attribution</b></p>"
             "<p style='margin:0 0 8px 0;'>"
-            "FY-2G / FY-2H：© 中国气象局（CMA）国家卫星气象中心。<br>"
-            "GK-2A LRIT 图像与 ADD 附加数据：© 韩国气象厅（KMA），按其条款接收；"
-            "解密密钥不随本软件分发，需自行放入 resources/gk2a/。<br>"
-            "ELEKTRO-L GGAK 遥测：卫星由俄罗斯联邦水文气象与环境监测局（Roshydromet）运营。<br>"
-            "AI 临近预报的训练与检验另用 KMA GK-2A AMI L1B（NOAA 开放数据）。<br>"
-            "国界轮廓：Natural Earth（公有领域，国界为中国视角版本）。<br>"
-            "以上数据仍归各发布机构所有。</p>"
-            "<p style='margin:0 0 4px 0;color:#d6d8db;'><b>第三方代码与资源</b></p>"
+            "FY-2G / FY-2H data belong to the CMA National Satellite Meteorological Center.<br>"
+            "GK-2A LRIT imagery and ADD products belong to the Korea Meteorological Administration (KMA) and are subject to its terms. "
+            "Place your own decryption keys in resources/gk2a/.<br>"
+            "Roshydromet operates the ELEKTRO-L satellites that supply GGAK telemetry.<br>"
+            "The nowcast uses KMA GK-2A AMI L1B data from NOAA Open Data for training and evaluation.<br>"
+            "Boundaries use public-domain Natural Earth data with its China point of view.</p>"
+            "<p style='margin:0 0 4px 0;color:#d6d8db;'><b>Third-party code and assets</b></p>"
             "<p style='margin:0 0 8px 0;'>"
-            "GGAK SKIF/SKL 通道表与换算系数来自他人公开的逆向成果。<br>"
-            "FY-2 伪彩查找表：原始项目 eswnl/FY-2x_CLUT。<br>"
-            "轨道计算：dnwrnr/sgp4（Apache-2.0）。界面框架：Qt 6（LGPL-3.0）。<br>"
-            "本软件以 AGPL-3.0 开源，详见源码中的 LICENSE 与 THIRD_PARTY_NOTICES.md。</p>"
-            "<p style='margin:0 0 4px 0;color:#d6d8db;'><b>免责声明</b></p>"
+            "GGAK SKIF/SKL channel tables and conversion coefficients come from publicly documented reverse engineering.<br>"
+            "The FY-2 false-colour lookup table comes from eswnl/FY-2x_CLUT.<br>"
+            "Orbit prediction uses dnwrnr/sgp4 (Apache-2.0). The interface uses Qt 6 (LGPL-3.0).<br>"
+            "NADIR Station is available under AGPL-3.0. See LICENSE and THIRD_PARTY_NOTICES.md.</p>"
+            "<p style='margin:0 0 4px 0;color:#d6d8db;'><b>Disclaimer</b></p>"
             "<p style='margin:0;'>"
-            "本软件为业余接收与研究用途的独立软件，与上述任何机构均无隶属、授权或合作关系。<br>"
-            "所有图像、亮温和区域产品均由本站自行接收解码，未经官方质量控制，可能存在解码、定位或定标误差，"
-            "不能替代官方发布的产品。<br>"
-            "AI 临近预报和选点预报是实验性的外推结果：时效越长误差越大，新生对流报不出来。"
-            "它们不是官方天气预报或预警，不能用于防灾、航空、航海等安全相关的决定。<br>"
-            "软件按“原样”提供，不作任何明示或默示担保，使用产生的后果由使用者自行承担。<br>"
-            "软件离线运行，不连接互联网、不上传数据；网络只用于连接局域网内的 PlutoSDR。</p>"));
+            "NADIR Station is an independent application for amateur reception and research.<br>"
+            "Its products may contain decoding, navigation or calibration errors. Use official products for operational decisions.<br>"
+            "The experimental nowcast extrapolates existing cloud motion. Accuracy declines with lead time and new convection is outside the model. "
+            "Use official forecasts and alerts for safety decisions.<br>"
+            "The software is provided as is under the terms of its licence.<br>"
+            "The app processes observations locally. Network features connect to a configured SDR or fetch orbit updates.</p>"));
         creditBody->setTextFormat(Qt::RichText);
         creditBody->setWordWrap(true);
         creditBody->setObjectName(QStringLiteral("Note"));

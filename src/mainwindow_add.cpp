@@ -1,5 +1,7 @@
 // The Additional data page: LRIT additional-data files, grouped by service and type.
+#include <QTimeZone>
 #include "mainwindow.h"
+#include "datapaths.h"
 #include "mainwindow_common.h"
 
 namespace {
@@ -30,7 +32,7 @@ AddName parseAddName(const QString& fileName) {
     n.sequence = m.captured(2);
     n.segment = m.captured(5);
     n.disseminated = QDateTime::fromString(m.captured(3) + m.captured(4), QStringLiteral("yyyyMMddHHmmss"));
-    n.disseminated.setTimeZone(QTimeZone(QTimeZone::UTC));
+    n.disseminated.setTimeZone(QTimeZone::utc());
     return n;
 }
 
@@ -248,7 +250,7 @@ QWidget* MainWindow::makeAddPage() {
         }
     });
     addDirEdit_->setText(QDir::toNativeSeparators(
-        decoder_ != nullptr ? decoder_->outputRoot() : QStringLiteral("NadirStation_DATA")));
+        decoder_ != nullptr ? decoder_->outputRoot() : nadirstation::defaultDataRoot()));
     connect(addFileTree_, &QTreeWidget::currentItemChanged, this,
             [this](QTreeWidgetItem* current, QTreeWidgetItem*) {
                 if (current == nullptr) return;
@@ -265,7 +267,7 @@ void MainWindow::refreshAddFiles() {
     addFileTree_->clear();
     const QString chosen = (addDirEdit_ != nullptr && !addDirEdit_->text().trimmed().isEmpty())
         ? addDirEdit_->text().trimmed()
-        : (decoder_ != nullptr ? decoder_->outputRoot() : QStringLiteral("NadirStation_DATA"));
+        : (decoder_ != nullptr ? decoder_->outputRoot() : nadirstation::defaultDataRoot());
     QDir root(chosen);
     if (!root.exists()) {
         addSummary_->setText(QStringLiteral(
@@ -488,7 +490,7 @@ void MainWindow::showAddFile(const QString& path) {
                 // CCSDS day-segmented time: P-field, 2-byte day count from 1958-01-01, 4-byte ms of day.
                 const int day = (raw[body + 1] << 8) | raw[body + 2];
                 const qint64 ms = beU32(raw, body + 3);
-                const QDateTime t = QDateTime(QDate(1958, 1, 1), QTime(0, 0), QTimeZone(QTimeZone::UTC)).addDays(day).addMSecs(ms);
+                const QDateTime t = QDateTime(QDate(1958, 1, 1), QTime(0, 0), QTimeZone::utc()).addDays(day).addMSecs(ms);
                 structureField(sec, QStringLiteral("Time (CCSDS CDS)"), t.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss.zzz 'UTC'")));
             } else if (rec.type == 7 && rec.recordLength >= 7) {
                 const std::uint32_t keyIndex = beU32(raw, body);

@@ -52,7 +52,7 @@ QWidget* MainWindow::makeNavRail() {
         if (!mark.isNull()) {
             mark.setDevicePixelRatio(2.0);
             title->setPixmap(mark);
-            title->setToolTip(QStringLiteral("NADIR STATION 2.1.2"));
+            title->setToolTip(QStringLiteral("NADIR STATION %1").arg(QCoreApplication::applicationVersion()));
         }
     }
     auto* brand = new QVBoxLayout;
@@ -93,7 +93,7 @@ QWidget* MainWindow::makeNavRail() {
     railClock_ = label(QStringLiteral("--:--:-- UTC"), "RailClock");
     v->addWidget(railClock_);
     v->addSpacing(4);
-    v->addWidget(label(QStringLiteral("v2.1.2 · © AGcov (BI2QYN)"), "RailFoot"));
+    v->addWidget(label(QStringLiteral("v%1 · © AGcov (BI2QYN)").arg(QCoreApplication::applicationVersion()), "RailFoot"));
     return rail;
 }
 
@@ -144,6 +144,8 @@ QWidget* MainWindow::makeLinkStrip() {
     satelliteSelector_->addItem(QStringLiteral("MetOp AHRPT · polar · 1701.300 MHz"), 16);
     satelliteSelector_->addItem(QStringLiteral("METEOR HRPT · polar · 1700.000 MHz"), 17);
     satelliteSelector_->addItem(QStringLiteral("GOES SD · GOES-N/O/P · 1676.000 MHz"), 18);
+    satelliteSelector_->addItem(QStringLiteral("METEOR LRPT · 72 ksym/s · 137.900 MHz"), 22);
+    satelliteSelector_->addItem(QStringLiteral("METEOR LRPT · 72 ksym/s · 137.100 MHz"), 23);
     satelliteSelector_->setMinimumWidth(268);
     satelliteSelector_->setMaximumWidth(400);
     satelliteSelector_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
@@ -208,10 +210,11 @@ void MainWindow::refreshLinkStrip() {
     const bool pluto = receiver_ && receiver_->isRunning();
     const bool rtl = (rtlReceiver_ && rtlReceiver_->isRunning()) || (hackrfReceiver_ && hackrfReceiver_->isRunning());
     const bool file = wavReceiver_ && wavReceiver_->isRunning();
-    const bool receiving = pluto || rtl || file;
+    const bool receiving = pluto || rtl || file || satDumpReceiver_->isRunning();
     if (linkInput_) {
         const QString name = source == 1 ? QStringLiteral("RTL-SDR") : source == 2 ? QStringLiteral("File")
-                           : source == 3 ? QStringLiteral("HackRF") : source == 4 ? QStringLiteral("PlutoSDR USB") : QStringLiteral("PlutoSDR");
+                           : source == 3 ? QStringLiteral("HackRF") : source == 5 ? QStringLiteral("SatDump SDR")
+                           : source == 4 ? QStringLiteral("PlutoSDR USB") : QStringLiteral("PlutoSDR");
         linkInput_->setText(name);
         setTone(linkInput_, "tone", receiving ? QStringLiteral("ok") : QStringLiteral("idle"));
     }
@@ -248,7 +251,7 @@ void MainWindow::refreshLinkStrip() {
                 setTone(linkNext_, "tone", QStringLiteral("ok"));
             } else {
                 const qint64 left = 600 - intoSlot;
-                const QDateTime next = QDateTime::fromSecsSinceEpoch(s + left, QTimeZone::UTC);
+                const QDateTime next = QDateTime::fromSecsSinceEpoch(s + left, QTimeZone::utc());
                 linkNext_->setText(QStringLiteral("%1 −%2:%3").arg(next.toString(QStringLiteral("HH:mm")))
                                        .arg(left / 60).arg(left % 60, 2, 10, QLatin1Char('0')));
                 setTone(linkNext_, "tone", QString());
@@ -436,7 +439,8 @@ void MainWindow::showAbout() {
     box.setWindowTitle(QStringLiteral("About NADIR STATION"));
     box.setIconPixmap(windowIcon().pixmap(64, 64));
     box.setTextFormat(Qt::RichText);
-    box.setText(QStringLiteral("<b>NADIR STATION</b> 2.1.2<br>Geostationary weather-satellite ground station"));
+    box.setText(QStringLiteral("<b>NADIR STATION</b> %1<br>Meteorological satellite ground station")
+                .arg(QCoreApplication::applicationVersion()));
     box.setInformativeText(QStringLiteral(
         "FY-2G / FY-2H S-VISSR · GK-2A LRIT and HRIT · GOES GVAR · ELEKTRO-L GGAK<br>"
         "PlutoSDR, RTL-SDR and baseband recordings.<br><br>"

@@ -1,3 +1,4 @@
+#include <QTimeZone>
 #include "decoderpage.h"
 
 #include "uikit.h"
@@ -311,7 +312,7 @@ protected:
                     const Column& c = cells_[size_t(idx)];
                     const int h = row < c.health.size() ? c.health[row] : Idle;
                     QToolTip::showText(he->globalPos(), QStringLiteral("%1 UTC · <b>%2</b> · %3<br>%4")
-                        .arg(QDateTime::fromMSecsSinceEpoch(c.ms, QTimeZone::UTC).toString(QStringLiteral("HH:mm:ss")),
+                        .arg(QDateTime::fromMSecsSinceEpoch(c.ms, QTimeZone::utc()).toString(QStringLiteral("HH:mm:ss")),
                              titles_[row].toHtmlEscaped(), healthWord(h),
                              row < c.why.size() ? c.why[row].toHtmlEscaped() : QString()), this);
                     return true;

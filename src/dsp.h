@@ -1,5 +1,6 @@
 #pragma once
 #include <complex>
+#include <span>
 #include <cstdint>
 #include <cstddef>
 #include <vector>
@@ -23,6 +24,8 @@ std::vector<std::complex<float>> lowpass2(const std::vector<std::complex<float>>
 SpectrumResult spectrum(const std::vector<std::complex<float>>& in, float sampleRate,
                         std::size_t fftSize = 1024,
                         SpectrumWindow window = SpectrumWindow::Hann);
+std::vector<float> spectrumPower(std::span<const std::complex<float>> samples,
+                                 SpectrumWindow window = SpectrumWindow::Hann);
 
 struct DPSKResult {
     std::vector<uint8_t> bits;
@@ -219,6 +222,9 @@ public:
     // runs on each rail at its own instants (I mid-point at t - T/2, Q mid-point at t). Output
     // symbol k is (I at t_k, Q at t_k + T/2). Set before configure(); needs 1.5 samples a symbol.
     void setOffsetQ(bool on) { oqpsk_ = on; }
+    // Use the two symbol-rate cyclic lines of an OQPSK waveform to acquire
+    // its carrier phase and symbol clock together.
+    void setOqpskCyclicAcquisition(bool on) { oqpskCyclicAcquisition_ = on; }
     // Rectangular (unshaped) transmit pulses: the matched filter becomes an integrate-and-dump over
     // one symbol instead of a root-raised cosine. ELEKTRO-L HRIT is sent this way: its spectrum
     // follows sinc^2 (-1.3 dB at 0.3 Rs, -4.0 dB at 0.5 Rs, -5.8 dB at 0.6 Rs on a recording),
@@ -231,6 +237,7 @@ public:
 
 private:
     void acquire();
+    void acquireOqpsk();
     void track(std::complex<float> z, DPSKResult& out);
     std::complex<float> mf(double t) const;
 
@@ -248,6 +255,7 @@ private:
     double zeta_ = 0.70710678;                     // loop damping factor
     bool forceMm_ = false;                         // diagnostics: use the low-rate timing detector
     bool oqpsk_ = false;                           // offset QPSK: Q half a symbol after I
+    bool oqpskCyclicAcquisition_ = false;
     bool rectPulse_ = false;                       // integrate-and-dump matched filter
     int acqBlocks_ = 1;                            // fourth-power spectra averaged at acquisition
     float acqMaxHz_ = 0.0f;                        // search limit, Hz (0 = whole band)
@@ -263,6 +271,7 @@ private:
     float initialCarrierOffset_ = 0.0f;
 
     std::vector<float> aaTaps_;
+    std::vector<float> aaInterleavedTaps_;
     std::vector<std::complex<float>> aaHist_;
     std::size_t aaPos_ = 0;
     int aaPhase_ = 0;
@@ -311,6 +320,29 @@ DPSKResult differentialDpsk660k(const std::vector<std::complex<float>>& iq,
                                  uint8_t* nrzmLastBit = nullptr);
 
 
+// Removes the narrow stationary DC component across input blocks, before any tuning shift.
+class DcBlocker {
+public:
+    void configure(bool enabled, double sampleRate) {
+        alpha_ = enabled && sampleRate > 0.0
+            ? static_cast<float>(-std::expm1(-125.66370614359172 / sampleRate)) : 0.0f;
+        estimate_ = {};
+    }
+
+    void process(std::complex<float>* samples, std::size_t count) {
+        if (alpha_ == 0.0f) return;
+        for (std::size_t index = 0; index < count; ++index) {
+            const auto residual = samples[index] - estimate_;
+            estimate_ += alpha_ * residual;
+            samples[index] = residual;
+        }
+    }
+
+private:
+    float alpha_ = 0.0f;
+    std::complex<float> estimate_{};
+};
+
 // Moves the whole capture by a fixed frequency (issue #4, "decoder frequency shift"). The receiver
 // is tuned `shiftHz` away from the downlink, so the SDR's DC spike does not sit on the signal; this
 // mixes the signal back to 0 Hz before anything else sees it. With the tuner at f + shift the wanted
@@ -330,12 +362,19 @@ public:
         if (!active() || n == 0) return;
         // A rotator in double precision, re-anchored every block from the exact phase: no drift in
         // amplitude or frequency however long the pass is.
-        std::complex<double> rot(std::cos(phase_), std::sin(phase_));
-        const std::complex<double> step(std::cos(step_), std::sin(step_));
+        double re = std::cos(phase_), im = std::sin(phase_);
+        const double stepRe = std::cos(step_), stepIm = std::sin(step_);
         for (std::size_t i = 0; i < n; ++i) {
-            data[i] = std::complex<float>(std::complex<double>(data[i]) * rot);
-            rot *= step;
-            if ((i & 4095u) == 4095u) rot /= std::abs(rot);
+            const double x = data[i].real(), y = data[i].imag();
+            data[i] = {static_cast<float>(x * re - y * im), static_cast<float>(x * im + y * re)};
+            const double nextRe = re * stepRe - im * stepIm;
+            im = re * stepIm + im * stepRe;
+            re = nextRe;
+            if ((i & 4095u) == 4095u) {
+                const double scale = 1.0 / std::sqrt(re * re + im * im);
+                re *= scale;
+                im *= scale;
+            }
         }
         phase_ = std::fmod(phase_ + step_ * static_cast<double>(n), 2.0 * 3.14159265358979323846);
     }

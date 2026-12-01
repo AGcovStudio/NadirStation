@@ -201,7 +201,7 @@ SystemMonitorPage::SystemMonitorPage(QWidget* parent) : QWidget(parent) {
     stationTitle->setObjectName(QStringLiteral("SystemEyebrow"));
     stationState_ = new QLabel(QStringLiteral("IDLE · READY"));
     stationState_->setObjectName(QStringLiteral("SystemValueSmall"));
-    receiverInput_ = new QLabel(QStringLiteral("PlutoSDR · 192.168.3.10"));
+    receiverInput_ = new QLabel(QStringLiteral("PlutoSDR · IP"));
     receiverInput_->setObjectName(QStringLiteral("SystemDetail"));
     receiverConfig_ = new QLabel(QStringLiteral("2.000 MS/s   ·   2.000 MHz\nGain 35 dB"));
     receiverConfig_->setObjectName(QStringLiteral("SystemConfig"));

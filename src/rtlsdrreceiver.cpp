@@ -127,6 +127,7 @@ void RtlSdrReceiver::consume(const unsigned char* bytes, std::uint32_t length, d
         (*samples)[i] = {static_cast<float>(bytes[2 * i]) / 127.5f - 1.0f,
                          static_cast<float>(bytes[2 * i + 1]) / 127.5f - 1.0f};
     }
+    dcBlocker_.process(samples->data(), sampleCount);
     shifter_.process(samples->data(), sampleCount);
     // Waterfall rows at a fixed cadence in stream time; the SNR metrics stay at 10 per second.
     float latestSnr = 0.0f;
@@ -308,6 +309,7 @@ void RtlSdrReceiver::run() {
     emit deviceConnected(true);
 
     spectrumTap_.reset();
+    dcBlocker_.configure(dcBlocking_, actualRate);
     shifter_.configure(frequencyShiftHz_, actualRate);
     if (shifter_.active())
         emit statusMessage(QStringLiteral("RTL-SDR tuned %1 kHz off the downlink; the signal is moved back digitally")

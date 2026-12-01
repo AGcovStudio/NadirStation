@@ -1,4 +1,5 @@
 #include "nadirstationdecoder.h"
+#include "datapaths.h"
 #include "runtime_logger.h"
 #include <QCoreApplication>
 #include <QDir>
@@ -39,6 +40,7 @@ void NadirStationDecoder::finalizeHritObservation() {
 }
 void NadirStationDecoder::handleHritFrame(nadirstation::gk2a::Cadu&& frame) {
     if(!frame.rsOk)return;
+    archiveCadu(frame);
     if(!hritImages_)hritImages_=std::make_unique<nadirstation::gk2a::HritImages>();
     for(auto& file:hritAssembler_.feed(frame.bytes)){
         ++hritFilesCompleted_;
@@ -64,6 +66,7 @@ void NadirStationDecoder::processHritSamples(const std::vector<std::complex<floa
     // Resolve keys locally only. Key bytes are never written to diagnostics or logs.
     if(!QFileInfo::exists(gk2aKeyPath_)) {
         const QStringList candidates{
+            QDir(nadirstation::defaultDataRoot()).filePath(QStringLiteral("resources/gk2a/EncryptionKeyMessage.bin")),
             QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("resources/gk2a/EncryptionKeyMessage.bin")),
             QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("EncryptionKeyMessage.bin")),
             QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("../resources/gk2a/EncryptionKeyMessage.bin"))};

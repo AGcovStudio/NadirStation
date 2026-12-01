@@ -130,7 +130,7 @@ void NadirStationDecoder::finalizePolarPass(const QString& why) {
             {QStringLiteral("tle_name"), QString::fromStdString(best.name)},
             {QStringLiteral("tle_line1"), QString::fromStdString(best.line1)},
             {QStringLiteral("tle_line2"), QString::fromStdString(best.line2)},
-            {QStringLiteral("tle_epoch_utc"), bestEpoch > 0 ? QDateTime::fromSecsSinceEpoch(qint64(bestEpoch), QTimeZone::UTC).toString(Qt::ISODate) : QString()},
+            {QStringLiteral("tle_epoch_utc"), bestEpoch > 0 ? QDateTime::fromSecsSinceEpoch(qint64(bestEpoch), QTimeZone::utc()).toString(Qt::ISODate) : QString()},
             {QStringLiteral("values"), QStringLiteral("relative backscatter in dB (echo against its pass median per beam and range sample), uncalibrated; not sigma-0, no winds")},
             {QStringLiteral("grid"), QStringLiteral("equirectangular 0.05 deg; *_dBx100.png = dB x 100 + 32768 (0 = no data), georeferenced by the .pgw beside it")},
             {QStringLiteral("time_source"), QStringLiteral("CCSDS packet time; packets without one take the system clock at reception")}};
@@ -154,7 +154,7 @@ void NadirStationDecoder::finalizePolarPass(const QString& why) {
             {QStringLiteral("tle_name"), QString::fromStdString(tle.name)},
             {QStringLiteral("tle_line1"), QString::fromStdString(tle.line1)},
             {QStringLiteral("tle_line2"), QString::fromStdString(tle.line2)},
-            {QStringLiteral("tle_epoch_utc"), tleEpoch > 0 ? QDateTime::fromSecsSinceEpoch(qint64(tleEpoch), QTimeZone::UTC).toString(Qt::ISODate) : QString()},
+            {QStringLiteral("tle_epoch_utc"), tleEpoch > 0 ? QDateTime::fromSecsSinceEpoch(qint64(tleEpoch), QTimeZone::utc()).toString(Qt::ISODate) : QString()},
             {QStringLiteral("values"), QStringLiteral("uncalibrated counts (no calibration views in the HRPT stream); single-channel products have the sign flipped so that higher = warmer; bit-error spikes removed")},
             {QStringLiteral("geometry"), QStringLiteral("conical scan, %1 deg off nadir, 200 samples over 144 deg of azimuth (sample 0 at %2 deg left of aft); time = MSU-MR line time at scan end - 10 s").arg(cone).arg(az0)},
             {QStringLiteral("grid"), QStringLiteral("equirectangular 0.1 deg, nearest sample within its footprint; empty cells inside the swath take the median of their neighbours")}};
@@ -267,6 +267,7 @@ void NadirStationDecoder::processPolarSamples(const std::vector<std::complex<flo
             polarSnrY2_ = std::isfinite(y2) ? y2 : 0.0;
         }
         metopDecoder_.feed(std::move(d.symbols), [this](nadirstation::gk2a::Cadu&& c) {
+            archiveCadu(c);
             if (c.rsOk && polarImager_) { avhrr_.feed(c.bytes.data(), *polarImager_); metopInstr_.feed(c.bytes.data()); }
         });
         const auto& st = metopDecoder_.stats();
@@ -281,8 +282,10 @@ void NadirStationDecoder::processPolarSamples(const std::vector<std::complex<flo
         // Soft bits on the real axis, spread vertically a little so the two clusters read as such.
         for (std::size_t i = 0; i < cons.size(); ++i) cons[i].imag(0.15f * float(int(i % 7) - 3) / 3.0f);
         publishConstellation(cons);
-        for (auto& f : meteorDeframer_.feed(soft))
+        for (auto& f : meteorDeframer_.feed(soft)) {
+            archiveFrame(QStringLiteral("meteor_hrpt_frames.bin"), f.data(), qsizetype(f.size()));
             if (polarImager_) { msumr_.feedFrame(f.data(), *polarImager_); mtvza_.feedFrame(f.data(), msumr_.lastTime()); }
+        }
         good = meteorDeframer_.frames() - meteorDeframer_.flywheelFrames();
         sync = meteorDeframer_.frames();
     }

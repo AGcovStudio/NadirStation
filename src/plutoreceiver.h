@@ -28,6 +28,7 @@ public:
     void setGainLive(double gainDb) { pendingGain_.store(gainDb); }
     // Tune this far from the downlink and mix the signal back (issue #4): keeps the DC spike off
     // the signal. 0 = off. Takes effect on the next start().
+    void setDcBlocking(bool enabled) { dcBlocking_ = enabled; }
     void setFrequencyShift(double hz) { frequencyShiftHz_ = hz; }
 
     bool start();
@@ -60,6 +61,8 @@ private:
     double bandwidthHz_ = 2000000.0;
     double gainDb_ = 35.0;
     double frequencyShiftHz_ = 0.0;
+    bool dcBlocking_ = false;
+    nadirstation::dsp::DcBlocker dcBlocker_;
     nadirstation::dsp::FrequencyShifter shifter_;   // worker thread only
 
     std::deque<std::pair<std::chrono::steady_clock::time_point, float>> snrHistory_;

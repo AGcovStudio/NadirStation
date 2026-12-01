@@ -1,4 +1,5 @@
 #include "runtime_logger.h"
+#include "datapaths.h"
 #include <QCoreApplication>
 #include <QDir>
 #include <QDateTime>
@@ -67,8 +68,7 @@ void appendLineUnlocked(const QString& s) {
 
 #ifdef Q_OS_WIN
 LONG WINAPI unhandledExceptionFilter(EXCEPTION_POINTERS* ep) {
-    const QString base = QCoreApplication::applicationDirPath();
-    const QString dir = QDir(base).filePath("NadirStation_DATA");
+    const QString dir = nadirstation::defaultDataRoot();
     QDir().mkpath(dir);
     const QString logFile = QDir(dir).filePath("crash.log");
     const QString dumpFile = QDir(dir).filePath(QStringLiteral("crash_%1.dmp")
@@ -102,7 +102,7 @@ LONG WINAPI unhandledExceptionFilter(EXCEPTION_POINTERS* ep) {
 
 void init() {
     QMutexLocker locker(&g_mutex);
-    g_path = QDir(QCoreApplication::applicationDirPath()).filePath("NadirStation_DATA/runtime.log");
+    g_path = QDir(nadirstation::defaultDataRoot()).filePath(QStringLiteral("runtime.log"));
     QDir().mkpath(QFileInfo(g_path).absolutePath());
     g_file.close();
     g_file.setFileName(g_path);

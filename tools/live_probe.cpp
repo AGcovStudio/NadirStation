@@ -6,7 +6,7 @@
 // the rate and cannot be seen from a recording at a single rate. This connects to the receiver, sets
 // a rate, feeds the decoder exactly as the application does, and says whether it locked.
 //
-// Usage: NadirStation_LiveProbe [--ip 192.168.3.10] [--freq 1692.14] [--rate 2000000] [--bw 1000000]
+// Usage: NadirStation_LiveProbe [--ip 192.168.2.1] [--freq 1692.14] [--rate 2000000] [--bw 1000000]
 //                       [--gain 35] [--symbol-rate 128000] [--seconds 25]
 
 #include "../src/nadirstationdecoder.h"
@@ -23,7 +23,7 @@
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
 
-    QString ip = QStringLiteral("192.168.3.10");
+    QString ip = QStringLiteral(NADIRSTATION_DEFAULT_PLUTO_IP);
     double freqMHz = 1692.14, rate = 2000000.0, bw = 1000000.0, gain = 35.0;
     double symbolRate = 128000.0, seconds = 25.0;
     double restartAt = 0.0;

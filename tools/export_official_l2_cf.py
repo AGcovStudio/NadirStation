@@ -100,7 +100,7 @@ def read_grid(scene: Path, sidecar: dict, data_path: Path) -> tuple[np.ndarray, 
 
 
 def export_scene(scene_id: str, scene_dir: Path | None = None) -> dict:
-    scene = scene_dir if scene_dir is not None else ROOT / "build" / "FY2_DATA" / scene_id
+    scene = scene_dir if scene_dir is not None else ROOT / "build" / "NadirStationDATA" / scene_id
     observation_path = scene / "FY2_Observation.json"
     observation = json.loads(observation_path.read_text(encoding="utf-8-sig"))
     sidecars = sorted(scene.glob("Region_*_Official_*.png.json"))

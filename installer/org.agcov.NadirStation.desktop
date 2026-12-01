@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NADIR Station
+Comment=Receive and process data from meteorological satellites
+Exec=NADIR_Station
+Icon=org.agcov.NadirStation
+Terminal=false
+Categories=HamRadio;Science;

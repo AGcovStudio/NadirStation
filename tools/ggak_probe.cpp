@@ -1,7 +1,7 @@
 // Runs the application's GGAK decoder on the PlutoSDR (or on a recorded .cs16 file) and prints its
 // status twice a second, so the ELEKTRO-L chain can be checked without the GUI.
 //
-// Usage: NadirStation_GgakProbe [--ip 192.168.3.10] [--freq 1693.0] [--rate 2500000] [--gain 60]
+// Usage: NadirStation_GgakProbe [--ip 192.168.2.1] [--freq 1693.0] [--rate 2500000] [--gain 60]
 //                       [--seconds 30] [--file capture.cs16] [--input file.wav|.cs16|.cs8|.cu8] [--out dir]
 //
 // --file reads a .cs16 directly (scaled as 12-bit Pluto samples). --input plays the file through the
@@ -23,7 +23,7 @@
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
-    QString ip = QStringLiteral("192.168.3.10"), file, input, out = QStringLiteral("ggak_probe_out");
+    QString ip = QStringLiteral(NADIRSTATION_DEFAULT_PLUTO_IP), file, input, out = QStringLiteral("ggak_probe_out");
     double freqMHz = 1693.0, rate = 2500000.0, gain = 60.0, seconds = 30.0;
     for (int i = 1; i < argc; ++i) {
         const QString a = QString::fromLocal8Bit(argv[i]);

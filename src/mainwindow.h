@@ -24,6 +24,7 @@
 #include "wavreceiver.h"
 #include "rtlsdrreceiver.h"
 #include "hackrfreceiver.h"
+#include "satdumpreceiver.h"
 #include "nadirstationdecoder.h"
 #include "spectrumwidget.h"
 #include "constellationwidget.h"
@@ -216,7 +217,7 @@ private:
     std::shared_ptr<nadirstation::IqRecorder> iqRecorder_ = std::make_shared<nadirstation::IqRecorder>();
     void startIqRecording(double sampleRate, double centreHz, bool rtl);
     // Values are the Input box indices.
-    enum class InputSource { None = -1, Pluto, Rtl, File, HackRf, PlutoUsb };
+    enum class InputSource { None = -1, Pluto, Rtl, File, HackRf, PlutoUsb, SatDump };
     InputSource activeInput_ = InputSource::None;
     void finishRx(bool inputFinished);
     void stopIqRecording();
@@ -229,6 +230,14 @@ private:
     QWidget* hackrfOptions_ = nullptr;
     QSpinBox* hackrfDeviceIndex_ = nullptr;
     QCheckBox* hackrfAntennaPower_ = nullptr;
+    QCheckBox* hackrfAmp_ = nullptr;
+    QComboBox* hackrfLna_ = nullptr;
+    QComboBox* hackrfVga_ = nullptr;
+    QCheckBox* dcBlocking_ = nullptr;
+    QWidget* satDumpOptions_ = nullptr;
+    QLineEdit* satDumpHost_ = nullptr;
+    QSpinBox* satDumpPort_ = nullptr;
+    QSpinBox* satDumpDevice_ = nullptr;
     QDoubleSpinBox* freqShift_ = nullptr;   // kHz, issue #4
     double frequencyShiftHz() const;
     double sampleRateHz() const;    // Sample Rate box in Hz (the typed value when Manual is chosen)
@@ -329,12 +338,14 @@ private:
     QLabel* storageSettingsStatus_ = nullptr;
     QTimer* settingsRefreshTimer_ = nullptr;
     QString outputRootPath_;
+    QString plutoIp_;
     qint64 displayedLogSize_ = -1;
 
     std::unique_ptr<PlutoReceiver> receiver_;
     std::unique_ptr<WavReceiver> wavReceiver_;
     std::unique_ptr<RtlSdrReceiver> rtlReceiver_;
     std::unique_ptr<HackRfReceiver> hackrfReceiver_;
+    std::unique_ptr<SatDumpReceiver> satDumpReceiver_;
     std::unique_ptr<NadirStationDecoder> decoder_;
     QThread* decoderThread_ = nullptr;
     struct DisplayMailbox {

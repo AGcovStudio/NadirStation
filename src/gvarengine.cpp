@@ -46,7 +46,7 @@ const ChannelName kChannels[5] = {
 
 QString stampOf(const Observation& o) {
     const qint64 t = o.info.frameStart > 0 ? qint64(o.info.frameStart) : QDateTime::currentSecsSinceEpoch();
-    return QDateTime::fromSecsSinceEpoch(t, QTimeZone::UTC).toString(QStringLiteral("yyyyMMdd_HHmmss"));
+    return QDateTime::fromSecsSinceEpoch(t, QTimeZone::utc()).toString(QStringLiteral("yyyyMMdd_HHmmss"));
 }
 
 // Fill the rows of [y0, y1] that never arrived from the nearest received rows above and below.
@@ -212,6 +212,16 @@ void Engine::handleSymbols(const std::vector<std::complex<float>>& symbols) {
         // a header recovered from the block sequence (guessed) counts as received, block 0/11 included
         if (b.header.crcOk || b.header.guessed) ++blocksGood_; else ++blocksBad_;
         const int id = b.header.id;
+        if (frameSink_ && b.header.crcOk && !b.truncated) {
+            const auto bitCount = static_cast<std::uint32_t>(b.llr.size());
+            QByteArray record(4 + kHeaderBytes + qsizetype((bitCount + 7) / 8), '\0');
+            for (int byte = 0; byte < 4; ++byte) record[byte] = char(bitCount >> (24 - 8 * byte));
+            for (int byte = 0; byte < kHeaderBytes; ++byte) record[4 + byte] = char(b.header.raw[byte]);
+            for (std::uint32_t bit = 0; bit < bitCount; ++bit) {
+                if (b.llr[bit] > 0) record[4 + kHeaderBytes + bit / 8] |= char(0x80u >> (bit % 8));
+            }
+            frameSink_(record);
+        }
         if (b.header.crcOk && (id == 0 || (id > 10 && id < 15))) collectTelemetry(b);
         if (!b.header.crcOk || id > 10 || id < 0) return;       // the assembler only takes block 0 and the imager blocks
         if (id == 0) { b.sym.clear(); b.sym.shrink_to_fit(); }
@@ -595,7 +605,7 @@ void Engine::writeObservation(const std::shared_ptr<Observation>& op) {
     Update update;
     update.complete = true;
     const QString dirStamp = stampOf(o);
-    update.stamp = QDateTime::fromSecsSinceEpoch(o.info.frameStart > 0 ? qint64(o.info.frameStart) : QDateTime::currentSecsSinceEpoch(), QTimeZone::UTC)
+    update.stamp = QDateTime::fromSecsSinceEpoch(o.info.frameStart > 0 ? qint64(o.info.frameStart) : QDateTime::currentSecsSinceEpoch(), QTimeZone::utc())
                        .toString(QStringLiteral("yyyy-MM-dd HH:mm 'UTC'"));
     const QString dir = QDir(outputRoot_).filePath(QStringLiteral("GOES GVAR/") + dirStamp);
     if (!QDir().mkpath(dir)) {

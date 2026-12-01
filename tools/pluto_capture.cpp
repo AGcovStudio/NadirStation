@@ -2,7 +2,7 @@
 // exactly what the decoder and the spectrum receive. Also counts the spectrum frames the receiver
 // emits, which shows whether IQ reaches the FFT display at all.
 //
-// Usage: NadirStation_PlutoCapture --out file.cs16 [--ip 192.168.3.10] [--freq 1693.0] [--rate 2500000]
+// Usage: NadirStation_PlutoCapture --out file.cs16 [--ip 192.168.2.1] [--freq 1693.0] [--rate 2500000]
 //                          [--bw 1000000] [--gain 50] [--seconds 10]
 // Output: interleaved int16 I/Q (the Pluto's 12-bit values as delivered), plus file.txt with stats.
 #include "../src/plutoreceiver.h"
@@ -17,7 +17,7 @@
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
-    QString ip = QStringLiteral("192.168.3.10"), out;
+    QString ip = QStringLiteral(NADIRSTATION_DEFAULT_PLUTO_IP), out;
     double freqMHz = 1693.0, rate = 2500000.0, bw = 1000000.0, gain = 50.0, seconds = 10.0;
     for (int i = 1; i < argc; ++i) {
         const QString a = QString::fromLocal8Bit(argv[i]);

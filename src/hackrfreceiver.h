@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <deque>
 #include <memory>
+#include <optional>
 #include <thread>
 #include <vector>
 #include "dsp.h"
@@ -28,6 +29,9 @@ public:
     // (0-40 dB, 8 dB steps) and the baseband VGA (0-62 dB, 2 dB steps).
     void setParameters(double frequencyHz, double sampleRate, double bandwidthHz, double gainDb,
                        unsigned deviceIndex, bool antennaPower);
+    struct GainStages { bool amplifier; unsigned lna; unsigned vga; };
+    void setGainStages(GainStages stages) { gainStages_ = stages; }
+    void setDcBlocking(bool enabled) { dcBlocking_ = enabled; }
     void setFrequencyShift(double hz) { frequencyShiftHz_ = hz; }
     void setSpectrumSettings(std::size_t fftSize, nadirstation::dsp::SpectrumWindow window);
     bool start();
@@ -54,6 +58,7 @@ private:
     double sampleRate_ = 8000000.0;
     double bandwidthHz_ = 0.0;
     double gainDb_ = 35.0;
+    std::optional<GainStages> gainStages_;
     double frequencyShiftHz_ = 0.0;
     unsigned deviceIndex_ = 0;
     bool antennaPower_ = false;
@@ -66,6 +71,8 @@ private:
 
     // Stream callback state (libhackrf's transfer thread only).
     nadirstation::dsp::SpectrumTap spectrumTap_;
+    bool dcBlocking_ = false;
+    nadirstation::dsp::DcBlocker dcBlocker_;
     nadirstation::dsp::FrequencyShifter shifter_;
     std::deque<std::pair<std::chrono::steady_clock::time_point, float>> history_;
     float peak_ = -120.0f;

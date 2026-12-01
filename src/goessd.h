@@ -1,4 +1,6 @@
 #pragma once
+#include <QByteArray>
+#include <functional>
 // GOES-N/O/P Sensor Data (SD) at 1676.0 MHz: the instruments' raw data before ground processing.
 //
 // One carrier, two BPSK components in quadrature:
@@ -59,6 +61,8 @@ public:
     Engine& operator=(const Engine&) = delete;
 
     bool configure(double sampleRate);
+    using FrameSink = std::function<void(const QByteArray&)>;
+    void setFrameSink(FrameSink sink) { frameSink_ = std::move(sink); }
     void setOutputRoot(const QString& root) { outputRoot_ = root; }
     void setSoftDecisions(bool on) { soft_ = on; }                          // false: plain bit majority (for comparison)
     void reset();
@@ -109,6 +113,7 @@ private:
     bool soft_ = true;
     double sampleRate_ = 0.0;
     QString outputRoot_;
+    FrameSink frameSink_;
     dsp::PskDemod imager_, sounder_;
     std::vector<std::complex<float>> pendingFront_;
     std::future<void> job_;

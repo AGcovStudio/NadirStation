@@ -26,6 +26,7 @@ public:
                        double gainDb, unsigned deviceIndex, bool autoBiasTee);
     void setSpectrumSettings(std::size_t fftSize, nadirstation::dsp::SpectrumWindow window);
     // Tune this far from the downlink and mix the signal back (issue #4). 0 = off; next start().
+    void setDcBlocking(bool enabled) { dcBlocking_ = enabled; }
     void setFrequencyShift(double hz) { frequencyShiftHz_ = hz; }
     bool start();
     void stop();
@@ -68,6 +69,8 @@ private:
     double bandwidthHz_ = 2000000.0;
     double gainDb_ = 35.0;
     double frequencyShiftHz_ = 0.0;
+    bool dcBlocking_ = false;
+    nadirstation::dsp::DcBlocker dcBlocker_;
     nadirstation::dsp::FrequencyShifter shifter_;   // stream callback only
     unsigned deviceIndex_ = 0;
     bool autoBiasTee_ = true;

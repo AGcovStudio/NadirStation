@@ -822,7 +822,11 @@ void MainWindow::generateRegionalProductsForObservation(const QString& timestamp
             << QString::number(gcp.value(QStringLiteral("observed_source_y")).toInt());
     }
     const QString executable = QDir(QCoreApplication::applicationDirPath())
+#ifdef Q_OS_WIN
         .filePath(QStringLiteral("NadirStation_RegionalProducts.exe"));
+#else
+        .filePath(QStringLiteral("NadirStation_RegionalProducts"));
+#endif
     auto* process = new QProcess(this);
     process->setWorkingDirectory(QCoreApplication::applicationDirPath());
     connect(process, &QProcess::errorOccurred, this, [this, process, executable](QProcess::ProcessError error) {

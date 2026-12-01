@@ -1,4 +1,4 @@
-# GK-2A cloud-top nowcast (AI 外推) — training
+# GK-2A cloud-top nowcast training
 
 The application runs the model offline (src/nowcast.cpp reads resources/models/nowcast_v1.txt).
 These scripts train it from the station's own GK-2A receptions and are the reference the C++ code
@@ -9,7 +9,7 @@ mirrors step for step (the C++ result was checked against them: identical RMSE o
 - evalnc.py    persistence / advection / advection+trend / model, RMSE and cold-cloud CSI
 - export.py    writes the model in the text format src/nowcast.cpp reads
 
-Inputs are FY2_DATA/GK-2A/<yyyyMMdd_HHmmss>/GK2A_IR_0p01K.png converted to <name>.npy (uint16).
+Inputs are NadirStationDATA/GK-2A/<yyyyMMdd_HHmmss>/GK2A_IR_0p01K.png converted to <name>.npy (uint16).
 Needs numpy, scipy, scikit-learn, Pillow. Retrain when more consecutive observations exist: list the
 triples (t-10, t, t+10 minutes) in train.py.
 

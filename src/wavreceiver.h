@@ -36,6 +36,7 @@ public:
     explicit WavReceiver(QObject* parent = nullptr);
     ~WavReceiver() override;
 
+    void setDcBlocking(bool enabled) { dcBlocking_ = enabled; }
     void setFilePath(const QString& path) { filePath_ = path; }
     void setPlaybackFactor(double factor) { playbackFactor_ = factor > 0.0 ? factor : 1.0; }
     // 1.0 = full file, 0.5 = first half, 0.25 = first quarter.
@@ -84,5 +85,6 @@ private:
     std::atomic<std::size_t> fftSize_{2048};
     std::atomic<int> fftWindow_{static_cast<int>(nadirstation::dsp::SpectrumWindow::Hann)};
     bool prepared_ = false;
+    bool dcBlocking_ = false;
     std::thread worker_;
 };

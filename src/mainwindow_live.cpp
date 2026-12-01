@@ -81,19 +81,27 @@ QWidget* MainWindow::makeControlPanel() {
     auto* sourceBox = new QWidget;
     Form sourceForm(sourceBox);
     inputSource_ = new QComboBox;
-    inputSource_->addItems({"Pluto IP", "RTL-SDR", "File input (WAV / cs16 / cs8)", "HackRF One", "Pluto USB"});
+    inputSource_->addItems({"Pluto IP", "RTL-SDR", "File input (WAV / cs16 / cs8)", "HackRF One", "Pluto USB", "SatDump SDR Server"});
     sourceForm.row(QStringLiteral("Input"), inputSource_);
+    dcBlocking_ = new QCheckBox(QStringLiteral("DC blocking"));
+    dcBlocking_->setChecked(QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"))
+                                .value(QStringLiteral("rx/dcBlocking"), false).toBool());
+    dcBlocking_->setToolTip(QStringLiteral("Removes the narrow DC spike from live or recorded IQ. Applies when reception starts."));
+    connect(dcBlocking_, &QCheckBox::toggled, this, [](bool enabled) {
+        QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation")).setValue(QStringLiteral("rx/dcBlocking"), enabled);
+    });
+    sourceForm.row(QString(), dcBlocking_);
 
     rtlOptions_ = new QWidget;
     {
         Form rtlForm(rtlOptions_);
         rtlDeviceIndex_ = new QSpinBox;
         rtlDeviceIndex_->setRange(0, 31);
-        rtlDeviceIndex_->setValue(2);
-        rtlDeviceIndex_->setToolTip(QStringLiteral("RTL-SDR index in the driver's device list, counting from 0; index 2 is the working device detected on this workstation."));
+        rtlDeviceIndex_->setValue(0);
+        rtlDeviceIndex_->setToolTip(QStringLiteral("RTL-SDR index in the driver's device list, counting from 0."));
         rtlForm.row(QStringLiteral("Device index"), rtlDeviceIndex_);
         rtlAutoBiasTee_ = new QCheckBox(QStringLiteral("Bias-T power"));
-        rtlAutoBiasTee_->setChecked(true);
+        rtlAutoBiasTee_->setChecked(false);
         rtlForm.row(QString(), rtlAutoBiasTee_);
     }
     sourceForm.row(QString(), rtlOptions_);
@@ -111,9 +119,50 @@ QWidget* MainWindow::makeControlPanel() {
         hackrfAntennaPower_->setChecked(false);
         hackrfAntennaPower_->setToolTip(QStringLiteral("Powers an LNA through the antenna port. Leave off unless the LNA needs it."));
         hackrfForm.row(QString(), hackrfAntennaPower_);
+        QSettings hardware(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
+        hackrfAmp_ = new QCheckBox(QStringLiteral("RF amplifier"));
+        hackrfAmp_->setChecked(hardware.value(QStringLiteral("hackrf/amplifier"), false).toBool());
+        hackrfAmp_->setToolTip(QStringLiteral("Enables the HackRF front-end amplifier for reception."));
+        hackrfForm.row(QString(), hackrfAmp_);
+        connect(hackrfAmp_, &QCheckBox::toggled, this, [](bool enabled) {
+            QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"))
+                .setValue(QStringLiteral("hackrf/amplifier"), enabled);
+        });
+        const auto gainStage = [this, &hardware, &hackrfForm](const QString& label, const QString& key,
+                                                              int limit, int step, int fallback) {
+            auto* box = new QComboBox;
+            for (int value = 0; value <= limit; value += step)
+                box->addItem(QStringLiteral("%1 dB").arg(value), value);
+            const int saved = box->findData(hardware.value(key, fallback).toInt());
+            box->setCurrentIndex(saved >= 0 ? saved : box->findData(fallback));
+            connect(box, &QComboBox::currentIndexChanged, this, [box, key] {
+                QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation")).setValue(key, box->currentData());
+            });
+            hackrfForm.row(label, box);
+            return box;
+        };
+        hackrfLna_ = gainStage(QStringLiteral("LNA gain"), QStringLiteral("hackrf/lna"), 40, 8, 16);
+        hackrfVga_ = gainStage(QStringLiteral("VGA gain"), QStringLiteral("hackrf/vga"), 62, 2, 18);
     }
     sourceForm.row(QString(), hackrfOptions_);
     hackrfOptions_->hide();
+
+    satDumpOptions_ = new QWidget;
+    Form remoteForm(satDumpOptions_);
+    QSettings remoteSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
+    satDumpHost_ = new QLineEdit(remoteSettings.value(QStringLiteral("satdump/host"), QStringLiteral("127.0.0.1")).toString());
+    satDumpPort_ = new QSpinBox;
+    satDumpPort_->setRange(1, 65535);
+    satDumpPort_->setValue(remoteSettings.value(QStringLiteral("satdump/port"), 5656).toInt());
+    satDumpDevice_ = new QSpinBox;
+    satDumpDevice_->setRange(0, 255);
+    satDumpDevice_->setValue(remoteSettings.value(QStringLiteral("satdump/device"), 0).toInt());
+    remoteForm.row(QStringLiteral("Server host"), satDumpHost_);
+    remoteForm.row(QStringLiteral("Server port"), satDumpPort_);
+    remoteForm.row(QStringLiteral("SDR index"), satDumpDevice_);
+    satDumpDevice_->setToolTip(QStringLiteral("Index in the SDR list returned by the SatDump server, counting from 0."));
+    sourceForm.row(QString(), satDumpOptions_);
+    satDumpOptions_->hide();
 
     auto* wavRow = new QWidget;
     auto* wavLay = new QHBoxLayout(wavRow);
@@ -598,6 +647,7 @@ QString modulationOf(int sat) {
     case 16: return QStringLiteral("QPSK");
     case 17: return QStringLiteral("PM · Manchester");
     case 18: return QStringLiteral("BPSK · NRZ-M (I imager / Q sounder)");
+    case 22: case 23: return QStringLiteral("OQPSK · NRZ-M");
     default: return QStringLiteral("—");
     }
 }
@@ -605,7 +655,8 @@ double symbolRateOf(int sat) {
     return (sat == 8 || sat == 9) ? 660000.0 : sat == 10 ? 128000.0 : sat == 11 ? 5000.0
          : sat == 12 ? 3000000.0 : sat == 13 ? 2111360.0
          : sat == 14 ? 294000.0 : sat == 15 ? 1150000.0
-         : sat == 16 ? 2333333.0 : sat == 17 ? 665400.0 : sat == 18 ? 2620800.0 : 0.0;
+         : sat == 16 ? 2333333.0 : sat == 17 ? 665400.0 : sat == 18 ? 2620800.0
+         : (sat == 22 || sat == 23) ? nadirstation::meteor::kSymbolRate : 0.0;
 }
 }
 

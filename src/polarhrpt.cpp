@@ -173,7 +173,7 @@ std::vector<std::uint16_t> Imager::slotCounts(int slot) const {
 QDateTime Imager::firstTime() const {
     std::lock_guard<std::mutex> lock(m_);
     for (double t : times_)
-        if (t > 1e9) return QDateTime::fromMSecsSinceEpoch(qint64(t * 1000.0), QTimeZone::UTC);
+        if (t > 1e9) return QDateTime::fromMSecsSinceEpoch(qint64(t * 1000.0), QTimeZone::utc());
     return {};
 }
 
@@ -694,7 +694,7 @@ void MsuMrReader::takeLine(const std::vector<std::uint8_t>& b, Imager& imager) {
     double t = 0.0;
     if (b[8] < 24 && b[9] < 60 && b[10] < 60) {
         const double sod = b[8] * 3600.0 + b[9] * 60.0 + b[10] + b[11] / 255.0 - 3 * 3600.0;
-        t = double(QDateTime(day_, QTime(0, 0), QTimeZone::UTC).toSecsSinceEpoch()) + sod;
+        t = double(QDateTime(day_, QTime(0, 0), QTimeZone::utc()).toSecsSinceEpoch()) + sod;
     }
     imager.addLine(slotPtr, t);
     ++serialVotes_[std::size_t(b[12] >> 4)];

@@ -344,6 +344,8 @@ void WavReceiver::stop() {
 }
 
 void WavReceiver::run() {
+    nadirstation::dsp::DcBlocker dcBlocker;
+    dcBlocker.configure(dcBlocking_, sampleRate_);
     QFile f(filePath_);
     if (!f.open(QIODevice::ReadOnly) || !f.seek(dataOffset_)) {
         emit statusMessage(QStringLiteral("Cannot locate the WAV data chunk: %1").arg(filePath_));
@@ -430,6 +432,7 @@ void WavReceiver::run() {
             }
         }
 
+        dcBlocker.process(samples->data(), samples->size());
         emit samplesReady(samples);
 
         framePos += wantFrames;

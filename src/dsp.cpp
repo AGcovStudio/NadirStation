@@ -39,7 +39,10 @@ void fft(std::vector<std::complex<float>>& a) {
         for (std::size_t i = 0; i < n; i += len) {
             for (std::size_t j = 0; j < half; ++j) {
                 const auto u = a[i + j];
-                const auto v = a[i + j + half] * twiddle[j * stride];
+                const auto x = a[i + j + half];
+                const auto tw = twiddle[j * stride];
+                const std::complex<float> v{x.real() * tw.real() - x.imag() * tw.imag(),
+                                            x.real() * tw.imag() + x.imag() * tw.real()};
                 a[i + j] = u + v;
                 a[i + j + half] = u - v;
             }
@@ -110,10 +113,9 @@ std::vector<std::complex<float>> lowpass2(const std::vector<std::complex<float>>
     return fir(in, h);
 }
 
-SpectrumResult spectrum(const std::vector<std::complex<float>>& in, float sampleRate, std::size_t fftSize,
-                        SpectrumWindow window) {
-    SpectrumResult r;
-    if (fftSize < 2 || in.size() < fftSize || (fftSize & (fftSize - 1))) return r;   // 0 used to pass the power-of-two test and crash
+std::vector<float> spectrumPower(std::span<const std::complex<float>> samples, SpectrumWindow window) {
+    const std::size_t fftSize = samples.size();
+    if (fftSize < 2 || (fftSize & (fftSize - 1))) return {};
     // The window depends only on its size and shape, so it is computed once and reused (the same
     // formulas as before, evaluated per call until now).
     thread_local std::size_t windowSize = 0;
@@ -139,17 +141,28 @@ SpectrumResult spectrum(const std::vector<std::complex<float>>& in, float sample
     }
     std::vector<std::complex<float>> a(fftSize);
     for (std::size_t i = 0; i < fftSize; ++i) {
-        const std::complex<float> x = in[in.size() - fftSize + i];
+        const std::complex<float> x = samples[i];
         // One non-finite sample would make every bin NaN and the display blank.
         a[i] = (std::isfinite(x.real()) && std::isfinite(x.imag())) ? x * windowTable[i] : std::complex<float>{};
     }
     fft(a);
-    r.db.resize(fftSize);
+    std::vector<float> power(fftSize);
     for (std::size_t i = 0; i < fftSize; ++i) {
-        const std::size_t k = (i + fftSize / 2) % fftSize;
-        const float p = std::norm(a[k]) / static_cast<float>(fftSize * fftSize);
-        r.db[i] = 10.0f * std::log10(std::max(p, 1e-14f));
+        const std::size_t k = (i + fftSize / 2) & (fftSize - 1);
+        power[i] = std::norm(a[k]) / static_cast<float>(fftSize * fftSize);
     }
+    return power;
+}
+
+SpectrumResult spectrum(const std::vector<std::complex<float>>& in, float sampleRate, std::size_t fftSize,
+                        SpectrumWindow window) {
+    SpectrumResult r;
+    if (in.size() < fftSize) return r;
+    const auto power = spectrumPower(std::span<const std::complex<float>>(in).last(fftSize), window);
+    if (power.empty()) return r;
+    r.db.resize(fftSize);
+    for (std::size_t i = 0; i < fftSize; ++i)
+        r.db[i] = 10.0f * std::log10(std::max(power[i], 1e-14f));
     r.peakDb = *std::max_element(r.db.begin(), r.db.end());
     const float hzPerBin = sampleRate / static_cast<float>(fftSize);
     // Input SNR from the spectrum: the noise floor is the median bin (most of a wide capture is
@@ -935,6 +948,12 @@ void QpskDemod::configure(float sampleRate, float symbolRate, float rrcAlpha, fl
     } else {
         aaTaps_.assign(1, 1.0f);
     }
+    aaInterleavedTaps_.clear();
+    aaInterleavedTaps_.reserve(2 * aaTaps_.size());
+    for (float tap : aaTaps_) {
+        aaInterleavedTaps_.push_back(tap);
+        aaInterleavedTaps_.push_back(tap);
+    }
     lowRate_ = (sps_ < 1.5 || forceMm_) && !oqpsk_;
     clampFrac_ = lowRate_ ? 0.001 : 0.005;
     // Matched-filter span, in symbols, and whether to taper it. The transmit pulse is an RRC whose
@@ -1028,7 +1047,8 @@ void QpskDemod::configure(float sampleRate, float symbolRate, float rrcAlpha, fl
 }
 
 void QpskDemod::reset() {
-    aaHist_.assign(aaTaps_.size(), {0, 0});
+    // Mirror the delay line so the decimator always reads one contiguous span.
+    aaHist_.assign(2 * aaTaps_.size(), {0, 0});
     aaPos_ = 0;
     aaPhase_ = 0;
     power_ = 1.0f;
@@ -1094,7 +1114,62 @@ void QpskDemod::acquire() {
     lock_ = 0.0;
     unlockedSymbols_ = 0;
     ncoCount_ = 0;
+    if (oqpskCyclicAcquisition_) acquireOqpsk();
     ++acquisitions_;
+}
+
+void QpskDemod::acquireOqpsk() {
+    const std::size_t count = acqBuf_.size();
+    if (count < 2 || (count & (count - 1)) != 0) return;
+    const double symbolBin = static_cast<double>(symbolRate_) * count / rate_;
+    if (symbolBin >= 0.5 * count) return;
+    std::vector<std::complex<double>> spectrum(count);
+    std::vector<double> window(count);
+    for (std::size_t i = 0; i < count; ++i) {
+        window[i] = 0.5 - 0.5 * std::cos(2.0 * kPi * i / count);
+        const auto sample = std::complex<double>(acqBuf_[i]);
+        spectrum[i] = sample * sample * window[i];
+    }
+    fftInPlace(spectrum);
+    const auto power = [&](int bin) {
+        return std::norm(spectrum[(static_cast<std::size_t>(bin) + count) & (count - 1)]);
+    };
+    const int nominal = static_cast<int>(std::lround(symbolBin));
+    const int range = static_cast<int>(std::min(symbolBin * 0.55, 2.0 * acqMaxHz_ * count / rate_));
+    int best = 0;
+    double merit = 0;
+    for (int bin = -range; bin <= range; ++bin) {
+        const double product = power(bin + nominal) * power(bin - nominal);
+        if (product > merit) { merit = product; best = bin; }
+    }
+    if (merit <= 0.0) return;
+    const auto peak = [&](int bin) {
+        const double left = std::log(std::max(power(bin - 1), 1e-300));
+        const double mid = std::log(std::max(power(bin), 1e-300));
+        const double right = std::log(std::max(power(bin + 1), 1e-300));
+        const double curvature = left - 2.0 * mid + right;
+        return bin + (curvature < -1e-12 ? std::clamp(0.5 * (left - right) / curvature, -1.0, 1.0) : 0.0);
+    };
+    const double mid = 0.5 * (peak(best + nominal) + peak(best - nominal));
+    const auto coefficient = [&](double bin) {
+        const double delta = -2.0 * kPi * bin / static_cast<double>(count);
+        const std::complex<double> step(std::cos(delta), std::sin(delta));
+        std::complex<double> oscillator(1.0, 0.0);
+        std::complex<double> result(0.0, 0.0);
+        for (std::size_t i = 0; i < count; ++i) {
+            const auto sample = std::complex<double>(acqBuf_[i]);
+            result += sample * sample * window[i] * oscillator;
+            oscillator *= step;
+        }
+        return result;
+    };
+    const auto above = coefficient(mid + symbolBin);
+    const auto below = coefficient(mid - symbolBin);
+    const double timingPhase = 0.5 * std::arg(below * std::conj(above));
+    const double timing = timingPhase * sps_ / (2.0 * kPi);
+    phase_ = 0.5 * std::remainder(std::arg(above) + timingPhase, 2.0 * kPi);
+    freq_ = kPi * mid / static_cast<double>(count);
+    next_ = timing + std::ceil((next_ - timing) / sps_) * sps_;
 }
 
 std::complex<float> QpskDemod::mf(double t) const {
@@ -1131,16 +1206,29 @@ DPSKResult QpskDemod::process(const std::vector<std::complex<float>>& iq) {
         std::complex<float> z = x;
         if (decim_ > 1) {
             aaHist_[aaPos_] = x;
-            aaPos_ = (aaPos_ + 1) % aaN;
+            aaHist_[aaPos_ + aaN] = x;
+            if (++aaPos_ == aaN) aaPos_ = 0;
             if (++aaPhase_ < decim_) continue;
             aaPhase_ = 0;
-            std::complex<float> acc{0, 0};
-            std::size_t idx = aaPos_;
-            for (std::size_t k = 0; k < aaN; ++k) {
-                acc += aaHist_[idx] * aaTaps_[k];
-                if (++idx == aaN) idx = 0;
+            float re = 0.0f, im = 0.0f;
+            std::size_t k = 0;
+#if defined(__SSE2__)
+            __m128 sums = _mm_setzero_ps();
+            const auto* samples = reinterpret_cast<const float*>(aaHist_.data() + aaPos_);
+            for (; k + 1 < aaN; k += 2)
+                sums = _mm_add_ps(sums, _mm_mul_ps(_mm_loadu_ps(samples + 2 * k),
+                                                  _mm_loadu_ps(aaInterleavedTaps_.data() + 2 * k)));
+            alignas(16) float lanes[4];
+            _mm_store_ps(lanes, sums);
+            re = lanes[0] + lanes[2];
+            im = lanes[1] + lanes[3];
+#endif
+            for (; k < aaN; ++k) {
+                const auto sample = aaHist_[aaPos_ + k];
+                re += sample.real() * aaTaps_[k];
+                im += sample.imag() * aaTaps_[k];
             }
-            z = acc;
+            z = {re, im};
         }
         if (!std::isfinite(z.real()) || !std::isfinite(z.imag())) z = {0.0f, 0.0f};
         if (lowRate_) { dc_ += (z - dc_) * (1.0f / 4096.0f); z -= dc_; }

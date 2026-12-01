@@ -493,7 +493,19 @@ void Engine::imagerSymbols(const std::vector<std::complex<float>>& s) {
                     for (int k = 0; k < 14; ++k) syncErr += blkBits_[size_t(k)] ^ T.pnBit[k];
                     syncErrBits_ += uint64_t(syncErr);
                     syncBitsSeen_ += 14;
-                    if (syncErr == 0) { ++syncs_; lastGoodBlock_ = blocks_.load(); }
+                    if (syncErr == 0) {
+                        ++syncs_;
+                        lastGoodBlock_ = blocks_.load();
+                        if (frameSink_) {
+                            QByteArray record;
+                            record.reserve(qsizetype(b.words.size() * 2));
+                            for (const auto word : b.words) {
+                                record.append(char(word >> 8));
+                                record.append(char(word));
+                            }
+                            frameSink_(record);
+                        }
+                    }
                     inBlock_ = false;
                     nextStart_ += kBlockBits;
                     takeBlock(std::move(b));

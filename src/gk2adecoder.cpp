@@ -18,6 +18,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <type_traits>
 #include <utility>
 
 #if defined(__SSE2__)
@@ -374,13 +375,24 @@ void ViterbiDecoder::traceback(std::size_t keep, std::vector<uint8_t>& out) {
 
 std::vector<uint8_t> ViterbiDecoder::decodeStreaming(const std::vector<float>& softBits,
                                                        bool resetAfter) {
+    return decodePairs<float>(softBits, resetAfter);
+}
+
+std::vector<uint8_t> ViterbiDecoder::decodeQuantized(std::span<const std::int8_t> softBits,
+                                                   bool resetAfter) {
+    return decodePairs<std::int8_t>(softBits, resetAfter);
+}
+
+template<class Soft>
+std::vector<uint8_t> ViterbiDecoder::decodePairs(std::span<const Soft> softBits, bool resetAfter) {
     std::vector<uint8_t> out;
     const std::size_t pairs = softBits.size() / 2;
     out.reserve(pairs + static_cast<std::size_t>(traceback_));
     for (std::size_t i = 0; i < pairs; ++i) {
-        const int s0 = softToSigned(softBits[2 * i]);
-        const int s1 = softToSigned(softBits[2 * i + 1]);
-        step(s0, s1);
+        if constexpr (std::is_same_v<Soft, float>)
+            step(softToSigned(softBits[2 * i]), softToSigned(softBits[2 * i + 1]));
+        else
+            step(softBits[2 * i], softBits[2 * i + 1]);
         // Bound the decision store inside very long blocks too.
         if (decisions_.size() - released_ > static_cast<std::size_t>(traceback_) + 32768)
             traceback(static_cast<std::size_t>(traceback_), out);
@@ -735,25 +747,95 @@ int rsCorrectCodewordErasures(std::array<std::uint8_t, kRsN>& c, const std::vect
 
 }  // namespace
 
-int rsCorrect(std::vector<uint8_t>& cadu, int interleaveDepth) {
+int rsCorrect(std::vector<uint8_t>& cadu, int interleaveDepth, bool dualBasis) {
     if (interleaveDepth <= 0 || cadu.size() < 4 + static_cast<std::size_t>(kRsN) * static_cast<std::size_t>(interleaveDepth))
         return -1;
     std::vector<uint8_t> work = cadu;
     int corrected = 0;
     for (int pos = 0; pos < interleaveDepth; ++pos) {
         std::array<std::uint8_t, kRsN> code{};
-        for (int ii = 0; ii < kRsN; ++ii)
-            code[static_cast<std::size_t>(ii)] = kFromDualBasis[work[4 + static_cast<std::size_t>(ii * interleaveDepth + pos)]];
+        for (int ii = 0; ii < kRsN; ++ii) {
+            const auto value = work[4 + static_cast<std::size_t>(ii * interleaveDepth + pos)];
+            code[static_cast<std::size_t>(ii)] = dualBasis ? kFromDualBasis[value] : value;
+        }
         const int n = rsCorrectCodeword(code);
         if (n < 0) return -1;
         if (n == 0) continue;
+        std::array<std::uint8_t, kRsParity> syndromes{};
+        if (!rsSyndromes(code, syndromes)) return -1;
         corrected += n;
-        for (int ii = 0; ii < kRsN; ++ii)
-            work[4 + static_cast<std::size_t>(ii * interleaveDepth + pos)] = kToDualBasis[code[static_cast<std::size_t>(ii)]];
+        for (int ii = 0; ii < kRsN; ++ii) {
+            const auto value = code[static_cast<std::size_t>(ii)];
+            work[4 + static_cast<std::size_t>(ii * interleaveDepth + pos)] = dualBasis ? kToDualBasis[value] : value;
+        }
     }
-    if (corrected > 0 && !rsSyndromesZero(work, interleaveDepth)) return -1;
     cadu = std::move(work);
     return corrected;
+}
+
+unsigned rsRecoverConventional(std::vector<uint8_t>& cadu, const std::vector<float>& posterior,
+                               unsigned solved) {
+    if (cadu.size() != kCaduBytes || posterior.size() != 8 * cadu.size()) return solved;
+    for (int word = 0; word < kRsInterleaveDepth; ++word) {
+        if (solved & (1u << word)) continue;
+        const auto byteIndex = [word](int index) { return 4 + index * kRsInterleaveDepth + word; };
+        std::array<uint8_t, kRsN> raw{};
+        std::array<float, kRsN> certainty{};
+        std::array<float, kRsN> ambiguity{};
+        std::array<int, kRsN> order{};
+        double total = 0.0;
+        for (int index = 0; index < kRsN; ++index) {
+            const int byte = byteIndex(index);
+            raw[index] = cadu[byte];
+            order[index] = index;
+            certainty[index] = std::numeric_limits<float>::infinity();
+            for (int bit = 0; bit < 8; ++bit) {
+                const auto value = std::abs(posterior[8 * byte + bit]);
+                total += value;
+                certainty[index] = std::min(certainty[index], value);
+                ambiguity[index] -= 1.0f / (1.0f + value * value);
+            }
+        }
+        std::array<uint8_t, kRsParity> syndromes{};
+        if (rsSyndromes(raw, syndromes)) {
+            solved |= 1u << word;
+            continue;
+        }
+        std::partial_sort(order.begin(), order.begin() + 24, order.end(),
+                          [&](int a, int b) { return certainty[a] < certainty[b]; });
+        std::array<uint8_t, kRsN> best{};
+        double bestDistance = std::numeric_limits<double>::infinity();
+        const auto tryErasures = [&](int count) {
+            const std::vector<int> erased(order.begin(), order.begin() + count);
+            auto code = raw;
+            const int fixed = count == 0 ? rsCorrectCodeword(code)
+                : rsCorrectWithSyndromes(code, syndromes, erased, 8);
+            if (fixed < 0) return;
+            std::array<uint8_t, kRsParity> check{};
+            if (!rsSyndromes(code, check)) return;
+            double distance = 0.0;
+            for (int index = 0; index < kRsN; ++index) {
+                const int byte = byteIndex(index);
+                const auto difference = raw[index] ^ code[index];
+                for (int bit = 0; bit < 8; ++bit)
+                    if (difference & (0x80 >> bit)) distance += std::abs(posterior[8 * byte + bit]);
+            }
+            if (distance < bestDistance && (count == 0 || distance <= 0.012 * total)) {
+                best = code;
+                bestDistance = distance;
+            }
+        };
+        for (const int count : {0, 4, 8, 12, 16, 20, 22, 24}) tryErasures(count);
+        if (!std::isfinite(bestDistance)) {
+            std::partial_sort(order.begin(), order.begin() + 24, order.end(),
+                              [&](int a, int b) { return ambiguity[a] < ambiguity[b]; });
+            for (const int count : {12, 16, 20, 22, 24}) tryErasures(count);
+        }
+        if (!std::isfinite(bestDistance)) continue;
+        for (int index = 0; index < kRsN; ++index) cadu[byteIndex(index)] = best[index];
+        solved |= 1u << word;
+    }
+    return solved;
 }
 
 // ---------------------------------------------------------------------------------------------

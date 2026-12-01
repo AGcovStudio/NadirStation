@@ -19,20 +19,7 @@ if not defined ISCC (
 )
 
 echo [1/2] Stage the program files
-if exist "%STAGE%" rmdir /s /q "%STAGE%"
-mkdir "%STAGE%"
-rem Only what the program needs: the executable, the Qt/MinGW/libiio DLLs, Qt plugins, resources.
-rem The command-line test tools, build files, logs and decoded data stay out.
-robocopy "%BUILD%" "%STAGE%" NADIR_Station.exe *.dll /NFL /NDL /NJH /NJS /NP >nul
-robocopy "%BUILD%\resources" "%STAGE%\resources" /E /NFL /NDL /NJH /NJS /NP /XD gk2a >nul
-for %%D in (platforms styles imageformats iconengines generic networkinformation tls) do (
-  if exist "%BUILD%\%%D" robocopy "%BUILD%\%%D" "%STAGE%\%%D" /E /NFL /NDL /NJH /NJS /NP >nul
-)
-copy /y LICENSE "%STAGE%\LICENSE.txt" >nul
-copy /y README.md "%STAGE%\README.md" >nul
-copy /y THIRD_PARTY_NOTICES.md "%STAGE%\THIRD_PARTY_NOTICES.md" >nul
-if exist "%STAGE%\resources\gk2a" rmdir /s /q "%STAGE%\resources\gk2a"
-if exist "%STAGE%\EncryptionKeyMessage.bin" del /q "%STAGE%\EncryptionKeyMessage.bin"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0installer\stage-release.ps1" -Build "%BUILD%" || goto :fail
 
 echo [2/2] Compile the installer
 "%ISCC%" /Q "installer\nadirstation.iss" || goto :fail

@@ -9,6 +9,7 @@ if "%QT_DIR%"==""      set "QT_DIR=C:\Qt\6.11.2\mingw_64"
 if "%MINGW_DIR%"==""   set "MINGW_DIR=C:\Qt\Tools\mingw1310_64"
 rem Optional, for ADALM-PLUTO support. Leave as is if you do not have libiio.
 if "%LIBIIO_ROOT%"=="" set "LIBIIO_ROOT=C:\libiio"
+if "%NADIR_JOBS%"=="" set "NADIR_JOBS=4"
 
 cd /d "%~dp0"
 set "BUILD=%~dp0build"
@@ -58,7 +59,11 @@ echo [1/3] Configure
   -DCMAKE_PREFIX_PATH="%QT_DIR%" !IIO_ARGS! || goto :fail
 
 echo [2/3] Build
-"%CMAKE%" --build "%BUILD%" --parallel %NUMBER_OF_PROCESSORS% || goto :fail
+if "%NADIR_RELEASE_ONLY%"=="1" (
+  "%CMAKE%" --build "%BUILD%" --parallel %NADIR_JOBS% --target NadirStation NadirStation_RegionalProducts || goto :fail
+) else (
+  "%CMAKE%" --build "%BUILD%" --parallel %NADIR_JOBS% || goto :fail
+)
 
 echo [3/3] Deploy
 set "EXE=%BUILD%\NADIR_Station.exe"

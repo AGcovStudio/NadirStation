@@ -1,3 +1,4 @@
+#include <QTimeZone>
 #include "ascatl2.h"
 
 #include "passpredict.h"
@@ -195,8 +196,8 @@ QStringList makeAscatL2(const AscatL2Input& in, const QString& dir, QString* log
 
     const auto lines = loadLines(in.mapsDir);
     const int Z = 2;   // drawn at 2 x 2 pixels per cell, nearest (no smoothing)
-    const QString when = QDateTime::fromSecsSinceEpoch(qint64(t0), QTimeZone::UTC).toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"))
-                       + QStringLiteral(" - ") + QDateTime::fromSecsSinceEpoch(qint64(t1), QTimeZone::UTC).toString(QStringLiteral("HH:mm:ss 'UTC'"));
+    const QString when = QDateTime::fromSecsSinceEpoch(qint64(t0), QTimeZone::utc()).toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"))
+                       + QStringLiteral(" - ") + QDateTime::fromSecsSinceEpoch(qint64(t1), QTimeZone::utc()).toString(QStringLiteral("HH:mm:ss 'UTC'"));
     const QString timeNote = systemTimed == 0 ? QStringLiteral("times from the packets")
                            : systemTimed == int(in.pulses.size()) ? QStringLiteral("times from the system clock (packets carried none)")
                                                                    : QStringLiteral("times from the packets, %1 pulses from the system clock").arg(systemTimed);

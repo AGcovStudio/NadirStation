@@ -38,6 +38,7 @@
 #include <chrono>
 #include <cstdint>
 #include <string>
+#include <span>
 #include <vector>
 
 namespace nadirstation::gk2a {
@@ -138,6 +139,8 @@ public:
     std::vector<uint8_t> decodeFinal(const std::vector<float>& softBits);
     std::vector<uint8_t> decodeStreaming(const std::vector<float>& softBits,
                                          bool resetAfter = false);
+    std::vector<uint8_t> decodeQuantized(std::span<const std::int8_t> softBits,
+                                        bool resetAfter = false);
     // Emit every bit still held back (the last tracebackDepth() of them) from the best state.
     std::vector<uint8_t> flush();
     // Forget the stream. The next block starts with every state equally likely, which is right
@@ -158,6 +161,8 @@ public:
     int tracebackDepth() const { return traceback_; }
 
 private:
+    template<class Soft>
+    std::vector<uint8_t> decodePairs(std::span<const Soft> softBits, bool resetAfter);
     void step(int s0, int s1, int bonus0 = 0, int bonus1 = 0);
     void traceback(std::size_t keep, std::vector<uint8_t>& out);
 
@@ -414,7 +419,11 @@ bool rsSyndromesZero(const std::vector<uint8_t>& cadu, int interleaveDepth);
 // byte errors each) and returns the number of bytes changed, 0 for an intact CADU, or -1 when any
 // codeword is beyond the code -- in which case the CADU is left exactly as it was. The result is
 // re-checked with rsSyndromesZero before it is accepted.
-int rsCorrect(std::vector<uint8_t>& cadu, int interleaveDepth);
+int rsCorrect(std::vector<uint8_t>& cadu, int interleaveDepth, bool dualBasis = true);
+// Extend the set of validated conventional-basis codewords using posterior bit LLRs.
+// The posteriors describe the transmitted (randomised) payload, with positive meaning 1.
+unsigned rsRecoverConventional(std::vector<uint8_t>& cadu, const std::vector<float>& posterior,
+                               unsigned solved);
 
 // Convenience: the specification's frame length and offsets.
 constexpr std::size_t kCaduPayloadBytes = kCaduBytes - 4;   // 1020

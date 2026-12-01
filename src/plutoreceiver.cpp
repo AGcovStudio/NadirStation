@@ -74,7 +74,7 @@ bool PlutoReceiver::configurePluto() {
     if (!ctx_) {
         emit statusMessage(usb_ ? QStringLiteral("Cannot open a PlutoSDR over USB. Check the cable and driver, that only one PlutoSDR is plugged in, "
                                                  "and that no other program is using it.")
-                                : QStringLiteral("Cannot connect to the PlutoSDR at ip:%1").arg(ip_));
+                                : QStringLiteral("Cannot connect to the PlutoSDR. Check the address in Settings."));
         emit deviceConnected(false);
         return false;
     }
@@ -161,7 +161,7 @@ bool PlutoReceiver::configurePluto() {
     const QString bandwidthText = bandwidthHz_ > 0.0 ? QStringLiteral("%1 MHz BW").arg(bandwidthHz_ / 1e6, 0, 'f', 3)
                                                      : QStringLiteral("no bandwidth limit");
     emit statusMessage(QStringLiteral("PlutoSDR connected: %1 · %2 MS/s · %3")
-        .arg(usb_ ? QStringLiteral("USB") : ip_).arg(actualSampleRate_ / 1e6, 0, 'f', 3).arg(bandwidthText));
+        .arg(usb_ ? QStringLiteral("USB") : QStringLiteral("IP")).arg(actualSampleRate_ / 1e6, 0, 'f', 3).arg(bandwidthText));
     emit deviceConnected(true);
     return true;
 #endif
@@ -262,6 +262,7 @@ void PlutoReceiver::run() {
         return;
     }
     spectrumTap_.reset();
+    dcBlocker_.configure(dcBlocking_, actualSampleRate_);
     shifter_.configure(frequencyShiftHz_, actualSampleRate_);
     if (shifter_.active())
         emit statusMessage(QStringLiteral("Pluto tuned %1 kHz off the downlink; the signal is moved back digitally")
@@ -338,6 +339,7 @@ void PlutoReceiver::run() {
             block[n++] = {static_cast<float>(I) / 2048.0f, static_cast<float>(Q) / 2048.0f};
         }
         if (n == 0) continue;
+        dcBlocker_.process(block.data(), n);
         shifter_.process(block.data(), n);
         auto samples = std::make_shared<std::vector<std::complex<float>>>(block.begin(), block.begin() + static_cast<std::ptrdiff_t>(n));
         // Hand the samples to the decoder before the spectrum work, so the next refill is not

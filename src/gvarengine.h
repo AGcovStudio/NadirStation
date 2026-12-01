@@ -1,4 +1,6 @@
 #pragma once
+#include <QByteArray>
+#include <functional>
 // GOES-N/O/P GVAR receive chain for the station: BPSK demodulator -> soft block deframer -> image
 // assembler (with soft pixel recovery) -> channel PNGs, false colour and JSON.
 //
@@ -45,6 +47,8 @@ public:
 
     // Rates in Hz; callable while idle. Returns false when the sample rate cannot hold the signal.
     bool configure(double sampleRate, double symbolRate, float rrcAlpha, float loopBandwidth);
+    using FrameSink = std::function<void(const QByteArray&)>;
+    void setFrameSink(FrameSink sink) { frameSink_ = std::move(sink); }
     void setOutputRoot(const QString& root);
     void setSoftRecovery(bool enabled) { softWanted_ = enabled; }
     void reset();                                       // start of a reception
@@ -105,6 +109,7 @@ private:
     bool configured_ = false;
     double sampleRate_ = 0.0, symbolRate_ = 0.0;
     QString outputRoot_;
+    FrameSink frameSink_;
     std::atomic<bool> softWanted_{true};
 
     // block queue (DSP thread -> assembler)

@@ -16,6 +16,7 @@
 
 void NadirStationDecoder::handleElektroFrame(nadirstation::gk2a::Cadu&& frame) {
     if (!frame.rsOk) return;
+    archiveCadu(frame);
     for (auto& file : elektroAssembler_.feed(frame.bytes)) {
         ++elektroFiles_;
         if (elektroProducts_) elektroProducts_->submit(std::move(file), outputRoot_);

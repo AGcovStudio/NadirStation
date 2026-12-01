@@ -1155,7 +1155,7 @@ int main(int argc, char** argv) {
             displayMetadata[QStringLiteral("temperature_range_kelvin")] = QJsonArray{180, 320};
             displayMetadata[QStringLiteral("display_layout")] = QStringLiteral("map on top; brightness-temperature legend in appended footer rows");
             savedProduct = saveProduct(directory, enhancedName, displayWithLegend,
-                label + QStringLiteral(" 路 display"), QStringLiteral("grayscale display; hover reports calibrated K and 掳C"),
+                label + QStringLiteral(" · display"), QStringLiteral("grayscale display; hover reports calibrated K and °C"),
                 method, satellite, norad, raw, camera, epoch, products, projectedOffsetX, projectedOffsetY,
                 gcpLatitude, gcpLongitude, gcpPixelX, gcpPixelY, displayMetadata) || savedProduct;
         }
@@ -1217,7 +1217,7 @@ int main(int argc, char** argv) {
                 ? QStringLiteral("native raster")
                 : QStringLiteral("map on top; color/scale legend in appended footer rows");
         const bool displayOk = saveProduct(directory, displayName, legendImage,
-            label + QStringLiteral(" 路 legend view"), QStringLiteral("display colours; see the numeric raster for values"),
+            label + QStringLiteral(" · legend view"), QStringLiteral("display colours; see the numeric raster for values"),
             method, satellite, norad, raw, camera, epoch, products, projectedOffsetX,
             projectedOffsetY, gcpLatitude, gcpLongitude, gcpPixelX, gcpPixelY,
             displayMeta, true);
@@ -1288,7 +1288,7 @@ int main(int argc, char** argv) {
         displayMetadata[QStringLiteral("numeric_raster_note")] = QStringLiteral(
             "The numeric raster of the same name holds the physical values and is intentionally not listed as an Image viewer product; it is a measurement image, not a picture.");
         const bool displaySaved = saveProduct(directory, displayName,
-            addProductLegend(color, displayName), label + QStringLiteral(" 路 color display"),
+            addProductLegend(color, displayName), label + QStringLiteral(" · color display"),
             QStringLiteral("display colors; the paired numeric raster holds the values"), method,
             satellite, norad, raw, camera, epoch, products, projectedOffsetX, projectedOffsetY,
             gcpLatitude, gcpLongitude, gcpPixelX, gcpPixelY, displayMetadata);
@@ -1394,7 +1394,7 @@ int main(int argc, char** argv) {
                 if (row[x] == 0) row[x] = 65535;
         }
         saved += saveProjectedDataProduct(olrName, olrProjected,
-            QStringLiteral("OLR 路 Stefan-Boltzmann blackbody-equivalent proxy"),
+            QStringLiteral("OLR · Stefan-Boltzmann blackbody-equivalent proxy"),
             QStringLiteral("0.1 W m-2; derived from IR1 TBB, not broadband TOA OLR"),
             olrMeta.value(QStringLiteral("method_and_limitations")).toString(), olrMeta, true);
 
@@ -1420,7 +1420,7 @@ int main(int argc, char** argv) {
             olrDisplayMeta[QStringLiteral("map_height_pixels")] = color.height();
             saved += saveProduct(directory, QStringLiteral("Region_OLR_StefanBoltzmannProxy_Enhanced.png"),
                 addProductLegend(color, QStringLiteral("Region_OLR_Enhanced")),
-                QStringLiteral("OLR 路 blackbody-equivalent proxy (color display)"),
+                QStringLiteral("OLR · blackbody-equivalent proxy (color display)"),
                 QStringLiteral("display colors; read numeric values from Region_OLR_StefanBoltzmannProxy_0p1Wm2.png"),
                 olrMeta.value(QStringLiteral("method_and_limitations")).toString(),
                 satellite, norad, raw, camera, epoch, products, projectedOffsetX, projectedOffsetY,
@@ -1452,8 +1452,8 @@ int main(int argc, char** argv) {
         std::cerr << "[regional] four channels projected\n";
 
         // Visible reflectance on the same regional grid, for the surface-type decision the
-        // cloud classification needs. Table 1.18 distinguishes 晴空海面 from 晴空陆地, and
-        // the official auxiliary-parameter list (1.7.3.3) names 下垫面类型数据; without it
+        // cloud classification needs. Table 1.18 distinguishes clear sea from clear land, and
+        // the official auxiliary-parameter list (1.7.3.3) lists surface-type data; without it
         // code 1 is unreachable. The same projected-map shift as p1..p4 is applied so that
         // this array is geolocated identically to them.
         QImage projectedVis;
@@ -1798,7 +1798,7 @@ int main(int argc, char** argv) {
             "Night/twilight pixels keep the IR1/IR2 threshold rules (about 77 % agreement).");
         cldMeta["validation_reference"] = QStringLiteral("official NSMC NOMCloudClassification (cloud = codes 11-21, clear = 0/1) mapped through the station navigation; not independent ground truth");
         saved += saveProjectedDataProduct(QStringLiteral("Region_CLD_CloudMask.png"), cloudMaskNumeric,
-            QStringLiteral("CLD 路 cloud mask (day: tree trained on NSMC; night: IR1/IR2 rules)"),
+            QStringLiteral("CLD · cloud mask (day: tree trained on NSMC; night: IR1/IR2 rules)"),
             QStringLiteral("uint8 index code preserved verbatim: 0=clear, 1=cloud candidate, "
                            "255=invalid/no data"),
             QStringLiteral("IR1/IR2 decision rules combine cold IR1/IR2, an IR1-IR2 split-window thin-cirrus indication, and local 3x3 IR1 cold contrast. IR3/IR4 only participate in input-validity checks. Not the official operational CLD retrieval."), cldMeta, true, QStringLiteral("Region_CLD_Enhanced.png"));
@@ -1845,7 +1845,7 @@ int main(int argc, char** argv) {
         cttMeta["reference_validation_mae_K"] = 22.48398;
         cttMeta["reference_validation_rmse_K"] = 29.16448;
         saved += saveProjectedDataProduct(QStringLiteral("Region_CTT_IR1_TbbCandidate_0p01K.png"), ctt,
-            QStringLiteral("CTT 路 IR1 cloud-top temperature candidate (not height)"), QStringLiteral("0.01 K per pixel; 65535 outside cloud candidates / invalid"),
+            QStringLiteral("CTT · IR1 cloud-top temperature candidate (not height)"), QStringLiteral("0.01 K per pixel; 65535 outside cloud candidates / invalid"),
             QStringLiteral("Copies calibrated IR1 TBB only where the IR1/IR2 decision rules mark a cloud candidate and all four IR channels pass validity checks; cloud-top interpretation assumes opaque cloud and should be treated as provisional."), cttMeta);
         const QImage cttForDisplay = nadirstation::products::repairMissingLinesMedian(ctt, 2);
         QImage cttColor(cttForDisplay.size(), QImage::Format_RGB32);
@@ -1872,7 +1872,7 @@ int main(int argc, char** argv) {
         cttDisplayMeta["display_layout"] = QStringLiteral("temperature-colored map on top; 180-320 K legend in appended footer rows");
         saved += saveProduct(directory, QStringLiteral("Region_CTT_IR1_TbbCandidate_Enhanced.png"),
             addProductLegend(cttColor, QStringLiteral("Region_CTT_Enhanced")),
-            QStringLiteral("CTT 路 IR1 cloud-top temperature candidate (color display)"),
+            QStringLiteral("CTT · IR1 cloud-top temperature candidate (color display)"),
             QStringLiteral("color maps continuously from 180 K blue to 320 K red; gray means no candidate / no data"),
             QStringLiteral("Display copy of the numeric CTT candidate raster; this remains a brightness-temperature candidate, not a cloud-height measurement."),
             satellite, norad, raw, camera, epoch, products, projectedOffsetX, projectedOffsetY,
@@ -1887,7 +1887,7 @@ int main(int argc, char** argv) {
         cfrMeta["preserve_numeric_samples"] = true;
         cfrMeta["no_data_value"] = 255;
         saved += saveProjectedDataProduct(QStringLiteral("Region_CFR_2x2_CloudFractionPercent.png"), cfr,
-            QStringLiteral("CTA1 路 legacy 2x2 cloud amount"), QStringLiteral("percent cloudy candidates per complete 2x2 projected-pixel cell"),
+            QStringLiteral("CTA1 · legacy 2x2 cloud amount"), QStringLiteral("percent cloudy candidates per complete 2x2 projected-pixel cell"),
             QStringLiteral("Legacy-named PNG carrying a published CTA1-style 2x2 regional cloud amount from the station's candidate mask. It is neither the published FY-2G 3x3 sliding CFR nor the NSMC NOM-grid retrieval."), cfrMeta, true, QStringLiteral("Region_CFR_Enhanced.png"));
         QJsonObject cfr3Meta = common;
         cfr3Meta[QStringLiteral("grid_cell")] = QStringLiteral("3x3 sliding window on the regional 0.05-degree grid; each output sample is centered on one input pixel");
@@ -1917,7 +1917,7 @@ int main(int argc, char** argv) {
             cthMeta["method_and_limitations"] = QStringLiteral("Cloud-top height inverted from the IR1 brightness temperature through a standard-atmosphere profile. Real temperature soundings differ from the standard atmosphere by several kelvin, which shifts the retrieved height by hundreds of metres; thin or semi-transparent cloud makes the retrieved top too low. Use as a climatological candidate field only.");
             saved += saveContinuousProxy(QStringLiteral("Region_CTH_IR1_HeightMetres.png"),
                 QStringLiteral("Region_CTH_Enhanced.png"), cth, 0, 20000, 65535,
-                QStringLiteral("CTH 路 IR1 cloud-top height candidate"), QStringLiteral("metres"),
+                QStringLiteral("CTH · IR1 cloud-top height candidate"), QStringLiteral("metres"),
                 cthMeta.value(QStringLiteral("method_and_limitations")).toString(), cthMeta, 1.0, true);
 
             const QImage fog = nadirstation::products::fogLowCloudFromTbb(p1, p2);
@@ -1930,7 +1930,7 @@ int main(int argc, char** argv) {
             fogMeta["method_and_limitations"] = QStringLiteral("Low-stratus and fog candidate from the brightness-temperature split window alone. No visible-channel texture, solar-zenith or surface-elevation test is applied, so warm low cloud over cold high terrain and thin mid-level cloud can be misclassified. The confidence value is a heuristic, not a calibrated probability.");
             saved += saveContinuousProxy(QStringLiteral("Region_FOG_LowCloudConfidence.png"),
                 QStringLiteral("Region_FOG_Enhanced.png"), fog, 0, 100, 65535,
-                QStringLiteral("FOG 路 low-stratus / fog candidate confidence"), QStringLiteral("percent"),
+                QStringLiteral("FOG · low-stratus / fog candidate confidence"), QStringLiteral("percent"),
                 fogMeta.value(QStringLiteral("method_and_limitations")).toString(), fogMeta, 1.0, true,
                 QVector<QColor>{QColor(25, 45, 80), QColor(255, 70, 170)});
 
@@ -1944,7 +1944,7 @@ int main(int argc, char** argv) {
             lstMeta["method_and_limitations"] = QStringLiteral("Two-channel split-window land surface temperature candidate. No land mask, no surface emissivity, no atmospheric correction and no diurnal model, so dark-water pixels are excluded by a visible-reflectance test rather than by geography and bright desert can still be confused with thin cloud.");
             saved += saveContinuousProxy(QStringLiteral("Region_LST_ClearSkyProxy_0p01K.png"),
                 QStringLiteral("Region_LST_Enhanced.png"), lst, 260, 340, 65535,
-                QStringLiteral("LST 路 clear-sky split-window candidate"), QStringLiteral("0.01 K"),
+                QStringLiteral("LST · clear-sky split-window candidate"), QStringLiteral("0.01 K"),
                 lstMeta.value(QStringLiteral("method_and_limitations")).toString(), lstMeta, 100.0, true);
         }
 
@@ -2069,27 +2069,26 @@ int main(int argc, char** argv) {
     }
 
     manifest["products"] = products;
-    QString productGuide = QStringLiteral(R"FY2(# FY-2G 区域产品说明
+    QString productGuide = QStringLiteral(R"FY2(# FY-2G regional products
 
-本目录中展示图用于快速浏览；定量结果以同名数值图和 JSON 元数据为准。业务算法等价性尚未建立的产品均明确标为候选或实验产品。
+Use the display images for a quick look and the numeric rasters and JSON sidecars for analysis. Candidate and experimental products have limited validation.
 
-| 产品 | 含义与限制 |
+| Product | Interpretation and limitations |
 |---|---|
-| VIS Enhanced | 可见光通道显示值；没有大气校正，不直接等于地表反射率。 |
-| TBB | 红外通道亮温，数值编码为 0.01 K；定标表一致不代表反演物理量准确。 |
-| CLD / CLC | 云掩膜：白天用以 NSMC 官方云分类训练的决策树（独立时次一致率 83%），夜间用 IR1/IR2 阈值（约 77%）。CLC 仍为本站分组候选，不等同于 NSMC 云分类。 |
-| CFR | 按已发表 FY-2 系列 CTA1 形式统计 2×2 单元内云像素数/4；仅输出四像元都有效的单元，其余为 no-data。输入仍是本站候选云掩膜，且使用区域网格，不等同于 NSMC NOM 业务 CTA。 |
-| CTT | 云候选像素的红外亮温，不是经大气廓线校正的云顶温度。 |
-| CSR | FY-CSR 公布的 3×3 聚合方法区域适配；使用本站云掩膜和区域网格，属于实验产品。 |
-| OLR proxy | 单通道亮温对应的黑体等效窄带通量代理，不是宽波段 TOA OLR。 |
-| SST MCSST | 本站 MCSST 反演（浮标拟合系数、仅用卫星数据的云检测）。iQuam QL5 浮标按天留一验证：白天偏差 +0.06 K、RMSE 0.81 K；夜间需通过前 20 小时白天参考场检验（n=26，RMSE 0.69 K）。仅 3 天、FY-2G 验证。 |
-| LST proxy | 晴空地表双窗候选；缺少完整发射率与大气订正，不是业务 LST。 |
+| VIS Enhanced | Visible-band display values before atmospheric correction. |
+| TBB | Calibrated infrared brightness temperature in increments of 0.01 K. |
+| CLD / CLC | The daytime cloud mask uses a tree trained against NSMC classifications (83% agreement on independent times). The night mask uses IR1/IR2 thresholds (about 77% agreement). CLC is a local candidate classification. |
+| CFR | Local cloud fraction from the candidate mask in each complete 2×2 projected cell, following the published FY-2 CTA1 aggregation rule. Incomplete cells are missing. |
+| CTT | Infrared brightness temperature at cloud-candidate pixels, prior to atmospheric-profile correction. |
+| CSR | Experimental regional adaptation of the published FY-CSR 3×3 aggregation method using the local mask. |
+| OLR proxy | Blackbody-equivalent flux estimate from single-band brightness temperature. |
+| SST MCSST | Local buoy-fitted MCSST with satellite-only cloud screening. Leave-one-day-out iQuam QL5 comparisons over three FY-2G days gave a daytime bias of +0.06 K and RMSE of 0.81 K. The night test used a daytime reference from the preceding 20 hours (26 samples, RMSE 0.69 K). |
+| LST proxy | Clear-sky split-window estimate using fixed coefficients. |
 
-不得把单日拟合、空间留块结果或与单个官方时次的相关性称为跨日业务精度。
+The reported comparisons cover the specified samples and dates.
 )FY2");
     productGuide.replace(QStringLiteral("FY-2G"), satellite);
-    QFile::remove(directory.filePath(QStringLiteral("鍖哄煙浜у搧璇存槑.md")));
-    QFile guideFile(directory.filePath(QStringLiteral("区域产品说明.md")));
+    QFile guideFile(directory.filePath(QStringLiteral("Regional_Products.md")));
     if (guideFile.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
         guideFile.write(productGuide.toUtf8());
         guideFile.close();

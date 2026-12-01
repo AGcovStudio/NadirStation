@@ -107,6 +107,7 @@ int HackRfReceiver::onTransfer(const std::int8_t* bytes, int length) {
     auto samples = std::make_shared<std::vector<std::complex<float>>>(count);
     for (std::size_t i = 0; i < count; ++i)
         (*samples)[i] = {static_cast<float>(bytes[2 * i]) / 128.0f, static_cast<float>(bytes[2 * i + 1]) / 128.0f};
+    dcBlocker_.process(samples->data(), count);
     shifter_.process(samples->data(), count);
     float latest = 0.0f;
     bool haveSpectrum = false;
@@ -224,7 +225,13 @@ void HackRfReceiver::run() {
 
     bool amp = false;
     std::uint32_t lna = 0, vga = 0;
-    splitGain(gainDb_, amp, lna, vga);
+    if (gainStages_) {
+        amp = gainStages_->amplifier;
+        lna = gainStages_->lna;
+        vga = gainStages_->vga;
+    } else {
+        splitGain(gainDb_, amp, lna, vga);
+    }
     const double tuneHz = frequencyHz_ + frequencyShiftHz_;
     const double filterRequest = bandwidthHz_ > 0.0 ? bandwidthHz_ : 0.75 * sampleRate_;
     const std::uint32_t filter = computeFilter ? computeFilter(static_cast<std::uint32_t>(filterRequest))
@@ -249,6 +256,7 @@ void HackRfReceiver::run() {
     history_.clear();
     peak_ = -120.0f;
     lastMetric_ = std::chrono::steady_clock::now() - std::chrono::seconds(1);
+    dcBlocker_.configure(dcBlocking_, sampleRate_);
     shifter_.configure(frequencyShiftHz_, sampleRate_);
     gotSamples_.store(false);
     emit statusMessage(QStringLiteral("HackRF connected: device %1 · %2 MS/s · filter %3 MHz · amp %4, LNA %5 dB, VGA %6 dB%7%8")

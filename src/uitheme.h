@@ -21,6 +21,7 @@
 #include <QPalette>
 #include <QString>
 #include <QStyleFactory>
+#include <QStandardPaths>
 
 namespace nadirstation::ui {
 
@@ -220,10 +221,14 @@ QMenu::item:selected { background: #22384d; }
     return qss;
 }
 
-// Stylesheets cannot draw glyphs themselves, so the arrows and the check mark are rendered at
-// start-up into <exe>/resources/ui and referenced by absolute path.
+// Render stylesheet glyphs into a writable directory and use absolute paths in the stylesheet.
 inline QString glyphImage(const QString& name, int kind) {
+#ifdef Q_OS_WIN
     const QString dir = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("resources/ui"));
+#else
+    const QString dir = QDir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation))
+                            .filePath(QStringLiteral("ui"));
+#endif
     QDir().mkpath(dir);
     const QString path = QDir(dir).filePath(name);
     QImage img(32, 32, QImage::Format_ARGB32_Premultiplied);

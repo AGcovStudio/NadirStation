@@ -122,8 +122,9 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
     const bool acquiring = uptime < kAcquireGraceS;
 
     // ---- which link, and how its stages are built ------------------------------------------------
-    enum class Link { Fy2, Gk2aLrit, Gk2aHrit, ElektroLrit, ElektroHrit, Gvar, GoesSd, Metop, Meteor, Ggak };
+    enum class Link { Fy2, Gk2aLrit, Gk2aHrit, ElektroLrit, ElektroHrit, Gvar, GoesSd, Metop, Meteor, MeteorLrpt, Ggak };
     const Link link = isGgak() ? Link::Ggak
+                    : isMeteorLrpt() ? Link::MeteorLrpt
                     : isPolar() ? (isMetop() ? Link::Metop : Link::Meteor)
                     : isElektro() ? (isElektroHrit() ? Link::ElektroHrit : Link::ElektroLrit)
                     : isGoesSd() ? Link::GoesSd
@@ -153,6 +154,8 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
         snap.chain = QStringLiteral("QPSK 2.33 Msym/s · Viterbi r=3/4 · ASM · RS · AVHRR / MHS / AMSU / IASI"); weak = 4.0; good = 5.5; break;
     case Link::Meteor: snap.link = QStringLiteral("METEOR HRPT");
         snap.chain = QStringLiteral("PM / Manchester 665.4 kbit/s · frame marker · MSU-MR"); weak = 6.0; good = 9.0; break;
+    case Link::MeteorLrpt: snap.link = QStringLiteral("METEOR LRPT");
+        snap.chain = QStringLiteral("OQPSK 72 ksym/s · soft Viterbi r=1/2 · NRZ-M · ASM · RS · MSU-MR"); weak = 2.0; good = 4.0; break;
     case Link::Ggak: snap.link = QStringLiteral("ELEKTRO-L GGAK");
         snap.chain = QStringLiteral("PM / BPSK 5 kBd · frame sync · checksum · GGAK frames"); weak = 6.0; good = 10.0; break;
     }
@@ -230,6 +233,9 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
     case Link::Meteor:
         carrierMeasure = meteorDemod_.lockMeasure(); acquisitions = meteorDemod_.acquisitions();
         carrierFound = meteorDemod_.acquired(); break;
+    case Link::MeteorLrpt:
+        carrierMeasure = meteorLrpt_.carrierLockMeasure(); acquisitions = meteorLrpt_.acquisitions();
+        carrierErrDeg = meteorLrpt_.carrierErrorRms() * 57.29578; timingErrRms = meteorLrpt_.timingErrorRms(); break;
     case Link::Gvar: carrierMeasure = gvar_ ? gvar_->lockMeasure() : std::nan(""); break;
     case Link::GoesSd: carrierMeasure = goessd_ ? goessd_->lockMeasure() : std::nan(""); break;
     case Link::Ggak: {
@@ -322,6 +328,15 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
     case Link::ElektroHrit: ccsds(elektroHrit_.stats(), elektroHrit_.locked());
         syncMetrics << metric(QStringLiteral("Re-acquisitions"), QString::number(elektroReacq_), elektroReacq_ > 0 ? Warn : Ok); break;
     case Link::Metop: ccsds(metopDecoder_.stats(), metopDecoder_.locked()); break;
+    case Link::MeteorLrpt: {
+        nadirstation::gk2a::DecodeStats stats;
+        stats.cadusWithGoodRs = meteorLrpt_.goodFrames();
+        stats.cadusWithSync = stats.cadusWithGoodRs + meteorLrpt_.rejectedFrames();
+        stats.cadusAssembled = stats.cadusWithSync;
+        stats.rescueOk = meteorLrpt_.rescuedFrames();
+        ccsds(stats, meteorLrpt_.locked());
+        break;
+    }
     case Link::Meteor: {
         syncCount = double(meteorDeframer_.frames());
         syncLocked = meteorDeframer_.locked();
@@ -675,6 +690,21 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
             }
             break;
         }
+        case Link::MeteorLrpt: {
+            st.detail = QStringLiteral("CCSDS packets → MSU-MR image segments");
+            st.unit = QStringLiteral("segments");
+            const double segments = double(meteorLrptImages_.segments());
+            const double rate = diagRate(QStringLiteral("lrptSegments"), segments, winWall);
+            st.passed = segments;
+            st.headline = perS(rate);
+            st.caption = QStringLiteral("image segments");
+            st.spark = rate;
+            st.sparkUnit = QStringLiteral("/s");
+            h = segments > 0 ? Ok : Idle;
+            st.metrics << metric(QStringLiteral("Image segments"), n0(segments));
+            st.why = segments > 0 ? QStringLiteral("MSU-MR imagery is assembling.") : QStringLiteral("Waiting for MSU-MR packets.");
+            break;
+        }
         case Link::Metop: case Link::Meteor: {
             st.detail = QStringLiteral("Frames → instrument lines");
             st.unit = QStringLiteral("lines");
@@ -732,6 +762,8 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
             st.detail = QStringLiteral("Imager sectors, live view"); break;
         case Link::GoesSd: files = goessd_ ? double(goessd_->scans()) : 0.0; what = QStringLiteral("scans");
             st.detail = QStringLiteral("Imager pictures, sounder frames"); break;
+        case Link::MeteorLrpt: files = double(meteorLrptImages_.segments()); what = QStringLiteral("segments");
+            st.detail = QStringLiteral("MSU-MR channel images"); break;
         case Link::Metop: case Link::Meteor: files = polarImager_ ? double(polarImager_->lines()) : 0.0; what = QStringLiteral("lines");
             st.detail = QStringLiteral("Pass images, written when the pass ends"); break;
         case Link::Ggak: files = double(ggakGood_); what = QStringLiteral("frames"); st.detail = QStringLiteral("GGAK frame files"); break;

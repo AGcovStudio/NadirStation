@@ -1,8 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
-project(NadirStation VERSION 2.1.2 LANGUAGES C CXX)
+project(NadirStation VERSION 2.2.0 LANGUAGES C CXX)
 
 if(UNIX AND NOT APPLE)
-    # GNU/Linux-specific temporary fixes (PR #3 by YZYMC)
     include(GNUInstallDirs)
 
     set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
@@ -22,6 +21,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(NADIRSTATION_BUILD_PLUTO "Build with libiio/PlutoSDR support" ON)
+set(NADIRSTATION_DEFAULT_PLUTO_IP "192.168.2.1" CACHE STRING "Default PlutoSDR network address")
 include(CTest)
 
 # The bundled OpenJPEG sets a legacy LIBRARY_OUTPUT_PATH cache entry. Keep archives
@@ -71,6 +71,7 @@ set(SOURCES
     src/plutoreceiver.cpp
     src/rtlsdrreceiver.cpp
     src/hackrfreceiver.cpp
+    src/satdumpreceiver.cpp
     src/wavreceiver.cpp
     src/nadirstationdecoder.cpp
     src/imageproducts.cpp
@@ -115,6 +116,7 @@ set(HEADERS
     src/plutoreceiver.h
     src/rtlsdrreceiver.h
     src/hackrfreceiver.h
+    src/satdumpreceiver.h
     src/iqmetatypes.h
     src/wavreceiver.h
     src/nadirstationdecoder.h
@@ -366,7 +368,8 @@ if(WIN32)
 endif()
 
 target_compile_definitions(NadirStation PRIVATE
-    NADIRSTATION_DEFAULT_PLUTO_IP=\"192.168.3.10\"
+    NADIRSTATION_DEFAULT_PLUTO_IP="${NADIRSTATION_DEFAULT_PLUTO_IP}"
+    NADIRSTATION_VERSION="${PROJECT_VERSION}"
 )
 
 if(NADIRSTATION_BUILD_PLUTO)
@@ -470,7 +473,7 @@ elseif(NADIRSTATION_BUILD_PLUTO AND LIBIIO_INCLUDE_DIR AND LIBIIO_LIBRARY)
 endif()
 
 foreach(pluto_probe IN ITEMS NadirStation_LiveProbe NadirStation_GgakProbe NadirStation_PlutoCapture)
-    target_compile_definitions(${pluto_probe} PRIVATE NADIRSTATION_DEFAULT_PLUTO_IP="192.168.3.10")
+    target_compile_definitions(${pluto_probe} PRIVATE NADIRSTATION_DEFAULT_PLUTO_IP="${NADIRSTATION_DEFAULT_PLUTO_IP}")
 endforeach()
 
 if(WIN32)
@@ -487,8 +490,39 @@ set_target_properties(NadirStation PROPERTIES
     MACOSX_BUNDLE TRUE
 )
 
-install(TARGETS NadirStation RUNTIME DESTINATION bin BUNDLE DESTINATION .)
-install(TARGETS NadirStation_RegionalProducts RUNTIME DESTINATION bin)
+if(UNIX AND NOT APPLE)
+    set(NADIR_PRIVATE_DIR "${CMAKE_INSTALL_LIBDIR}/nadirstation")
+    file(RELATIVE_PATH NADIR_PRIVATE_FROM_BIN "${CMAKE_INSTALL_FULL_BINDIR}"
+        "${CMAKE_INSTALL_FULL_LIBDIR}/nadirstation")
+    configure_file(installer/launch-linux.sh.in launch-linux.sh @ONLY)
+    install(TARGETS NadirStation NadirStation_RegionalProducts RUNTIME DESTINATION "${NADIR_PRIVATE_DIR}")
+    install(PROGRAMS "${CMAKE_CURRENT_BINARY_DIR}/launch-linux.sh"
+        DESTINATION "${CMAKE_INSTALL_BINDIR}" RENAME NADIR_Station)
+    foreach(asset IN ITEMS
+        brand/nadir_station_wordmark_ui@2x.png fy2/svissr/lut.png
+        icon/nadirstation_icon_256.png maps/landmask.jpg maps/ne_10m_admin_0_countries_chn.geojson
+        maps/world_relief.jpg models/nowcast_v1.txt orbits/fy2.tle orbits/fy2_calibration2_backup.bin
+        orbits/fy2_olr_calibration.json orbits/fy2_tle_metadata.json orbits/nadirstation_scan_calibration.json)
+        get_filename_component(asset_dir "${asset}" DIRECTORY)
+        install(FILES "resources/${asset}" DESTINATION "${NADIR_PRIVATE_DIR}/resources/${asset_dir}")
+    endforeach()
+    install(FILES installer/org.agcov.NadirStation.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
+    install(FILES resources/icon/nadirstation_icon_256.png
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps" RENAME org.agcov.NadirStation.png)
+    install(FILES LICENSE README.md THIRD_PARTY_NOTICES.md DESTINATION "${CMAKE_INSTALL_DATADIR}/doc/nadirstation")
+    set(CPACK_GENERATOR DEB)
+    set(CPACK_PACKAGE_NAME nadirstation)
+    set(CPACK_PACKAGE_CONTACT "AGcovStudio <AGcovStudio@users.noreply.github.com>")
+    set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Meteorological satellite reception and processing station")
+    set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+    set(CPACK_DEBIAN_PACKAGE_SECTION hamradio)
+    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+    set(CPACK_DEBIAN_PACKAGE_DEPENDS "qt6-qpa-plugins")
+    set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "librtlsdr0, libhackrf0")
+else()
+    install(TARGETS NadirStation RUNTIME DESTINATION bin BUNDLE DESTINATION .)
+    install(TARGETS NadirStation_RegionalProducts RUNTIME DESTINATION bin)
+endif()
 
 # HRIT image libraries are pinned, bundled source, with their upstream licenses retained.
 # Static linking keeps the deployed receiver independent of the SatDump installation.
@@ -543,13 +577,23 @@ target_compile_options(nadir_pdwt PRIVATE -w)
 add_library(nadir_elektro STATIC src/elektroxrit.cpp src/elektroxrit.h src/elektrol2.cpp src/elektrol2.h)
 target_include_directories(nadir_elektro PUBLIC src)
 target_link_libraries(nadir_elektro PUBLIC nadir_pdwt Qt6::Core Qt6::Gui)
+if(CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
+    # PublicDecompWT uses __FILE__ in error messages and inline headers.
+    foreach(target IN ITEMS nadir_pdwt nadir_elektro)
+        target_compile_options(${target} PRIVATE "-ffile-prefix-map=${PROJECT_SOURCE_DIR}=.")
+        if(WIN32)
+            file(TO_NATIVE_PATH "${PROJECT_SOURCE_DIR}" native_source_dir)
+            target_compile_options(${target} PRIVATE "-ffile-prefix-map=${native_source_dir}=.")
+        endif()
+    endforeach()
+endif()
 get_property(nadir_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
 foreach(nadir_target IN LISTS nadir_targets)
     get_target_property(nadir_sources ${nadir_target} SOURCES)
     if("src/nadirstationdecoder.cpp" IN_LIST nadir_sources)
         target_sources(${nadir_target} PRIVATE src/nadirstationhrit.cpp
             src/gvarengine.cpp src/nadirstationgvar.cpp src/goessd.cpp src/goessd.h src/nadirstationgoessd.cpp src/nadirstationelektro.cpp src/nadirstationdiag.cpp src/pipelinediag.h
-            src/polarhrpt.cpp src/polarhrpt.h src/polarinstruments.cpp src/polarinstruments.h src/ascatl2.cpp src/ascatl2.h src/geomap.cpp src/geomap.h src/metopmaps.cpp src/nadirstationpolar.cpp src/snrmeter.h)
+            src/polarhrpt.cpp src/polarhrpt.h src/meteorlrpt.cpp src/meteorlrpt.h src/nadirstationframes.cpp src/polarinstruments.cpp src/polarinstruments.h src/ascatl2.cpp src/ascatl2.h src/geomap.cpp src/geomap.h src/metopmaps.cpp src/nadirstationpolar.cpp src/snrmeter.h)
         if(NOT "src/passpredict.cpp" IN_LIST nadir_sources)
             target_sources(${nadir_target} PRIVATE src/passpredict.cpp src/passpredict.h)
         endif()
@@ -579,4 +623,9 @@ if(BUILD_TESTING)
         add_test(NAME ${test} COMMAND NadirStation_${test})
     endforeach()
     set_tests_properties(IqRecorderTest PROPERTIES SKIP_RETURN_CODE 77)
+endif()
+
+if(UNIX AND NOT APPLE)
+    # Bundled OpenJPEG also configures CPack. Write the station's config last.
+    include(CPack)
 endif()

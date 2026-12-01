@@ -48,8 +48,8 @@ QStringList MetopInstruments::saveMaps(const QString& dir) const {
     const int si = satIndex(scid_);
     const QString sat = scid_ == 11 ? QStringLiteral("MetOp-B") : scid_ == 13 ? QStringLiteral("MetOp-C") : QStringLiteral("MetOp");
     auto when = [](double t0, double t1) {
-        return QDateTime::fromMSecsSinceEpoch(qint64(t0 * 1000), QTimeZone::UTC).toString(QStringLiteral("yyyy-MM-dd HH:mm:ss")) + QStringLiteral(" - ")
-             + QDateTime::fromMSecsSinceEpoch(qint64(t1 * 1000), QTimeZone::UTC).toString(QStringLiteral("HH:mm:ss 'UTC'"));
+        return QDateTime::fromMSecsSinceEpoch(qint64(t0 * 1000), QTimeZone::utc()).toString(QStringLiteral("yyyy-MM-dd HH:mm:ss")) + QStringLiteral(" - ")
+             + QDateTime::fromMSecsSinceEpoch(qint64(t1 * 1000), QTimeZone::utc()).toString(QStringLiteral("HH:mm:ss 'UTC'"));
     };
     auto writeMap = [&](const GeoGrid& g, int band, const QString& name, const QString& title, const QString& detail, int zoom,
                         std::pair<double, double> r, const std::function<QRgb(double)>& ramp, const QString& unit, bool rawK) {
@@ -493,8 +493,8 @@ QStringList MtvzaReader::saveMaps(const QString& dir, const std::vector<std::arr
     }
     const QString sat = serial_ == 3 ? QStringLiteral("METEOR-M N2-3") : serial_ == 4 ? QStringLiteral("METEOR-M N2-4")
                       : serial_ == 2 ? QStringLiteral("METEOR-M N2-2") : QStringLiteral("METEOR-M");
-    const QString when = QDateTime::fromMSecsSinceEpoch(qint64(t.front() * 1000), QTimeZone::UTC).toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"))
-                       + QStringLiteral(" - ") + QDateTime::fromMSecsSinceEpoch(qint64(t.back() * 1000), QTimeZone::UTC).toString(QStringLiteral("HH:mm:ss 'UTC'"));
+    const QString when = QDateTime::fromMSecsSinceEpoch(qint64(t.front() * 1000), QTimeZone::utc()).toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"))
+                       + QStringLiteral(" - ") + QDateTime::fromMSecsSinceEpoch(qint64(t.back() * 1000), QTimeZone::utc()).toString(QStringLiteral("HH:mm:ss 'UTC'"));
     constexpr double kRes = 0.1;
     constexpr int kZoom = 4;
     int maps = 0;

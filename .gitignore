@@ -20,7 +20,11 @@ CMakeFiles/
 *.cadu
 *.lrit
 *.hrit
+NadirStationDATA/
 FY2_DATA/
+NadirStation_DATA/
+MGAS_DATA/
+*.dmp
 work/
 # keys are never committed
 resources/gk2a/
@@ -37,6 +41,6 @@ build_test_log*.txt
 *.log
 dp_test.txt
 
-# 介绍视频不进仓库
+# Demo videos
 docs/media/
 *.mp4

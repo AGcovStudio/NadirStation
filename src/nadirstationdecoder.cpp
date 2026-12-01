@@ -439,12 +439,18 @@ void NadirStationDecoder::configurePsk() {
         // GVAR has its own BPSK chain, block deframer and image assembler (gvarengine.h).
         if(!gvar_)gvar_=std::make_unique<nadirstation::gvar::Engine>();
         gvar_->setOutputRoot(outputRoot_);
+        gvar_->setFrameSink(frameExport_ ? [this](const QByteArray& data) {
+            archiveFrame(QStringLiteral("gvar_blocks.bin"), reinterpret_cast<const std::uint8_t*>(data.constData()), data.size());
+        } : nadirstation::gvar::Engine::FrameSink{});
         gvar_->configure(sampleRate_,symbolRate_,rrcAlpha_,pllBandwidth_);
         gvar_->reset();
     }
     if(isGoesSd()){
         if(!goessd_)goessd_=std::make_unique<nadirstation::goessd::Engine>();
         goessd_->setOutputRoot(outputRoot_);
+        goessd_->setFrameSink(frameExport_ ? [this](const QByteArray& data) {
+            archiveFrame(QStringLiteral("goes_sd_imager.bin"), reinterpret_cast<const std::uint8_t*>(data.constData()), data.size());
+        } : nadirstation::goessd::Engine::FrameSink{});
         goessd_->configure(sampleRate_);
         goessd_->reset();
     }
@@ -471,6 +477,7 @@ void NadirStationDecoder::configurePsk() {
                                     kElektroCarrierLoopBw, kElektroTimingLoopBw);
     }
     configurePolar();
+    if (isMeteorLrpt()) meteorLrpt_.configure(sampleRate_);
     pskDemod_.setRectangularPulse(!isHrit() && !isGk2a() && !isGgak() && !isElektro() && fy2RectMatched_);
     if (sampleRate_ >= minimumRate)
         pskDemod_.configure(static_cast<float>(sampleRate_), static_cast<float>(symbolRate_), rrcAlpha_, pllBandwidth_);
@@ -567,6 +574,7 @@ QString NadirStationDecoder::spacecraftFolder() const {
 }
 
 void NadirStationDecoder::beginObservation() {
+    frameFiles_.clear();
     const QString stamp = QDateTime::currentDateTimeUtc().toString("yyyyMMdd_HHmmss_zzz");
     // <root>/<spacecraft>/<timestamp>/...
     const QString spacecraftDir = QDir(outputRoot_).filePath(spacecraftFolder());
@@ -588,6 +596,11 @@ void NadirStationDecoder::beginObservation() {
 
 void NadirStationDecoder::resetDecoderState() {
     resetPipelineDiag();
+    if (isMeteorLrpt()) {
+        meteorLrptImages_ = {};
+        meteorLrptPreviewAt_ = 0;
+        meteorLrptMoment2_ = meteorLrptMoment4_ = 0.0;
+    }
     frameLocker_[0].reset();
     frameLocker_[1].reset();
     goodFrames_ = badFrames_ = 0;
@@ -724,7 +737,9 @@ void NadirStationDecoder::setEnabledImpl(bool enabled) {
             .arg(pskDemod_.inputDecimation())
             .arg(pskDemod_.sampleRate(), 0, 'f', 0)
             .arg(pskDemod_.sampleRate() / pskDemod_.symbolRate(), 0, 'f', 3));
-        if (isPolar())
+        if (isMeteorLrpt()) {
+            emit statusMessage(QStringLiteral("METEOR LRPT: OQPSK 72 ksym/s, soft Viterbi and Reed–Solomon."));
+        } else if (isPolar())
             emit statusMessage(isMetop()
                 ? QStringLiteral("MetOp AHRPT: QPSK 2.33 Msym/s, soft-decision Viterbi + RS, waiting for AVHRR lines…")
                 : QStringLiteral("METEOR HRPT: PM / Manchester 665.4 kbit/s, soft-decision matched filter, waiting for MSU-MR lines…"));
@@ -753,6 +768,7 @@ void NadirStationDecoder::setEnabledImpl(bool enabled) {
         ingressCv_.notify_all();
         nadirstation::log::setArmed(1, false);   // building the final products can take a while; not a hang
         finishDecoding();
+        frameFiles_.clear();
         stopping_ = false;
         nadirstation::log::write(QStringLiteral("Decoder stopped"));
         nadirstation::log::flush();
@@ -862,6 +878,10 @@ void NadirStationDecoder::processSamplesCore(const std::shared_ptr<std::vector<s
         gk2aStreamMs_ = static_cast<qint64>(std::llround(gk2aStreamMsExact_));
     }
 
+    if (isMeteorLrpt()) {
+        processMeteorLrpt(*samples);
+        return;
+    }
     if(isGoesSd()) {
         try { processGoesSdSamples(*samples); }
         catch(const std::exception& e){ emit statusMessage(QStringLiteral("GOES SD error: %1").arg(QString::fromUtf8(e.what()))); }
@@ -1431,7 +1451,7 @@ QDateTime NadirStationDecoder::parseDocTime(const std::vector<uint8_t>& doc) {
             const QDate date(year, month, day);
             const QTime time(hour, minute, second);
             if (date.isValid() && time.isValid())
-                return QDateTime(date, time, QTimeZone::UTC);
+                return QDateTime(date, time, QTimeZone::utc());
         }
     }
     return {};
@@ -2074,8 +2094,11 @@ bool NadirStationDecoder::decodeFrame(const DeframedFrame& frame, Line& line, QS
     // No per-frame log lines here: at 100 lines a minute they pushed the useful history out of the
     // 30 MiB runtime log within hours (the ACCEPT/REJECT line below says what happened to the frame).
     const QByteArray raw = derandomize(frame.bits);
-    return parseFrame(raw, frame.reliability, frame.syncSymbolPosition, line, detail,
-                      frame.soft.empty() ? nullptr : &frame.soft);
+    const bool accepted = parseFrame(raw, frame.reliability, frame.syncSymbolPosition, line, detail,
+                                     frame.soft.empty() ? nullptr : &frame.soft);
+    if (accepted)
+        archiveFrame(QStringLiteral("svissr_frames.bin"), reinterpret_cast<const std::uint8_t*>(raw.constData()), raw.size());
+    return accepted;
 }
 
 void NadirStationDecoder::processBits(const std::vector<uint8_t>& bits) {
@@ -2231,6 +2254,7 @@ void NadirStationDecoder::processGk2aSymbols(const std::vector<std::complex<floa
             continue;
         }
         checked = true;
+        archiveCadu(cadu);
         for (const nadirstation::gk2a::LritFile& file : gk2aLritAssembler_.feed(cadu.bytes))
             writeGk2aLritFile(file);
     }
@@ -3822,9 +3846,14 @@ void NadirStationDecoder::tryCompleteImage(bool finalPass) {
 }
 
 void NadirStationDecoder::finishDecoding() {
+    if (isMeteorLrpt()) {
+        finishMeteorLrpt();
+        return;
+    }
     if(isPolar()) {
         drainQueuedSamples();
         metopDecoder_.drain([this](nadirstation::gk2a::Cadu&& c) {
+            archiveCadu(c);
             if (c.rsOk && polarImager_) { avhrr_.feed(c.bytes.data(), *polarImager_); metopInstr_.feed(c.bytes.data()); }
         });
         if (isMetop()) {
@@ -3910,7 +3939,7 @@ void NadirStationDecoder::storeGgakFrame(const nadirstation::ggak::Frame& frame)
     // decoded instruments as CSV. Appended per frame; at 2.8 frames a second that is cheap.
     // The folder follows the reception date: filler frames carry 0x33 in every byte, including
     // the time field, which reads as March 2027 and split a live session over two folders.
-    const QDateTime t = QDateTime::fromSecsSinceEpoch(static_cast<qint64>(frame.unixTime), QTimeZone::UTC);
+    const QDateTime t = QDateTime::fromSecsSinceEpoch(static_cast<qint64>(frame.unixTime), QTimeZone::utc());
     const QString day = QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyy-MM-dd"));
     const QString dir = QDir(outputRoot_).filePath(QStringLiteral("ELEKTRO-L/GGAK/") + day);
     if (ggakDir_ != dir) {
@@ -3951,7 +3980,7 @@ void NadirStationDecoder::storeGgakFrame(const nadirstation::ggak::Frame& frame)
             if (f.id == frame.id) header += QByteArray(",") + QByteArray(f.name).replace(' ', '_').replace('(', '_').replace(')', '_');
         header += ",record_hex\n";
         for (const auto& r : nadirstation::ggak::splitL4Records(frame)) {
-            QString line = QDateTime::fromMSecsSinceEpoch(static_cast<qint64>(r.unixTime * 1000.0), QTimeZone::UTC).toString(Qt::ISODateWithMs);
+            QString line = QDateTime::fromMSecsSinceEpoch(static_cast<qint64>(r.unixTime * 1000.0), QTimeZone::utc()).toString(Qt::ISODateWithMs);
             line += QStringLiteral(",%1,%2").arg(r.index).arg(r.counter);
             for (const auto& f : nadirstation::ggak::l4Fields()) {
                 if (f.id != frame.id) continue;
@@ -3970,7 +3999,7 @@ void NadirStationDecoder::storeGgakFrame(const nadirstation::ggak::Frame& frame)
     if (frame.id == nadirstation::ggak::kIdSkl) {
         QByteArray rows;
         for (const auto& r : nadirstation::ggak::parseSkl(frame)) {
-            QString line = QDateTime::fromSecsSinceEpoch(static_cast<qint64>(r.unixTime), QTimeZone::UTC).toString(Qt::ISODate);
+            QString line = QDateTime::fromSecsSinceEpoch(static_cast<qint64>(r.unixTime), QTimeZone::utc()).toString(Qt::ISODate);
             for (int c = 0; c < nadirstation::ggak::kSklChannels; ++c)
                 line += QLatin1Char(',') + (std::isnan(r.value[static_cast<std::size_t>(c)]) ? QString()
                                                 : QString::number(r.value[static_cast<std::size_t>(c)], 'g', 8));
@@ -3985,7 +4014,7 @@ void NadirStationDecoder::storeGgakFrame(const nadirstation::ggak::Frame& frame)
         QByteArray rows;
         for (const auto& r : nadirstation::ggak::parseSkif(frame)) {
             rows += QStringLiteral("%1,%2,%3,%4,%5,%6,%7\n")
-                        .arg(QDateTime::fromSecsSinceEpoch(static_cast<qint64>(r.unixTime), QTimeZone::UTC).toString(Qt::ISODate))
+                        .arg(QDateTime::fromSecsSinceEpoch(static_cast<qint64>(r.unixTime), QTimeZone::utc()).toString(Qt::ISODate))
                         .arg(r.recordId).arg(r.position)
                         .arg(QString::fromLatin1(nadirstation::ggak::skifChannelName(r.channel)))
                         .arg(r.raw).arg(r.value, 0, 'g', 8)
@@ -4022,6 +4051,7 @@ void NadirStationDecoder::processGgakSamples(const std::vector<std::complex<floa
     for (const auto& raw : frames) {
         const nadirstation::ggak::Frame frame = nadirstation::ggak::parseFrame(raw.data());
         if (frame.checksumOk) {
+            archiveFrame(QStringLiteral("ggak_frames.bin"), raw.data(), qsizetype(raw.size()));
             ++ggakGood_;
             ggakLastGoodMs_ = ggakStreamMs_;
         } else {

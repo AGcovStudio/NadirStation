@@ -1,4 +1,5 @@
 #include "ggakpage.h"
+#include "datapaths.h"
 
 #include <QAbstractItemView>
 #include <QCheckBox>
@@ -44,7 +45,7 @@ using namespace nadirstation::ggak;
 namespace {
 QString utc(double t) {
     if (t <= 0) return QStringLiteral("—");
-    return QDateTime::fromSecsSinceEpoch(static_cast<qint64>(t), QTimeZone::UTC).toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"));
+    return QDateTime::fromSecsSinceEpoch(static_cast<qint64>(t), QTimeZone::utc()).toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"));
 }
 // Plots get everything kept (up to 6 h, or the trend window if longer) so they can be dragged
 // back; the trend window only sets how much is on screen at once.
@@ -78,7 +79,7 @@ QTableWidget* makeTable(const QStringList& headers) {
 }
 QString exportStartPath(const QString& outputDir, const QString& stem) {
     QString folder = outputDir.isEmpty()
-        ? QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("FY2_DATA/ELEKTRO-L/GGAK"))
+        ? QDir(nadirstation::defaultDataRoot()).filePath(QStringLiteral("ELEKTRO-L/GGAK"))
         : outputDir;
     if (!QDir().mkpath(folder)) {
         folder = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
@@ -255,7 +256,7 @@ void GgakTrendPlot::paintEvent(QPaintEvent*) {
         const double t = tMin + span * i / 4.0;
         const double x = r.left() + r.width() * i / 4.0;
         p.drawText(QRectF(x - 50, r.bottom() + 4, 100, 16), Qt::AlignHCenter,
-                   QDateTime::fromSecsSinceEpoch(static_cast<qint64>(t), QTimeZone::UTC).toString(QStringLiteral("HH:mm:ss")));
+                   QDateTime::fromSecsSinceEpoch(static_cast<qint64>(t), QTimeZone::utc()).toString(QStringLiteral("HH:mm:ss")));
     }
     p.setClipRect(r);
     for (const auto& s : series_) {
@@ -488,7 +489,7 @@ void GgakSpectrogram::paintEvent(QPaintEvent*) {
         const double t = tMin_ + (tMax_ - tMin_) * i / 4.0;
         const double x = r.left() + r.width() * i / 4.0;
         p.drawText(QRectF(x - 50, r.bottom() + 4, 100, 16), Qt::AlignHCenter,
-                   QDateTime::fromSecsSinceEpoch(static_cast<qint64>(t), QTimeZone::UTC).toString(QStringLiteral("HH:mm:ss")));
+                   QDateTime::fromSecsSinceEpoch(static_cast<qint64>(t), QTimeZone::utc()).toString(QStringLiteral("HH:mm:ss")));
     }
     // Colour scale.
     const QRectF bar(r.right() + 8, r.top(), 10, r.height());
@@ -1342,7 +1343,7 @@ void GgakPage::refreshProducts(bool force) {
     productDetails_[3]->setText(QStringLiteral("valid frames · %1/7 N4 streams in latest minute").arg(activeIds));
     productQuality_->setText(QStringLiteral("DATA QUALITY  ·  %1 valid instrument frames at %2 UTC  ·  %3 of 7 streams present  ·  raw bytes retained")
                                  .arg(frames)
-                                 .arg(QDateTime::fromSecsSinceEpoch(latestMinute * 60, QTimeZone::UTC).toString(QStringLiteral("HH:mm")))
+                                 .arg(QDateTime::fromSecsSinceEpoch(latestMinute * 60, QTimeZone::utc()).toString(QStringLiteral("HH:mm")))
                                  .arg(activeIds));
 
     if (history[1].size() < 30 || !std::isfinite(xrayLatest)) {
