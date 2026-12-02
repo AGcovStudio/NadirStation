@@ -91,6 +91,17 @@ Use your own `EncryptionKeyMessage.bin` for encrypted GK-2A LRIT products. The W
 | `tools/` | Diagnostic tools, threshold tests and product processing scripts |
 | `resources/` | Maps, lookup tables, reference orbits, model and icons |
 | `third_party/` | SGP4, OpenJPEG, libjpeg-turbo and PublicDecompWT |
+| `sdk/` | The plugin contract: pipelines, inputs, algorithms, host services |
+| `plugins/` | One module per input, algorithm and downlink; loaded from `plugins/` at start-up |
+| `lang/` | Interface text, one JSON file per language |
+
+## Plugins
+
+Inputs, algorithms and downlinks are modules loaded at run time from `plugins/` beside the
+executable; the application itself contains the receive loop, the queue and the windows. A missing
+plugin is reported in the log and the rest still runs. The interface, the porting status of each
+downlink and the recipe for moving one are in [Plugin architecture](docs/ARCHITECTURE.md), and the
+interface text is described in [Interface languages](docs/LANGUAGES.md).
 
 ## Licence and attribution
 
