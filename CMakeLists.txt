@@ -126,6 +126,7 @@ set(SOURCES
     src/telemetrypage.cpp
     src/gvartelemetrywidget.cpp
     src/nadirstationdecoder.cpp
+    src/nadirstationhost.cpp
     src/imageproducts.cpp
     src/mcircolour.cpp
     src/lritadd.cpp
@@ -251,9 +252,11 @@ add_executable(NadirStation_DecodeProbe
     src/gk2adatalink.cpp src/gk2adatalink.h
     src/des.cpp src/des.h
     src/gk2aproducts.cpp src/gk2aproducts.h
-    src/runtime_logger.cpp)
+    src/runtime_logger.cpp
+    ${PROJECT_SOURCE_DIR}/src/nadirstationhost.cpp
+)
 target_include_directories(NadirStation_DecodeProbe PRIVATE src)
-target_link_libraries(NadirStation_DecodeProbe PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4 nadir_dsp)
+target_link_libraries(NadirStation_DecodeProbe PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4 nadir_dsp nadir_core)
 
 # Decoding threshold of any link: adds calibrated noise to a recording and counts what each stage passes.
 add_executable(NadirStation_ThresholdProbe
@@ -267,9 +270,11 @@ add_executable(NadirStation_ThresholdProbe
     src/gk2adatalink.cpp src/gk2adatalink.h
     src/des.cpp src/des.h
     src/gk2aproducts.cpp src/gk2aproducts.h
-    src/runtime_logger.cpp)
+    src/runtime_logger.cpp
+    ${PROJECT_SOURCE_DIR}/src/nadirstationhost.cpp
+)
 target_include_directories(NadirStation_ThresholdProbe PRIVATE src)
-target_link_libraries(NadirStation_ThresholdProbe PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4 nadir_dsp)
+target_link_libraries(NadirStation_ThresholdProbe PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4 nadir_dsp nadir_core)
 
 add_executable(NadirStation_Fy2SnrSweep
     tools/fy2_snr_sweep.cpp
@@ -282,9 +287,11 @@ add_executable(NadirStation_Fy2SnrSweep
     src/gk2adatalink.cpp src/gk2adatalink.h
     src/des.cpp src/des.h
     src/gk2aproducts.cpp src/gk2aproducts.h
-    src/runtime_logger.cpp)
+    src/runtime_logger.cpp
+    ${PROJECT_SOURCE_DIR}/src/nadirstationhost.cpp
+)
 target_include_directories(NadirStation_Fy2SnrSweep PRIVATE src)
-target_link_libraries(NadirStation_Fy2SnrSweep PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4 nadir_dsp)
+target_link_libraries(NadirStation_Fy2SnrSweep PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4 nadir_dsp nadir_core)
 
 add_executable(NadirStation_SnrProbe tools/snr_probe.cpp )
 target_include_directories(NadirStation_SnrProbe PRIVATE src)
@@ -369,9 +376,11 @@ add_executable(NadirStation_L1BExport
     src/gk2adatalink.cpp src/gk2adatalink.h
     src/des.cpp src/des.h
     src/gk2aproducts.cpp src/gk2aproducts.h
-    src/runtime_logger.cpp)
+    src/runtime_logger.cpp
+    ${PROJECT_SOURCE_DIR}/src/nadirstationhost.cpp
+)
 target_include_directories(NadirStation_L1BExport PRIVATE src)
-target_link_libraries(NadirStation_L1BExport PRIVATE Qt6::Core Qt6::Gui nadirstation_sgp4 nadir_dsp)
+target_link_libraries(NadirStation_L1BExport PRIVATE Qt6::Core Qt6::Gui nadirstation_sgp4 nadir_dsp nadir_core)
 if(WIN32)
     target_link_libraries(NadirStation_L1BExport PRIVATE dbghelp)
 endif()
@@ -393,9 +402,11 @@ add_executable(NadirStation_CalibrationCheck
     src/gk2adatalink.cpp src/gk2adatalink.h
     src/gk2aproducts.cpp src/gk2aproducts.h
     src/des.cpp src/des.h
-    src/runtime_logger.cpp)
+    src/runtime_logger.cpp
+    ${PROJECT_SOURCE_DIR}/src/nadirstationhost.cpp
+)
 target_include_directories(NadirStation_CalibrationCheck PRIVATE src)
-target_link_libraries(NadirStation_CalibrationCheck PRIVATE Qt6::Core Qt6::Gui nadirstation_sgp4 nadir_dsp)
+target_link_libraries(NadirStation_CalibrationCheck PRIVATE Qt6::Core Qt6::Gui nadirstation_sgp4 nadir_dsp nadir_core)
 if(WIN32)
     # runtime_logger.cpp installs a crash handler that calls MiniDumpWriteDump.
     target_link_libraries(NadirStation_CalibrationCheck PRIVATE dbghelp)
@@ -430,6 +441,9 @@ target_compile_definitions(NadirStation PRIVATE
 
 nadir_enable_libiio(NadirStation)
 
+# Automated tests (ctest). The diagnostic probes stay under tools/.
+add_subdirectory(tests)
+
 # Live measurement harness: connects to the receiver and feeds the decoder the way the
 # application does, so the rates at which it locks can be measured rather than argued.
 add_executable(NadirStation_LiveProbe
@@ -444,9 +458,11 @@ add_executable(NadirStation_LiveProbe
     src/gk2adatalink.cpp src/gk2adatalink.h
     src/gk2aproducts.cpp src/gk2aproducts.h
     src/des.cpp src/des.h
-    src/runtime_logger.cpp)
-target_include_directories(NadirStation_LiveProbe PRIVATE src)
-target_link_libraries(NadirStation_LiveProbe PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4 nadir_dsp)
+    src/runtime_logger.cpp
+    ${PROJECT_SOURCE_DIR}/src/nadirstationhost.cpp
+)
+target_include_directories(NadirStation_LiveProbe PRIVATE src "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/plugins/sdr")
+target_link_libraries(NadirStation_LiveProbe PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4 nadir_dsp nadir_core)
 if(TARGET PkgConfig::PLUTO_IIO)
     target_link_libraries(NadirStation_LiveProbe PRIVATE PkgConfig::PLUTO_IIO)
     target_compile_definitions(NadirStation_LiveProbe PRIVATE NADIRSTATION_HAS_LIBIIO=1)
@@ -470,9 +486,11 @@ add_executable(NadirStation_GgakProbe
     src/gk2adatalink.cpp src/gk2adatalink.h
     src/gk2aproducts.cpp src/gk2aproducts.h
     src/des.cpp src/des.h
-    src/runtime_logger.cpp)
-target_include_directories(NadirStation_GgakProbe PRIVATE src)
-target_link_libraries(NadirStation_GgakProbe PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4 nadir_dsp)
+    src/runtime_logger.cpp
+    ${PROJECT_SOURCE_DIR}/src/nadirstationhost.cpp
+)
+target_include_directories(NadirStation_GgakProbe PRIVATE src "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/plugins/sdr")
+target_link_libraries(NadirStation_GgakProbe PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4 nadir_dsp nadir_core)
 if(TARGET PkgConfig::PLUTO_IIO)
     target_link_libraries(NadirStation_GgakProbe PRIVATE PkgConfig::PLUTO_IIO)
     target_compile_definitions(NadirStation_GgakProbe PRIVATE NADIRSTATION_HAS_LIBIIO=1)
@@ -484,8 +502,8 @@ endif()
 
 # Records IQ from the PlutoSDR through the application's PlutoReceiver (for offline analysis).
 add_executable(NadirStation_PlutoCapture tools/pluto_capture.cpp plugins/sdr/drivers/plutoreceiver.cpp plugins/sdr/drivers/plutoreceiver.h )
-target_include_directories(NadirStation_PlutoCapture PRIVATE src)
-target_link_libraries(NadirStation_PlutoCapture PRIVATE Qt6::Core nadir_dsp)
+target_include_directories(NadirStation_PlutoCapture PRIVATE src "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/plugins/sdr")
+target_link_libraries(NadirStation_PlutoCapture PRIVATE Qt6::Core nadir_dsp nadir_core)
 if(TARGET PkgConfig::PLUTO_IIO)
     target_link_libraries(NadirStation_PlutoCapture PRIVATE PkgConfig::PLUTO_IIO)
     target_compile_definitions(NadirStation_PlutoCapture PRIVATE NADIRSTATION_HAS_LIBIIO=1)

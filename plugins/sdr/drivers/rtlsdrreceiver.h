@@ -12,6 +12,7 @@
 #include <chrono>
 #include <deque>
 #include <nadir/dsp/Dsp.h>
+#include <nadir/sdk/IqMetaTypes.h>
 #include <nadir/dsp/SpectrumTap.h>
 
 class QLibrary;

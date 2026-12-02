@@ -26,6 +26,12 @@ public:
     // `host` stays valid until the pipeline is destroyed. Called again on a retune, before start().
     virtual void configure(IHost* host, const SessionConfig& config) = 0;
 
+    // Whether this chain decodes the selected downlink. The host asks every pipeline when a
+    // satellite is chosen; symbol rate is the discriminator the application already dispatches on,
+    // so a pipeline states the rates it accepts (and may add a name test for the services that
+    // share one).
+    virtual bool matches(const SessionConfig& config) const = 0;
+
     virtual void start() = 0;
     // Flush what is in flight, write the products of the observation, and return with no worker
     // still using `host`.

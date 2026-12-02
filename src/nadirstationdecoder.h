@@ -39,11 +39,19 @@
 
 #include "iqmetatypes.h"
 
+#include <nadir/core/PluginRegistry.h>
+#include <nadir/sdk/IHost.h>
+#include <nadir/sdk/IPipeline.h>
+
 namespace nadirstation::gvar { class Engine; }
 namespace nadirstation::goessd { class Engine; }
 #include "fy4hrit.h"
 #include "fy4bhrit.h"
-class NadirStationDecoder : public QObject {
+// The decoder is the host as well: it owns the ingress queue and the threads, and it presents a
+// pipeline plugin with the services it may use (IHost). The per-satellite chains that remain in
+// this class are the ones not yet ported; a pipeline that matches the selected downlink takes the
+// samples before any of them runs.
+class NadirStationDecoder : public QObject, public nadir::sdk::IHost {
     Q_OBJECT
 public:
     // Runs the ingress queue to completion. The application feeds this from another thread
@@ -59,7 +67,7 @@ public:
     // Read back the folder products are written under, so a viewer can look for them.
     QString outputRoot() const { return outputRoot_; }
     void setEnabled(bool enabled);
-    void setSampleRate(double sampleRate);
+    void setSampleRate(double sampleRate);   // also marks the pipeline selection stale
     void setGk2aKeyPath(const QString& path) { gk2aKeyPath_=path; gk2aKeysLoaded_=false; }
     void setDemodParameters(float rrcAlpha, float pllBandwidth);
 
@@ -75,7 +83,7 @@ public:
     // products under a per-spacecraft folder: a timestamp alone does not say
     // whether a session came from GK-2A or from FY-2, and mixing them in one
     // directory makes the provenance of every file a guess.
-    void setSatelliteName(const QString& name) { satelliteName_ = name; }
+    void setSatelliteName(const QString& name) { satelliteName_ = name; pipelineDirty_ = true; }
     bool enabled() const { return enabled_.load(); }
 
 public slots:
@@ -136,6 +144,29 @@ signals:
     void fy4Snapshot(const nadirstation::fy4hrit::Snapshot& snapshot);
 
 private:
+    // ---- nadir::sdk::IHost: what a pipeline plugin may use ----
+    void status(nadir::sdk::Level level, const QString& text) override;
+    QString sessionDirectory() override;
+    void constellation(const nadir::sdk::SampleBlockPtr& symbols) override;
+    void statistics(int lock, int goodFrames, int badFrames, float softQuality, float carrierOffsetHz) override;
+    void imagePreview(const QString& stamp, const QStringList& paths) override;
+    void images(const QString& stamp, const QStringList& paths) override;
+    void liveImage(const QString& stamp, const QImage& image, const QString& info) override;
+    bool exportFrames() const override { return frameExport_; }
+    void archiveFrame(const QString& name, const QByteArray& data) override;
+    void event(const QString& topic, const QVariant& payload) override;
+    void diagnostics(const QVariant& snapshot) override;
+    QString satelliteName() const override { return satelliteName_; }
+    QString gk2aKeyPath() const override { return gk2aKeyPath_; }
+    bool frameExportEnabled() const override { return frameExport_; }
+
+private:
+    // Rebuilds the pipeline selection when the satellite or the rate changed. Runs on the decoder
+    // thread, so a plugin is created and configured where it is also used.
+    void selectPipeline();
+    nadir::PluginRegistry::PipelineHandle pipeline_;
+    std::atomic<bool> pipelineDirty_{true};
+
     struct DeframedFrame {
         QByteArray bits;
         std::vector<uint8_t> reliability;
@@ -513,7 +544,7 @@ private:
     bool isMeteorLrpt() const { return std::fabs(symbolRate_ - nadirstation::meteor::kSymbolRate) < 1.0; }
     void processMeteorLrpt(const std::vector<std::complex<float>>& iq);
     void finishMeteorLrpt();
-    void archiveFrame(const QString& name, const std::uint8_t* data, qsizetype size);
+    void writeFrameArchive(const QString& name, const std::uint8_t* data, qsizetype size);
     void archiveCadu(const nadirstation::gk2a::Cadu& frame);
     bool frameExport_ = false;
     std::map<QString, std::unique_ptr<QFile>> frameFiles_;

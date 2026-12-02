@@ -442,7 +442,7 @@ void NadirStationDecoder::configurePsk() {
         if(!gvar_)gvar_=std::make_unique<nadirstation::gvar::Engine>();
         gvar_->setOutputRoot(outputRoot_);
         gvar_->setFrameSink(frameExport_ ? [this](const QByteArray& data) {
-            archiveFrame(QStringLiteral("gvar_blocks.bin"), reinterpret_cast<const std::uint8_t*>(data.constData()), data.size());
+            writeFrameArchive(QStringLiteral("gvar_blocks.bin"), reinterpret_cast<const std::uint8_t*>(data.constData()), data.size());
         } : nadirstation::gvar::Engine::FrameSink{});
         gvar_->configure(sampleRate_,symbolRate_,rrcAlpha_,pllBandwidth_);
         gvar_->reset();
@@ -451,7 +451,7 @@ void NadirStationDecoder::configurePsk() {
         if(!goessd_)goessd_=std::make_unique<nadirstation::goessd::Engine>();
         goessd_->setOutputRoot(outputRoot_);
         goessd_->setFrameSink(frameExport_ ? [this](const QByteArray& data) {
-            archiveFrame(QStringLiteral("goes_sd_imager.bin"), reinterpret_cast<const std::uint8_t*>(data.constData()), data.size());
+            writeFrameArchive(QStringLiteral("goes_sd_imager.bin"), reinterpret_cast<const std::uint8_t*>(data.constData()), data.size());
         } : nadirstation::goessd::Engine::FrameSink{});
         goessd_->configure(sampleRate_);
         goessd_->reset();
@@ -608,6 +608,13 @@ void NadirStationDecoder::beginObservation() {
 
 void NadirStationDecoder::resetDecoderState() {
     resetPipelineDiag();
+    // The selected chain starts from scratch, and the selection itself is re-evaluated: the rate
+    // and the spacecraft may both have moved since it was made.
+    if (pipeline_) {
+        pipeline_->stop();
+        pipeline_->reset();
+    }
+    pipelineDirty_ = true;
     if (isMeteorLrpt()) {
         meteorLrptImages_ = {};
         meteorLrptPreviewAt_ = 0;
@@ -736,6 +743,8 @@ void NadirStationDecoder::setEnabled(bool enabled) {
 }
 
 void NadirStationDecoder::setEnabledImpl(bool enabled) {
+    // A ported chain flushes its observation on stop, so it is told before the queue drains.
+    if (!enabled && pipeline_) pipeline_->stop();
     if (enabled) {
         stopping_ = false;
         nadirstation::log::setArmed(1, true);
@@ -884,6 +893,13 @@ void NadirStationDecoder::processSamplesCore(const std::shared_ptr<std::vector<s
     });
     static quint64 blockCounter = 0;
     const quint64 ingressId = ++blockCounter;
+
+    // A ported downlink runs entirely inside its plugin; the chains below are the ones still here.
+    if (pipelineDirty_.load(std::memory_order_relaxed)) selectPipeline();
+    if (pipeline_) {
+        pipeline_->process(samples);
+        return;
+    }
 
     // Advance signal time before the GK-2A carrier-search early return below. Reacquisition runs
     // through that branch; advancing the clock only after a winner existed froze time at the loss
@@ -2117,7 +2133,7 @@ bool NadirStationDecoder::decodeFrame(const DeframedFrame& frame, Line& line, QS
     const bool accepted = parseFrame(raw, frame.reliability, frame.syncSymbolPosition, line, detail,
                                      frame.soft.empty() ? nullptr : &frame.soft);
     if (accepted)
-        archiveFrame(QStringLiteral("svissr_frames.bin"), reinterpret_cast<const std::uint8_t*>(raw.constData()), raw.size());
+        writeFrameArchive(QStringLiteral("svissr_frames.bin"), reinterpret_cast<const std::uint8_t*>(raw.constData()), raw.size());
     return accepted;
 }
 
@@ -4076,7 +4092,7 @@ void NadirStationDecoder::processGgakSamples(const std::vector<std::complex<floa
     for (const auto& raw : frames) {
         const nadirstation::ggak::Frame frame = nadirstation::ggak::parseFrame(raw.data());
         if (frame.checksumOk) {
-            archiveFrame(QStringLiteral("ggak_frames.bin"), raw.data(), qsizetype(raw.size()));
+            writeFrameArchive(QStringLiteral("ggak_frames.bin"), raw.data(), qsizetype(raw.size()));
             ++ggakGood_;
             ggakLastGoodMs_ = ggakStreamMs_;
         } else {

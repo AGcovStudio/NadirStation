@@ -10,7 +10,7 @@
 #include <cmath>
 #include <limits>
 
-void NadirStationDecoder::archiveFrame(const QString& name, const std::uint8_t* data, qsizetype size) {
+void NadirStationDecoder::writeFrameArchive(const QString& name, const std::uint8_t* data, qsizetype size) {
     if (!frameExport_ || size <= 0 || sessionDir_.isEmpty()) return;
     auto [entry, inserted] = frameFiles_.try_emplace(name);
     auto& file = entry->second;
@@ -33,7 +33,7 @@ void NadirStationDecoder::archiveFrame(const QString& name, const std::uint8_t* 
 
 void NadirStationDecoder::archiveCadu(const nadirstation::gk2a::Cadu& frame) {
     if (frame.rsOk && frame.bytes.size() == nadirstation::gk2a::kCaduBytes)
-        archiveFrame(QStringLiteral("frames.cadu"), frame.bytes.data(), qsizetype(frame.bytes.size()));
+        writeFrameArchive(QStringLiteral("frames.cadu"), frame.bytes.data(), qsizetype(frame.bytes.size()));
 }
 
 void NadirStationDecoder::processMeteorLrpt(const std::vector<std::complex<float>>& iq) {
@@ -45,7 +45,7 @@ void NadirStationDecoder::processMeteorLrpt(const std::vector<std::complex<float
         return;
     }
     const auto demod = meteorLrpt_.process(iq, [this](const auto& frame) {
-        archiveFrame(QStringLiteral("frames.cadu"), frame.data(), qsizetype(frame.size()));
+        writeFrameArchive(QStringLiteral("frames.cadu"), frame.data(), qsizetype(frame.size()));
         meteorLrptImages_.feed(frame);
     });
     carrierOffsetHz_ = meteorLrpt_.carrierOffsetHz();
@@ -84,7 +84,7 @@ void NadirStationDecoder::processMeteorLrpt(const std::vector<std::complex<float
 
 void NadirStationDecoder::finishMeteorLrpt() {
     meteorLrpt_.finish([this](const auto& frame) {
-        archiveFrame(QStringLiteral("frames.cadu"), frame.data(), qsizetype(frame.size()));
+        writeFrameArchive(QStringLiteral("frames.cadu"), frame.data(), qsizetype(frame.size()));
         meteorLrptImages_.feed(frame);
     });
     const auto frames = meteorLrpt_.goodFrames();

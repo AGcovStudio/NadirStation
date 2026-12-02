@@ -11,6 +11,7 @@
 #include <QtGlobal>
 #include <nadir/core/IqFile.h>
 #include <nadir/dsp/Dsp.h>
+#include <nadir/sdk/IqMetaTypes.h>
 
 // Plays a recording into the decoder: a 2-channel 16-bit PCM WAV, or a headerless interleaved I/Q
 // file (.cs16 signed 16-bit, .cs8 signed 8-bit, .cu8 unsigned 8-bit as written by rtl_sdr).

@@ -283,7 +283,7 @@ void NadirStationDecoder::processPolarSamples(const std::vector<std::complex<flo
         for (std::size_t i = 0; i < cons.size(); ++i) cons[i].imag(0.15f * float(int(i % 7) - 3) / 3.0f);
         publishConstellation(cons);
         for (auto& f : meteorDeframer_.feed(soft)) {
-            archiveFrame(QStringLiteral("meteor_hrpt_frames.bin"), f.data(), qsizetype(f.size()));
+            writeFrameArchive(QStringLiteral("meteor_hrpt_frames.bin"), f.data(), qsizetype(f.size()));
             if (polarImager_) { msumr_.feedFrame(f.data(), *polarImager_); mtvza_.feedFrame(f.data(), msumr_.lastTime()); }
         }
         good = meteorDeframer_.frames() - meteorDeframer_.flywheelFrames();

@@ -14,6 +14,7 @@
 #include <deque>
 #include <chrono>
 #include <nadir/dsp/Dsp.h>
+#include <nadir/sdk/IqMetaTypes.h>
 #include <nadir/dsp/SpectrumTap.h>
 
 class PlutoReceiver : public QObject {
