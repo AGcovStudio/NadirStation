@@ -1,14 +1,14 @@
 #if defined(__SSE2__)
 #include <emmintrin.h>
 #endif
-#include "dsp.h"
+#include <nadir/dsp/Dsp.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <complex>
 #include <numeric>
 
-namespace nadirstation::dsp {
+namespace nadir::dsp {
 namespace {
 constexpr float PI = 3.14159265358979323846f;
 

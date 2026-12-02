@@ -1,0 +1,9 @@
+{
+  "$meta": {
+    "code": "en",
+    "name": "English",
+    "version": 1,
+    "note": "The source text is the key. Add an entry here only to reword the English (for example a shorter label); every other language file falls back to this one."
+  },
+  "strings": {}
+}

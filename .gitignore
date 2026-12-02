@@ -44,3 +44,6 @@ dp_test.txt
 # Demo videos
 docs/media/
 *.mp4
+
+# assistant workspace data
+.workbuddy/

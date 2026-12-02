@@ -33,6 +33,24 @@ endif()
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network)
 qt_standard_project_setup()
 
+# ---- Plugin architecture -------------------------------------------------------
+# sdk: the headers a plugin builds against. Nothing here links Qt beyond Core/Gui/Widgets.
+add_library(nadir_sdk INTERFACE)
+target_include_directories(nadir_sdk INTERFACE "${PROJECT_SOURCE_DIR}/sdk/include")
+
+# Where every plugin lands, next to the executable's plugins/ folder.
+set(NADIRSTATION_PLUGIN_DIR "${CMAKE_BINARY_DIR}/bin/plugins" CACHE PATH "Plugin output directory")
+
+add_subdirectory(core)
+add_subdirectory(plugins)
+
+# The language files are data, not code: copied beside the executable so editing a JSON file is
+# enough to change the wording (docs/LANGUAGES.md).
+add_custom_target(nadir_lang ALL
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${PROJECT_SOURCE_DIR}/lang" "${CMAKE_BINARY_DIR}/bin/lang"
+    COMMENT "Copying language files")
+
 # One warning set for every target. Applying it only to NadirStation made
 # "builds without warnings" a vacuous claim for the command-line tools, which is
 # exactly where the binary header encoding lives.
@@ -83,7 +101,6 @@ set(SOURCES
     src/gk2aproducts.cpp
     src/gk2aproducts.h
     src/orbit.cpp
-    src/dsp.cpp
     src/runtime_logger.cpp
     src/gk2adecoder.cpp
     src/gk2adatalink.cpp
@@ -142,6 +159,7 @@ set(HEADERS
 )
 
 add_executable(NadirStation ${SOURCES} ${HEADERS})
+add_dependencies(NadirStation nadir_lang)
 
 # Pass prediction on the command line (no Qt): the same code as the Passes page, for checking
 # against Orbitron.  NadirStation_PassPredict <tle file> <lat> <lon> [alt_m] [days] [min_peak_deg]
@@ -158,7 +176,8 @@ endif()
 # GK-2A LRIT demodulation and framing, with a self test for the Viterbi decoder so a failure can
 # be attributed to the decoder or to the recording rather than guessed at.
 add_executable(NadirStation_GK2ADemod tools/gk2a_demod.cpp src/gk2adecoder.cpp src/gk2adecoder.h
-    src/dsp.cpp src/dsp.h)
+    )
+target_link_libraries(NadirStation_GK2ADemod PRIVATE nadir_dsp)
 target_include_directories(NadirStation_GK2ADemod PRIVATE src)
 
 add_executable(NadirStation_GK2ATest tools/gk2a_test.cpp src/gk2adecoder.cpp src/gk2adecoder.h)
@@ -176,9 +195,9 @@ target_include_directories(NadirStation_GK2AE2E PRIVATE src)
 add_executable(NadirStation_GK2ADatalink tools/gk2a_datalink_test.cpp src/gk2adatalink.cpp src/gk2adatalink.h src/gk2adecoder.cpp src/gk2adecoder.h)
 target_include_directories(NadirStation_GK2ADatalink PRIVATE src)
 
-add_executable(NadirStation_GK2AStream tools/gk2a_stream.cpp src/dsp.cpp src/dsp.h src/gk2adecoder.cpp src/gk2adecoder.h src/gk2adatalink.cpp src/gk2adatalink.h src/des.cpp src/des.h src/lritadd.cpp src/lritadd.h)
+add_executable(NadirStation_GK2AStream tools/gk2a_stream.cpp  src/gk2adecoder.cpp src/gk2adecoder.h src/gk2adatalink.cpp src/gk2adatalink.h src/des.cpp src/des.h src/lritadd.cpp src/lritadd.h)
 # Qt6::Gui is needed for QImage, which decodes the JPEG the payload carries.
-target_link_libraries(NadirStation_GK2AStream PRIVATE Qt6::Core Qt6::Gui)
+target_link_libraries(NadirStation_GK2AStream PRIVATE Qt6::Core Qt6::Gui nadir_dsp)
 target_compile_definitions(NadirStation_GK2AStream PRIVATE NADIRSTATION_QT_PLUGIN_DIR="/../../../plugins")
 target_include_directories(NadirStation_GK2AStream PRIVATE src)
 
@@ -198,7 +217,7 @@ add_executable(NadirStation_DecodeProbe
     src/nadirstationdecoder.cpp src/nadirstationdecoder.h src/ggak.cpp src/ggak.h
     src/imageproducts.cpp src/imageproducts.h
     src/orbit.cpp src/orbit.h
-    src/dsp.cpp src/dsp.h
+
     src/lritadd.cpp src/lritadd.h
     src/gk2adecoder.cpp src/gk2adecoder.h
     src/gk2adatalink.cpp src/gk2adatalink.h
@@ -206,7 +225,7 @@ add_executable(NadirStation_DecodeProbe
     src/gk2aproducts.cpp src/gk2aproducts.h
     src/runtime_logger.cpp)
 target_include_directories(NadirStation_DecodeProbe PRIVATE src)
-target_link_libraries(NadirStation_DecodeProbe PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4)
+target_link_libraries(NadirStation_DecodeProbe PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4 nadir_dsp)
 
 # Decoding threshold of any link: adds calibrated noise to a recording and counts what each stage passes.
 add_executable(NadirStation_ThresholdProbe
@@ -214,7 +233,7 @@ add_executable(NadirStation_ThresholdProbe
     src/nadirstationdecoder.cpp src/nadirstationdecoder.h src/ggak.cpp src/ggak.h
     src/imageproducts.cpp src/imageproducts.h
     src/orbit.cpp src/orbit.h
-    src/dsp.cpp src/dsp.h
+
     src/lritadd.cpp src/lritadd.h
     src/gk2adecoder.cpp src/gk2adecoder.h
     src/gk2adatalink.cpp src/gk2adatalink.h
@@ -222,14 +241,14 @@ add_executable(NadirStation_ThresholdProbe
     src/gk2aproducts.cpp src/gk2aproducts.h
     src/runtime_logger.cpp)
 target_include_directories(NadirStation_ThresholdProbe PRIVATE src)
-target_link_libraries(NadirStation_ThresholdProbe PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4)
+target_link_libraries(NadirStation_ThresholdProbe PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4 nadir_dsp)
 
 add_executable(NadirStation_Fy2SnrSweep
     tools/fy2_snr_sweep.cpp
     src/nadirstationdecoder.cpp src/nadirstationdecoder.h src/ggak.cpp src/ggak.h
     src/imageproducts.cpp src/imageproducts.h
     src/orbit.cpp src/orbit.h
-    src/dsp.cpp src/dsp.h
+
     src/lritadd.cpp src/lritadd.h
     src/gk2adecoder.cpp src/gk2adecoder.h
     src/gk2adatalink.cpp src/gk2adatalink.h
@@ -237,36 +256,43 @@ add_executable(NadirStation_Fy2SnrSweep
     src/gk2aproducts.cpp src/gk2aproducts.h
     src/runtime_logger.cpp)
 target_include_directories(NadirStation_Fy2SnrSweep PRIVATE src)
-target_link_libraries(NadirStation_Fy2SnrSweep PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4)
+target_link_libraries(NadirStation_Fy2SnrSweep PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4 nadir_dsp)
 
-add_executable(NadirStation_SnrProbe tools/snr_probe.cpp src/dsp.cpp src/dsp.h)
+add_executable(NadirStation_SnrProbe tools/snr_probe.cpp )
 target_include_directories(NadirStation_SnrProbe PRIVATE src)
-target_link_libraries(NadirStation_SnrProbe PRIVATE Qt6::Core)
+target_link_libraries(NadirStation_SnrProbe PRIVATE Qt6::Core nadir_dsp)
 
 add_executable(NadirStation_Decrypt tools/decrypt_lrit.cpp src/des.cpp src/des.h src/gk2adatalink.cpp src/gk2adatalink.h src/gk2adecoder.cpp src/gk2adecoder.h)
 target_include_directories(NadirStation_Decrypt PRIVATE src)
 target_link_libraries(NadirStation_Decrypt PRIVATE Qt6::Core)
 
-add_executable(NadirStation_GK2ASplit tools/gk2a_split_test.cpp src/dsp.cpp src/dsp.h src/gk2adecoder.cpp src/gk2adecoder.h)
+add_executable(NadirStation_GK2ASplit tools/gk2a_split_test.cpp  src/gk2adecoder.cpp src/gk2adecoder.h)
+target_link_libraries(NadirStation_GK2ASplit PRIVATE nadir_dsp)
 target_include_directories(NadirStation_GK2ASplit PRIVATE src)
 
-add_executable(NadirStation_GK2APolarity tools/gk2a_polarity.cpp src/dsp.cpp src/dsp.h src/gk2adecoder.cpp src/gk2adecoder.h)
+add_executable(NadirStation_GK2APolarity tools/gk2a_polarity.cpp  src/gk2adecoder.cpp src/gk2adecoder.h)
+target_link_libraries(NadirStation_GK2APolarity PRIVATE nadir_dsp)
 target_include_directories(NadirStation_GK2APolarity PRIVATE src)
 
 # Low-SNR test benches (2026-11-01), no Qt: synthetic GK-2A LRIT link with known frames, a
 # recording runner that can add noise to a real capture, and the same for HRIT (QPSK 3 Mbaud).
-add_executable(NadirStation_GK2ASim tools/gk2a_sim.cpp src/dsp.cpp src/dsp.h src/gk2adecoder.h)
+add_executable(NadirStation_GK2ASim tools/gk2a_sim.cpp  src/gk2adecoder.h)
+target_link_libraries(NadirStation_GK2ASim PRIVATE nadir_dsp)
 target_include_directories(NadirStation_GK2ASim PRIVATE src)
-add_executable(NadirStation_GK2AFileAB tools/gk2a_file_ab.cpp src/dsp.cpp src/dsp.h src/gk2adecoder.cpp src/gk2adecoder.h src/gk2adatalink.cpp src/gk2adatalink.h)
+add_executable(NadirStation_GK2AFileAB tools/gk2a_file_ab.cpp  src/gk2adecoder.cpp src/gk2adecoder.h src/gk2adatalink.cpp src/gk2adatalink.h)
+target_link_libraries(NadirStation_GK2AFileAB PRIVATE nadir_dsp)
 target_include_directories(NadirStation_GK2AFileAB PRIVATE src)
-add_executable(NadirStation_HritSim tools/gk2a_hrit_sim.cpp src/dsp.cpp src/dsp.h src/gk2adecoder.h)
+add_executable(NadirStation_HritSim tools/gk2a_hrit_sim.cpp  src/gk2adecoder.h)
+target_link_libraries(NadirStation_HritSim PRIVATE nadir_dsp)
 target_include_directories(NadirStation_HritSim PRIVATE src)
-add_executable(NadirStation_HritFile tools/gk2a_hrit_file.cpp src/dsp.cpp src/dsp.h src/gk2adecoder.cpp src/gk2adecoder.h src/gk2adatalink.cpp src/gk2adatalink.h)
+add_executable(NadirStation_HritFile tools/gk2a_hrit_file.cpp  src/gk2adecoder.cpp src/gk2adecoder.h src/gk2adatalink.cpp src/gk2adatalink.h)
+target_link_libraries(NadirStation_HritFile PRIVATE nadir_dsp)
 target_include_directories(NadirStation_HritFile PRIVATE src)
 
 # Offline RRC/PLL comparison helper. It only depends on the shared DSP code,
 # so it can process an IQ WAV without opening the GUI or Pluto device.
-add_executable(NadirStation_DemodSweep tools/demod_sweep.cpp src/dsp.cpp src/dsp.h)
+add_executable(NadirStation_DemodSweep tools/demod_sweep.cpp )
+target_link_libraries(NadirStation_DemodSweep PRIVATE nadir_dsp)
 target_include_directories(NadirStation_DemodSweep PRIVATE src)
 
 add_executable(NadirStation_ProductPreview tools/product_preview.cpp src/imageproducts.cpp src/imageproducts.h src/orbit.cpp src/orbit.h)
@@ -307,7 +333,7 @@ add_executable(NadirStation_L1BExport
     src/nadirstationdecoder.cpp src/nadirstationdecoder.h src/ggak.cpp src/ggak.h
     src/imageproducts.cpp src/imageproducts.h
     src/orbit.cpp src/orbit.h
-    src/dsp.cpp src/dsp.h
+
     src/lritadd.cpp src/lritadd.h
     # nadirstationdecoder.cpp now carries the GK-2A LRIT chain, so these come with it. A target that
     # compiles the decoder needs them the same way it needs dsp.cpp.
@@ -317,7 +343,7 @@ add_executable(NadirStation_L1BExport
     src/gk2aproducts.cpp src/gk2aproducts.h
     src/runtime_logger.cpp)
 target_include_directories(NadirStation_L1BExport PRIVATE src)
-target_link_libraries(NadirStation_L1BExport PRIVATE Qt6::Core Qt6::Gui nadirstation_sgp4)
+target_link_libraries(NadirStation_L1BExport PRIVATE Qt6::Core Qt6::Gui nadirstation_sgp4 nadir_dsp)
 if(WIN32)
     target_link_libraries(NadirStation_L1BExport PRIVATE dbghelp)
 endif()
@@ -331,7 +357,7 @@ add_executable(NadirStation_CalibrationCheck
     src/nadirstationdecoder.cpp src/nadirstationdecoder.h src/ggak.cpp src/ggak.h
     src/imageproducts.cpp src/imageproducts.h
     src/orbit.cpp src/orbit.h
-    src/dsp.cpp src/dsp.h
+
     src/lritadd.cpp src/lritadd.h
     # nadirstationdecoder.cpp now carries the GK-2A LRIT chain, so these come with it. A target that
     # compiles the decoder needs them the same way it needs dsp.cpp.
@@ -341,7 +367,7 @@ add_executable(NadirStation_CalibrationCheck
     src/des.cpp src/des.h
     src/runtime_logger.cpp)
 target_include_directories(NadirStation_CalibrationCheck PRIVATE src)
-target_link_libraries(NadirStation_CalibrationCheck PRIVATE Qt6::Core Qt6::Gui nadirstation_sgp4)
+target_link_libraries(NadirStation_CalibrationCheck PRIVATE Qt6::Core Qt6::Gui nadirstation_sgp4 nadir_dsp)
 if(WIN32)
     # runtime_logger.cpp installs a crash handler that calls MiniDumpWriteDump.
     target_link_libraries(NadirStation_CalibrationCheck PRIVATE dbghelp)
@@ -363,7 +389,8 @@ add_custom_command(TARGET NadirStation POST_BUILD
 
 target_include_directories(NadirStation PRIVATE src)
 
-target_link_libraries(NadirStation PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network nadirstation_sgp4)
+target_link_libraries(NadirStation PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network nadirstation_sgp4
+    nadir_core nadir_dsp)
 if(WIN32)
     target_link_libraries(NadirStation PRIVATE dbghelp psapi)
 endif()
@@ -416,7 +443,7 @@ add_executable(NadirStation_LiveProbe
     src/plutoreceiver.cpp src/plutoreceiver.h
     src/imageproducts.cpp src/imageproducts.h
     src/orbit.cpp src/orbit.h
-    src/dsp.cpp src/dsp.h
+
     src/lritadd.cpp src/lritadd.h
     src/gk2adecoder.cpp src/gk2adecoder.h
     src/gk2adatalink.cpp src/gk2adatalink.h
@@ -424,7 +451,7 @@ add_executable(NadirStation_LiveProbe
     src/des.cpp src/des.h
     src/runtime_logger.cpp)
 target_include_directories(NadirStation_LiveProbe PRIVATE src)
-target_link_libraries(NadirStation_LiveProbe PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4)
+target_link_libraries(NadirStation_LiveProbe PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4 nadir_dsp)
 if(TARGET PkgConfig::PLUTO_IIO)
     target_link_libraries(NadirStation_LiveProbe PRIVATE PkgConfig::PLUTO_IIO)
     target_compile_definitions(NadirStation_LiveProbe PRIVATE NADIRSTATION_HAS_LIBIIO=1)
@@ -442,7 +469,7 @@ add_executable(NadirStation_GgakProbe
     src/plutoreceiver.cpp src/plutoreceiver.h
     src/imageproducts.cpp src/imageproducts.h
     src/orbit.cpp src/orbit.h
-    src/dsp.cpp src/dsp.h
+
     src/lritadd.cpp src/lritadd.h
     src/gk2adecoder.cpp src/gk2adecoder.h
     src/gk2adatalink.cpp src/gk2adatalink.h
@@ -450,7 +477,7 @@ add_executable(NadirStation_GgakProbe
     src/des.cpp src/des.h
     src/runtime_logger.cpp)
 target_include_directories(NadirStation_GgakProbe PRIVATE src)
-target_link_libraries(NadirStation_GgakProbe PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4)
+target_link_libraries(NadirStation_GgakProbe PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4 nadir_dsp)
 if(TARGET PkgConfig::PLUTO_IIO)
     target_link_libraries(NadirStation_GgakProbe PRIVATE PkgConfig::PLUTO_IIO)
     target_compile_definitions(NadirStation_GgakProbe PRIVATE NADIRSTATION_HAS_LIBIIO=1)
@@ -461,9 +488,9 @@ elseif(NADIRSTATION_BUILD_PLUTO AND LIBIIO_INCLUDE_DIR AND LIBIIO_LIBRARY)
 endif()
 
 # Records IQ from the PlutoSDR through the application's PlutoReceiver (for offline analysis).
-add_executable(NadirStation_PlutoCapture tools/pluto_capture.cpp src/plutoreceiver.cpp src/plutoreceiver.h src/dsp.cpp src/dsp.h)
+add_executable(NadirStation_PlutoCapture tools/pluto_capture.cpp src/plutoreceiver.cpp src/plutoreceiver.h )
 target_include_directories(NadirStation_PlutoCapture PRIVATE src)
-target_link_libraries(NadirStation_PlutoCapture PRIVATE Qt6::Core)
+target_link_libraries(NadirStation_PlutoCapture PRIVATE Qt6::Core nadir_dsp)
 if(TARGET PkgConfig::PLUTO_IIO)
     target_link_libraries(NadirStation_PlutoCapture PRIVATE PkgConfig::PLUTO_IIO)
     target_compile_definitions(NadirStation_PlutoCapture PRIVATE NADIRSTATION_HAS_LIBIIO=1)
@@ -610,8 +637,8 @@ foreach(nadir_target IN LISTS nadir_targets)
     endif()
 endforeach()
 add_executable(NadirStation_HritTest tools/gk2a_hrit_test.cpp
-    src/dsp.cpp src/gk2adecoder.cpp src/gk2adatalink.cpp src/des.cpp)
-target_link_libraries(NadirStation_HritTest PRIVATE nadir_hrit)
+     src/gk2adecoder.cpp src/gk2adatalink.cpp src/des.cpp)
+target_link_libraries(NadirStation_HritTest PRIVATE nadir_hrit nadir_dsp)
 target_include_directories(NadirStation_HritTest PRIVATE src
     third_party/openjpeg-2.5.3/src/lib/openjp2
     "${CMAKE_BINARY_DIR}/third_party/openjpeg-2.5.3/src/lib/openjp2"
