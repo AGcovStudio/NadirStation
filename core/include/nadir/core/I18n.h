@@ -48,6 +48,11 @@ public:
     // A widget created after the initial pass (a dialog): translate it, then show it.
     void translateDialog(QWidget* dialog) const;
 
+    // Every translatable string currently visible in `root`, sorted and unique. The application's
+    // --dump-ui-strings mode uses it to write the skeleton a translator starts from, so the keys
+    // are exactly what the interface shows rather than what a regular expression guessed.
+    QStringList collect(QWidget* root) const;
+
 signals:
     void languageChanged(const QString& code);
 

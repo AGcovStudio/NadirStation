@@ -11,6 +11,8 @@
 
 #include "mainwindow.h"
 #include <QApplication>
+#include <QSettings>
+#include <nadir/core/I18n.h>
 #include <QFont>
 #include <QStringList>
 #include "runtime_logger.h"
@@ -21,6 +23,9 @@
 #include <QPixmap>
 #include <algorithm>
 #include <QIcon>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QImage>
 #ifdef Q_OS_WIN
 #ifndef NOMINMAX
@@ -57,6 +62,15 @@ int main(int argc, char** argv) {
     QApplication::setOrganizationName("NADIR");
     QApplication::setApplicationVersion(QStringLiteral(NADIRSTATION_VERSION));
 
+    // Interface text comes from lang/<code>.json; the language is a setting, so it survives a
+    // restart and switching it never needs a rebuild (docs/LANGUAGES.md).
+    {
+        const QDir langDir(QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("lang")));
+        const QSettings settings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
+        nadir::I18n::instance().load(settings.value(QStringLiteral("ui/language"), QStringLiteral("en")).toString(),
+                                     langDir.absolutePath());
+    }
+
     nadirstation::ui::apply(app);
     if (const QIcon icon = applicationIcon(); !icon.isNull()) QApplication::setWindowIcon(icon);
 
@@ -72,9 +86,39 @@ int main(int argc, char** argv) {
     }
     MainWindow w;
     MainWindow::startupProgress = nullptr;
+    nadir::I18n::instance().translate(&w);
     w.show();
     if (splash) splash->finish(&w);
     const QStringList args = app.arguments();
+    const int dumpArg = args.indexOf(QStringLiteral("--dump-ui-strings"));
+    if (dumpArg >= 0 && dumpArg + 1 < args.size()) {
+        // Every page is built lazily, so visit them all before collecting.
+        const QStringList pages{QStringLiteral("processing"), QStringLiteral("image"), QStringLiteral("add"),
+                                QStringLiteral("system"), QStringLiteral("telemetry"), QStringLiteral("settings"),
+                                QStringLiteral("live"), QStringLiteral("decoder"), QStringLiteral("ggak"),
+                                QStringLiteral("globe"), QStringLiteral("passes"), QStringLiteral("fy4")};
+        for (const auto& page : pages) {
+            w.showPageByName(page);
+            for (int k = 0; k < 20; ++k) QCoreApplication::processEvents();
+        }
+        const auto strings = nadir::I18n::instance().collect(&w);
+        QJsonObject map;
+        for (const auto& text : strings) map.insert(text, QString());
+        QJsonObject root;
+        QJsonObject meta;
+        meta.insert(QStringLiteral("code"), QStringLiteral("en"));
+        meta.insert(QStringLiteral("name"), QStringLiteral("English"));
+        meta.insert(QStringLiteral("version"), 1);
+        root.insert(QStringLiteral("$meta"), meta);
+        root.insert(QStringLiteral("strings"), map);
+        QFile file(args.at(dumpArg + 1));
+        if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            file.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
+            file.close();
+        }
+        nadirstation::log::write(QStringLiteral("UI strings written: %1").arg(strings.size()));
+        return 0;
+    }
     const int satArg = args.indexOf(QStringLiteral("--satellite"));
     if (satArg >= 0 && satArg + 1 < args.size())
         w.selectSatelliteByName(args.at(satArg + 1));

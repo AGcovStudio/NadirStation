@@ -2,6 +2,7 @@
 
 #include <QAbstractButton>
 #include <QAction>
+#include <QAction>
 #include <QApplication>
 #include <QComboBox>
 #include <QDir>
@@ -20,6 +21,7 @@
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
 #include <QWidget>
+#include <algorithm>
 #include <functional>
 
 namespace nadir {
@@ -240,6 +242,60 @@ void I18n::translateDialog(QWidget* dialog) const {
     // A dialog is usually sized before its text is translated; ask for a re-layout so the longer
     // language fits.
     dialog->adjustSize();
+}
+
+QStringList I18n::collect(QWidget* root) const {
+    QStringList out;
+    if (!root) return out;
+
+    const auto add = [&out](const QString& text) {
+        if (text.trimmed().isEmpty()) return;
+        // A value that is only a number, a time or a path is data, not interface: translating it
+        // would produce a key nobody can maintain and a lookup that never hits.
+        // Require one run of at least three letters: "12 dB", "1687.500 MHz" and a timestamp are
+        // data that happens to contain letters, and a translator cannot maintain them.
+        int run = 0, longest = 0;
+        for (const QChar c : text) {
+            run = c.isLetter() ? run + 1 : 0;
+            longest = std::max(longest, run);
+        }
+        if (longest < 3) return;
+        if (!out.contains(text)) out.append(text);
+    };
+
+    const auto walk = [&add](QWidget* widget) {
+        if (!widget) return;
+        add(widget->windowTitle());
+        if (auto* label = qobject_cast<QLabel*>(widget)) add(label->text());
+        if (auto* button = qobject_cast<QAbstractButton*>(widget)) add(button->text());
+        if (auto* group = qobject_cast<QGroupBox*>(widget)) add(group->title());
+        if (auto* edit = qobject_cast<QLineEdit*>(widget)) add(edit->placeholderText());
+        if (auto* tabs = qobject_cast<QTabWidget*>(widget)) {
+            for (int i = 0; i < tabs->count(); ++i) add(tabs->tabText(i));
+        }
+        if (auto* combo = qobject_cast<QComboBox*>(widget)) {
+            for (int i = 0; i < combo->count(); ++i) add(combo->itemText(i));
+        }
+        if (auto* table = qobject_cast<QTableWidget*>(widget)) {
+            for (int c = 0; c < table->columnCount(); ++c)
+                if (auto* item = table->horizontalHeaderItem(c)) add(item->text());
+        }
+        if (auto* tree = qobject_cast<QTreeWidget*>(widget)) {
+            if (auto* header = tree->headerItem())
+                for (int c = 0; c < tree->columnCount(); ++c) add(header->text(c));
+        }
+    };
+
+    walk(root);
+    for (auto* child : root->findChildren<QWidget*>()) walk(child);
+    for (auto* action : root->findChildren<QAction*>()) {
+        auto text = action->text();
+        const int tab = text.indexOf(QLatin1Char('\t'));
+        if (tab >= 0) text = text.left(tab);
+        add(text);
+    }
+    out.sort(Qt::CaseInsensitive);
+    return out;
 }
 
 }  // namespace nadir

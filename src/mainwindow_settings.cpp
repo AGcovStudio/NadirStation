@@ -2,6 +2,7 @@
 #include "mainwindow.h"
 #include "mainwindow_common.h"
 #include <QHostAddress>
+#include <nadir/core/I18n.h>
 
 QWidget* MainWindow::makeSettingsPage() {
     auto* page = new QWidget;
@@ -18,6 +19,37 @@ QWidget* MainWindow::makeSettingsPage() {
 
     auto* left = new QWidget;
     auto* leftLayout = new QVBoxLayout(left);
+
+    // Interface language. Every visible string comes from lang/<code>.json, so adding a language is
+    // a file next to the executable and switching reloads it in place -- no restart, no rebuild
+    // (docs/LANGUAGES.md).
+    {
+        auto language = nadirstation::ui::card(QStringLiteral("Language"));
+        auto* row = new QWidget;
+        nadirstation::ui::Form form(row);
+        auto* combo = new QComboBox;
+        combo->setObjectName(QStringLiteral("LanguageSelector"));
+        for (const auto& entry : nadir::I18n::instance().available())
+            combo->addItem(entry.second, entry.first);   // the language names stay in their own language
+        const int current = combo->findData(nadir::I18n::instance().language());
+        if (current >= 0) combo->setCurrentIndex(current);
+        connect(combo, &QComboBox::currentIndexChanged, this, [this, combo](int index) {
+            const auto code = combo->itemData(index).toString();
+            if (code.isEmpty()) return;
+            QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"))
+                .setValue(QStringLiteral("ui/language"), code);
+            nadir::I18n::instance().load(code, nadir::I18n::instance().directory());
+            nadir::I18n::instance().retranslate(this);
+        });
+        form.row(QStringLiteral("Interface language"), combo);
+        auto* note = new QLabel(QStringLiteral("Text lives in lang/*.json; edit the file, or add a "
+                                              "translation, and the interface follows."));
+        note->setObjectName(QStringLiteral("Note"));
+        note->setWordWrap(true);
+        language.body->addWidget(row);
+        language.body->addWidget(note);
+        leftLayout->addWidget(language.frame);
+    }
 
     // The receive chain. This describes the receiver rather than reporting from it, which is why
     // it is here and not under the waterfall: on the processing page it competed for the same
