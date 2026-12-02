@@ -1,4 +1,8 @@
 #pragma once
+// The plugin is built on its own, so the default address has a fallback here as well as in CMake.
+#ifndef NADIRSTATION_DEFAULT_PLUTO_IP
+#define NADIRSTATION_DEFAULT_PLUTO_IP "192.168.2.1"
+#endif
 #include <QObject>
 #include <QString>
 #include <complex>
@@ -9,8 +13,8 @@
 #include <vector>
 #include <deque>
 #include <chrono>
-#include "dsp.h"
-#include "spectrumtap.h"
+#include <nadir/dsp/Dsp.h>
+#include <nadir/dsp/SpectrumTap.h>
 
 class PlutoReceiver : public QObject {
     Q_OBJECT

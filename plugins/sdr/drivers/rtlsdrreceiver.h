@@ -11,8 +11,8 @@
 #include <vector>
 #include <chrono>
 #include <deque>
-#include "dsp.h"
-#include "spectrumtap.h"
+#include <nadir/dsp/Dsp.h>
+#include <nadir/dsp/SpectrumTap.h>
 
 class QLibrary;
 

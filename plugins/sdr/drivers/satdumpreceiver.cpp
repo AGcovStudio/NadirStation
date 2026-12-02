@@ -1,5 +1,5 @@
 #include "satdumpreceiver.h"
-#include "spectrumtap.h"
+#include <nadir/dsp/SpectrumTap.h>
 
 #include <QCborArray>
 #include <QCborValue>

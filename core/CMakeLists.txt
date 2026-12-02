@@ -14,10 +14,14 @@ set_target_properties(nadir_dsp PROPERTIES OUTPUT_NAME nadir_dsp)
 add_library(nadir_core SHARED
     src/I18n.cpp
     src/PluginRegistry.cpp
+    src/ReceiverBridge.cpp
+    src/IqFile.cpp
     include/nadir/core/I18n.h
-    include/nadir/core/PluginRegistry.h)
+    include/nadir/core/PluginRegistry.h
+    include/nadir/core/ReceiverBridge.h
+    include/nadir/core/IqFile.h)
 target_include_directories(nadir_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
-target_link_libraries(nadir_core PUBLIC nadir_sdk Qt6::Core Qt6::Gui Qt6::Widgets)
+target_link_libraries(nadir_core PUBLIC nadir_sdk nadir_dsp Qt6::Core Qt6::Gui Qt6::Widgets)
 set_target_properties(nadir_core PROPERTIES OUTPUT_NAME nadir_core)
 
 # Keep the libraries beside the executable so the program starts from the build tree without an

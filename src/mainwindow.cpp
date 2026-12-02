@@ -18,11 +18,11 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
 
     qRegisterMetaType<std::shared_ptr<std::vector<std::complex<float>>>>("FY2IQPtr");
     qRegisterMetaType<std::vector<float>>("FY2FloatVector");
-    receiver_ = std::make_unique<PlutoReceiver>();
-    wavReceiver_ = std::make_unique<WavReceiver>();
-    rtlReceiver_ = std::make_unique<RtlSdrReceiver>();
-    hackrfReceiver_ = std::make_unique<HackRfReceiver>();
-    satDumpReceiver_ = std::make_unique<SatDumpReceiver>();
+    receiver_ = std::make_unique<nadir::ReceiverBridge>(QStringLiteral("pluto"));
+    wavReceiver_ = std::make_unique<nadir::ReceiverBridge>(QStringLiteral("file"));
+    rtlReceiver_ = std::make_unique<nadir::ReceiverBridge>(QStringLiteral("rtlsdr"));
+    hackrfReceiver_ = std::make_unique<nadir::ReceiverBridge>(QStringLiteral("hackrf"));
+    satDumpReceiver_ = std::make_unique<nadir::ReceiverBridge>(QStringLiteral("satdump"));
     decoder_ = std::make_unique<NadirStationDecoder>();
     QSettings appSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
     outputRootPath_ = nadirstation::observationDataRoot(appSettings.value(QStringLiteral("paths/outputRoot")).toString());
@@ -125,14 +125,14 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         nadirstation::log::flush();
         alreadyOn ? stopDecode() : startDecode();
     });
-    connect(receiver_.get(), &PlutoReceiver::samplesReady, decoder_.get(), &NadirStationDecoder::processSamples, Qt::DirectConnection);
+    connect(receiver_.get(), &nadir::ReceiverBridge::samplesReady, decoder_.get(), &NadirStationDecoder::processSamples, Qt::DirectConnection);
     // IQ recording: the capture thread hands the block to the recorder's own writer thread and
     // returns (a no-op unless a recording is running). Live receivers only -- a file is already a file.
     const auto toRecorder = [rec = iqRecorder_](const std::shared_ptr<std::vector<std::complex<float>>>& s) { rec->push(s); };
-    connect(receiver_.get(), &PlutoReceiver::samplesReady, this, toRecorder, Qt::DirectConnection);
-    connect(rtlReceiver_.get(), &RtlSdrReceiver::samplesReady, this, toRecorder, Qt::DirectConnection);
-    connect(hackrfReceiver_.get(), &HackRfReceiver::samplesReady, this, toRecorder, Qt::DirectConnection);
-    connect(satDumpReceiver_.get(), &SatDumpReceiver::samplesReady, this, toRecorder, Qt::DirectConnection);
+    connect(receiver_.get(), &nadir::ReceiverBridge::samplesReady, this, toRecorder, Qt::DirectConnection);
+    connect(rtlReceiver_.get(), &nadir::ReceiverBridge::samplesReady, this, toRecorder, Qt::DirectConnection);
+    connect(hackrfReceiver_.get(), &nadir::ReceiverBridge::samplesReady, this, toRecorder, Qt::DirectConnection);
+    connect(satDumpReceiver_.get(), &nadir::ReceiverBridge::samplesReady, this, toRecorder, Qt::DirectConnection);
     connect(recordBtn_, &QPushButton::toggled, this, [this](bool armed) {
         if (!armed) {
             stopIqRecording();
@@ -154,9 +154,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         nadirstation::log::write(QStringLiteral("RX sample loss: %1").arg(text));
         if (decoderPage_) decoderPage_->noteReceiverLoss(text);
     };
-    connect(receiver_.get(), &PlutoReceiver::statusMessage, this, logLoss);
-    connect(rtlReceiver_.get(), &RtlSdrReceiver::statusMessage, this, logLoss);
-    connect(hackrfReceiver_.get(), &HackRfReceiver::statusMessage, this, logLoss);
+    connect(receiver_.get(), &nadir::ReceiverBridge::statusMessage, this, logLoss);
+    connect(rtlReceiver_.get(), &nadir::ReceiverBridge::statusMessage, this, logLoss);
+    connect(hackrfReceiver_.get(), &nadir::ReceiverBridge::statusMessage, this, logLoss);
     recordTimer_ = new QTimer(this);
     recordTimer_->setInterval(1000);
     connect(recordTimer_, &QTimer::timeout, this, [this] {
@@ -171,7 +171,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     });
     recordTimer_->start();
     refreshRecordButton();
-    connect(receiver_.get(), &PlutoReceiver::metricsReady, this, &MainWindow::updateMetrics);
+    connect(receiver_.get(), &nadir::ReceiverBridge::metricsReady, this, &MainWindow::updateMetrics);
     connect(decoder_.get(), &NadirStationDecoder::demodSnrMetricsReady, this,
         [this](float rawSnr, float, float) {
             if (!std::isfinite(rawSnr)) return;
@@ -210,81 +210,81 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
             lastSnrDb_ = snr;
             if (settled && std::isfinite(snr) && (!std::isfinite(sessionPeakSnr_) || snr > sessionPeakSnr_)) sessionPeakSnr_ = snr;
         }, Qt::QueuedConnection);
-    connect(receiver_.get(), &PlutoReceiver::metricsReady, this, [this](float, float, float, double sr) {
+    connect(receiver_.get(), &nadir::ReceiverBridge::metricsReady, this, [this](float, float, float, double sr) {
         QMetaObject::invokeMethod(decoder_.get(), [this, sr] { decoder_->setSampleRate(sr); }, Qt::QueuedConnection);
     });
-    connect(receiver_.get(), &PlutoReceiver::statusMessage, this, &MainWindow::updateStatus);
-    connect(receiver_.get(), &PlutoReceiver::deviceConnected, this, [this](bool yes) {
+    connect(receiver_.get(), &nadir::ReceiverBridge::statusMessage, this, &MainWindow::updateStatus);
+    connect(receiver_.get(), &nadir::ReceiverBridge::deviceConnected, this, [this](bool yes) {
         if (activeInput_ != InputSource::Pluto && activeInput_ != InputSource::PlutoUsb) return;
         const QString plutoName = activeInput_ == InputSource::PlutoUsb ? QStringLiteral("Pluto USB") : QStringLiteral("Pluto");
         setConnState(plutoName + (yes ? QStringLiteral(": connected") : QStringLiteral(": offline")),
                      yes ? QStringLiteral("ok") : QStringLiteral("warn"));
         if (!yes && !receiver_->isRunning()) finishRx(true);
     });
-    connect(wavReceiver_.get(), &WavReceiver::samplesReady, decoder_.get(), &NadirStationDecoder::processSamples, Qt::DirectConnection);
-    connect(wavReceiver_.get(), &WavReceiver::metricsReady, this, &MainWindow::updateMetrics);
-    connect(wavReceiver_.get(), &WavReceiver::metricsReady, this, [this](float, float, float, double sr) {
+    connect(wavReceiver_.get(), &nadir::ReceiverBridge::samplesReady, decoder_.get(), &NadirStationDecoder::processSamples, Qt::DirectConnection);
+    connect(wavReceiver_.get(), &nadir::ReceiverBridge::metricsReady, this, &MainWindow::updateMetrics);
+    connect(wavReceiver_.get(), &nadir::ReceiverBridge::metricsReady, this, [this](float, float, float, double sr) {
         QMetaObject::invokeMethod(decoder_.get(), [this, sr] { decoder_->setSampleRate(sr); }, Qt::QueuedConnection);
     });
-    connect(wavReceiver_.get(), &WavReceiver::statusMessage, this, &MainWindow::updateStatus);
-    connect(wavReceiver_.get(), &WavReceiver::deviceConnected, this, [this](bool yes) {
+    connect(wavReceiver_.get(), &nadir::ReceiverBridge::statusMessage, this, &MainWindow::updateStatus);
+    connect(wavReceiver_.get(), &nadir::ReceiverBridge::deviceConnected, this, [this](bool yes) {
         if (activeInput_ == InputSource::File) {
             setConnState(yes ? "WAV: playing" : "WAV: stopped", yes ? QStringLiteral("ok") : QStringLiteral("warn"));
         }
     });
-    connect(wavReceiver_.get(), &WavReceiver::finished, this, [this] {
+    connect(wavReceiver_.get(), &nadir::ReceiverBridge::finished, this, [this] {
         if (activeInput_ == InputSource::File && !wavReceiver_->isRunning()) finishRx(true);
     }, Qt::QueuedConnection);
-    connect(rtlReceiver_.get(), &RtlSdrReceiver::samplesReady, decoder_.get(), &NadirStationDecoder::processSamples, Qt::DirectConnection);
-    connect(rtlReceiver_.get(), &RtlSdrReceiver::metricsReady, this, &MainWindow::updateMetrics);
-    connect(rtlReceiver_.get(), &RtlSdrReceiver::metricsReady, this, [this](float, float, float, double sr) {
+    connect(rtlReceiver_.get(), &nadir::ReceiverBridge::samplesReady, decoder_.get(), &NadirStationDecoder::processSamples, Qt::DirectConnection);
+    connect(rtlReceiver_.get(), &nadir::ReceiverBridge::metricsReady, this, &MainWindow::updateMetrics);
+    connect(rtlReceiver_.get(), &nadir::ReceiverBridge::metricsReady, this, [this](float, float, float, double sr) {
         QMetaObject::invokeMethod(decoder_.get(), [this, sr] { decoder_->setSampleRate(sr); }, Qt::QueuedConnection);
     });
-    connect(rtlReceiver_.get(), &RtlSdrReceiver::spectrumReady, this, [mailbox=displayMailbox_](const std::vector<float>& db, double sr) {
+    connect(rtlReceiver_.get(), &nadir::ReceiverBridge::spectrumReady, this, [mailbox=displayMailbox_](const std::vector<float>& db, double sr) {
         std::lock_guard lock(mailbox->mutex);
         mailbox->spectrum=db;mailbox->sampleRate=sr;
     }, Qt::DirectConnection);
-    connect(rtlReceiver_.get(), &RtlSdrReceiver::statusMessage, this, &MainWindow::updateStatus);
-    connect(rtlReceiver_.get(), &RtlSdrReceiver::deviceConnected, this, [this](bool yes) {
+    connect(rtlReceiver_.get(), &nadir::ReceiverBridge::statusMessage, this, &MainWindow::updateStatus);
+    connect(rtlReceiver_.get(), &nadir::ReceiverBridge::deviceConnected, this, [this](bool yes) {
         if (activeInput_ != InputSource::Rtl) return;
         setConnState(yes ? "RTL-SDR: connected" : "RTL-SDR: offline", yes ? QStringLiteral("ok") : QStringLiteral("warn"));
     });
-    connect(rtlReceiver_.get(), &RtlSdrReceiver::finished, this, [this] {
+    connect(rtlReceiver_.get(), &nadir::ReceiverBridge::finished, this, [this] {
         if (activeInput_ == InputSource::Rtl && !rtlReceiver_->isRunning()) finishRx(true);
     }, Qt::QueuedConnection);
     // HackRF One (issue #2): wired exactly like the RTL-SDR.
-    connect(hackrfReceiver_.get(), &HackRfReceiver::samplesReady, decoder_.get(), &NadirStationDecoder::processSamples, Qt::DirectConnection);
-    connect(hackrfReceiver_.get(), &HackRfReceiver::metricsReady, this, &MainWindow::updateMetrics);
-    connect(hackrfReceiver_.get(), &HackRfReceiver::metricsReady, this, [this](float, float, float, double sr) {
+    connect(hackrfReceiver_.get(), &nadir::ReceiverBridge::samplesReady, decoder_.get(), &NadirStationDecoder::processSamples, Qt::DirectConnection);
+    connect(hackrfReceiver_.get(), &nadir::ReceiverBridge::metricsReady, this, &MainWindow::updateMetrics);
+    connect(hackrfReceiver_.get(), &nadir::ReceiverBridge::metricsReady, this, [this](float, float, float, double sr) {
         QMetaObject::invokeMethod(decoder_.get(), [this, sr] { decoder_->setSampleRate(sr); }, Qt::QueuedConnection);
     });
-    connect(hackrfReceiver_.get(), &HackRfReceiver::spectrumReady, this, [mailbox=displayMailbox_](const std::vector<float>& db, double sr) {
+    connect(hackrfReceiver_.get(), &nadir::ReceiverBridge::spectrumReady, this, [mailbox=displayMailbox_](const std::vector<float>& db, double sr) {
         std::lock_guard lock(mailbox->mutex);
         mailbox->spectrum=db;mailbox->sampleRate=sr;
     }, Qt::DirectConnection);
-    connect(hackrfReceiver_.get(), &HackRfReceiver::statusMessage, this, &MainWindow::updateStatus);
-    connect(hackrfReceiver_.get(), &HackRfReceiver::deviceConnected, this, [this](bool yes) {
+    connect(hackrfReceiver_.get(), &nadir::ReceiverBridge::statusMessage, this, &MainWindow::updateStatus);
+    connect(hackrfReceiver_.get(), &nadir::ReceiverBridge::deviceConnected, this, [this](bool yes) {
         if (activeInput_ != InputSource::HackRf) return;
         setConnState(yes ? "HackRF: connected" : "HackRF: offline", yes ? QStringLiteral("ok") : QStringLiteral("warn"));
     });
-    connect(hackrfReceiver_.get(), &HackRfReceiver::finished, this, [this] {
+    connect(hackrfReceiver_.get(), &nadir::ReceiverBridge::finished, this, [this] {
         if (activeInput_ == InputSource::HackRf && !hackrfReceiver_->isRunning()) finishRx(true);
     }, Qt::QueuedConnection);
-    connect(satDumpReceiver_.get(), &SatDumpReceiver::samplesReady,
+    connect(satDumpReceiver_.get(), &nadir::ReceiverBridge::samplesReady,
             decoder_.get(), &NadirStationDecoder::processSamples, Qt::DirectConnection);
-    connect(satDumpReceiver_.get(), &SatDumpReceiver::sampleRateChanged, decoder_.get(), [this](double rate) {
+    connect(satDumpReceiver_.get(), &nadir::ReceiverBridge::sampleRateChanged, decoder_.get(), [this](double rate) {
         QMetaObject::invokeMethod(decoder_.get(), [this, rate] { decoder_->setSampleRate(rate); }, Qt::BlockingQueuedConnection);
     }, Qt::DirectConnection);
-    connect(satDumpReceiver_.get(), &SatDumpReceiver::sampleRateChanged, this, [this](double rate) {
+    connect(satDumpReceiver_.get(), &nadir::ReceiverBridge::sampleRateChanged, this, [this](double rate) {
         updateMetrics(0.f, 0.f, 0.f, rate);
     });
-    connect(satDumpReceiver_.get(), &SatDumpReceiver::statusMessage, this, &MainWindow::updateStatus);
-    connect(satDumpReceiver_.get(), &SatDumpReceiver::deviceConnected, this, [this](bool connected) {
+    connect(satDumpReceiver_.get(), &nadir::ReceiverBridge::statusMessage, this, &MainWindow::updateStatus);
+    connect(satDumpReceiver_.get(), &nadir::ReceiverBridge::deviceConnected, this, [this](bool connected) {
         if (activeInput_ != InputSource::SatDump) return;
         setConnState(connected ? QStringLiteral("SatDump SDR: connected") : QStringLiteral("SatDump SDR: offline"),
                      connected ? QStringLiteral("ok") : QStringLiteral("warn"));
     });
-    connect(satDumpReceiver_.get(), &SatDumpReceiver::finished, this, [this] {
+    connect(satDumpReceiver_.get(), &nadir::ReceiverBridge::finished, this, [this] {
         if (activeInput_ == InputSource::SatDump && !satDumpReceiver_->isRunning()) finishRx(true);
     }, Qt::QueuedConnection);
     connect(decoder_.get(), &NadirStationDecoder::statusMessage, this, &MainWindow::updateStatus);
@@ -370,9 +370,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         std::lock_guard lock(mailbox->mutex);
         mailbox->spectrum=db;mailbox->sampleRate=sr;
     };
-    connect(receiver_.get(), &PlutoReceiver::spectrumReady, this, acceptSpectrum, Qt::DirectConnection);
-    connect(wavReceiver_.get(), &WavReceiver::spectrumReady, this, acceptSpectrum, Qt::DirectConnection);
-    connect(satDumpReceiver_.get(), &SatDumpReceiver::spectrumReady, this, acceptSpectrum, Qt::DirectConnection);
+    connect(receiver_.get(), &nadir::ReceiverBridge::spectrumReady, this, acceptSpectrum, Qt::DirectConnection);
+    connect(wavReceiver_.get(), &nadir::ReceiverBridge::spectrumReady, this, acceptSpectrum, Qt::DirectConnection);
+    connect(satDumpReceiver_.get(), &nadir::ReceiverBridge::spectrumReady, this, acceptSpectrum, Qt::DirectConnection);
     displayTimer_=new QTimer(this);
     displayTimer_->setTimerType(Qt::PreciseTimer);
     displayTimer_->setInterval(25);
@@ -1037,7 +1037,7 @@ void MainWindow::startRx() {
         rxBtn_->setText("Stop File Input");
         updateInputUi();
         statusBar()->showMessage(QStringLiteral("File input running · %1 · %2 MS/s (%3)")
-            .arg(QString::fromLatin1(WavReceiver::formatName(wavReceiver_->format())))
+            .arg(QString::fromLatin1(nadir::iqfile::formatName(static_cast<nadir::iqfile::Format>(wavReceiver_->fileFormat()))))
             .arg(wavSr / 1e6, 0, 'f', 3).arg(wavReceiver_->rateSource()));
         return;
     }
@@ -1115,7 +1115,7 @@ void MainWindow::startRx() {
         }
         hackrfReceiver_->setParameters(freq_->value() * 1e6, rate, rfBandwidthHz(), gain_->value(),
                                        static_cast<unsigned>(hackrfDeviceIndex_->value()), hackrfAntennaPower_->isChecked());
-        hackrfReceiver_->setGainStages({hackrfAmp_->isChecked(), hackrfLna_->currentData().toUInt(), hackrfVga_->currentData().toUInt()});
+        hackrfReceiver_->setGainStages(hackrfAmp_->isChecked(), hackrfLna_->currentData().toUInt(), hackrfVga_->currentData().toUInt());
         hackrfReceiver_->setFrequencyShift(shift);
         nadirstation::log::write(QStringLiteral("GUI startRx: HackRF starting; freq=%1 Hz, shift=%2 Hz, rate=%3 Hz, gain=%4")
             .arg(freq_->value() * 1e6, 0, 'f', 0).arg(shift, 0, 'f', 0).arg(rate, 0, 'f', 0).arg(gain_->value(), 0, 'f', 1));
@@ -1146,8 +1146,8 @@ void MainWindow::startRx() {
             decoder_->setSourceLabel(QStringLiteral("SatDump SDR Server"));
         }, Qt::BlockingQueuedConnection);
         activeInput_ = InputSource::SatDump;
-        satDumpReceiver_->start({host, quint16(satDumpPort_->value()), satDumpDevice_->value(), rate,
-                                 frequency, shift, dcBlocking});
+        satDumpReceiver_->start(host, quint16(satDumpPort_->value()), satDumpDevice_->value(), rate,
+                                frequency, shift, dcBlocking);
         if (recordBtn_ && recordBtn_->isChecked()) startIqRecording(rate, frequency, false);
         rxBtn_->setText(QStringLiteral("Stop SatDump Receiving"));
         updateInputUi();
@@ -1347,9 +1347,9 @@ QString MainWindow::selectSatelliteForFile(const QString& path) {
             // about 0.3 MHz and HRIT about 1.15 MHz, whatever rate the recording was made at
             // (a 3 MS/s LRIT recording was taken for HRIT by the rate rule, and decoded nothing).
             const QString current = satelliteSelector_ ? satelliteSelector_->currentText() : QString();
-            double rate = WavReceiver::rateFromSidecar(path);
-            if (rate <= 0.0) rate = WavReceiver::rateFromName(path);
-            const double width = WavReceiver::occupiedBandwidthHz(path, rate);
+            double rate = nadir::iqfile::rateFromSidecar(path);
+            if (rate <= 0.0) rate = nadir::iqfile::rateFromName(path);
+            const double width = nadir::iqfile::occupiedBandwidthHz(path, rate);
             if (width > 0.0) {
                 sat = width > 650e3 ? QStringLiteral("ELEKTRO-L HRIT") : QStringLiteral("ELEKTRO-L LRIT");
                 note += QStringLiteral(" · signal %1 kHz wide").arg(width / 1e3, 0, 'f', 0);
@@ -1389,14 +1389,14 @@ void MainWindow::browseWav() {
     if (!path.isEmpty()) {
         wavPath_->setText(path);
         QString note;
-        if (WavReceiver::isRawIq(path)) {
-            double hz = WavReceiver::rateFromSidecar(path);
+        if (nadir::iqfile::isRawIq(path)) {
+            double hz = nadir::iqfile::rateFromSidecar(path);
             QString from = QStringLiteral("sidecar .txt");
-            if (hz <= 0.0) { hz = WavReceiver::rateFromName(path); from = QStringLiteral("file name"); }
-            note = hz > 0.0 ? QStringLiteral(" · %1 · %2 MS/s from %3").arg(QString::fromLatin1(WavReceiver::formatName(WavReceiver::formatForPath(path))))
+            if (hz <= 0.0) { hz = nadir::iqfile::rateFromName(path); from = QStringLiteral("file name"); }
+            note = hz > 0.0 ? QStringLiteral(" · %1 · %2 MS/s from %3").arg(QString::fromLatin1(nadir::iqfile::formatName(nadir::iqfile::formatForPath(path))))
                                   .arg(hz / 1e6, 0, 'f', 3).arg(from)
                             : QStringLiteral(" · %1 · rate not stated, Sample Rate box will be used")
-                                  .arg(QString::fromLatin1(WavReceiver::formatName(WavReceiver::formatForPath(path))));
+                                  .arg(QString::fromLatin1(nadir::iqfile::formatName(nadir::iqfile::formatForPath(path))));
         }
         note += selectSatelliteForFile(path);
         statusBar()->showMessage(QStringLiteral("File selected: %1%2").arg(path, note));
@@ -1420,7 +1420,7 @@ void MainWindow::updateInputUi() {
     if (gain_) gain_->setEnabled(!wav && !hackrf && !remote);
     if (dcBlocking_) dcBlocking_->setEnabled(!running);
     // For a raw I/Q file the Sample Rate box is the fallback rate, so it stays usable.
-    const bool rawFile = wav && wavPath_ && WavReceiver::isRawIq(wavPath_->text().trimmed());
+    const bool rawFile = wav && wavPath_ && nadir::iqfile::isRawIq(wavPath_->text().trimmed());
     if (sampleRate_) {
         const bool rateEditable = !wav || (rawFile && !running);
         sampleRate_->setEnabled(rateEditable);

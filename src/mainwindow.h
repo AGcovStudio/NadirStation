@@ -20,11 +20,8 @@
 #include <vector>
 #include <complex>
 #include <limits>
-#include "plutoreceiver.h"
-#include "wavreceiver.h"
-#include "rtlsdrreceiver.h"
-#include "hackrfreceiver.h"
-#include "satdumpreceiver.h"
+#include <nadir/core/ReceiverBridge.h>
+#include <nadir/core/IqFile.h>
 #include "nadirstationdecoder.h"
 #include "spectrumwidget.h"
 #include "constellationwidget.h"
@@ -342,11 +339,13 @@ private:
     QString plutoIp_;
     qint64 displayedLogSize_ = -1;
 
-    std::unique_ptr<PlutoReceiver> receiver_;
-    std::unique_ptr<WavReceiver> wavReceiver_;
-    std::unique_ptr<RtlSdrReceiver> rtlReceiver_;
-    std::unique_ptr<HackRfReceiver> hackrfReceiver_;
-    std::unique_ptr<SatDumpReceiver> satDumpReceiver_;
+    // One bridge per input. The driver behind each is a plugin loaded by id; the bridge keeps the
+    // signals and setters these pages already use.
+    std::unique_ptr<nadir::ReceiverBridge> receiver_;        // pluto
+    std::unique_ptr<nadir::ReceiverBridge> wavReceiver_;     // file
+    std::unique_ptr<nadir::ReceiverBridge> rtlReceiver_;     // rtlsdr
+    std::unique_ptr<nadir::ReceiverBridge> hackrfReceiver_;  // hackrf
+    std::unique_ptr<nadir::ReceiverBridge> satDumpReceiver_; // satdump
     std::unique_ptr<NadirStationDecoder> decoder_;
     QThread* decoderThread_ = nullptr;
     struct DisplayMailbox {

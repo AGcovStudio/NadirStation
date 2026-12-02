@@ -41,6 +41,44 @@ target_include_directories(nadir_sdk INTERFACE "${PROJECT_SOURCE_DIR}/sdk/includ
 # Where every plugin lands, next to the executable's plugins/ folder.
 set(NADIRSTATION_PLUGIN_DIR "${CMAKE_BINARY_DIR}/bin/plugins" CACHE PATH "Plugin output directory")
 
+
+# libiio is only needed by the PlutoSDR input, which is a plugin now. Called for the plugin and,
+# for the live probe tool, for the executable as well.
+function(nadir_enable_libiio target)
+    if(NOT NADIRSTATION_BUILD_PLUTO)
+        return()
+    endif()
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(PLUTO_IIO QUIET IMPORTED_TARGET libiio)
+    endif()
+    if(TARGET PkgConfig::PLUTO_IIO)
+        target_link_libraries(${target} PRIVATE PkgConfig::PLUTO_IIO)
+        target_compile_definitions(${target} PRIVATE NADIRSTATION_HAS_LIBIIO=1)
+        return()
+    endif()
+    # Windows / manual installation route: cmake -DLIBIIO_ROOT=C:/path/to/libiio
+    set(LIBIIO_ROOT "" CACHE PATH "Root of libiio installation")
+    set(_LIBIIO_HINTS
+        ${LIBIIO_ROOT}
+        ${LIBIIO_ROOT}/include
+        "$ENV{ProgramFiles}/libiio"
+        "$ENV{ProgramFiles}/libiio-0.26.ga0eca0d2"
+        "$ENV{ProgramFiles}/Analog Devices/libiio"
+        C:/libiio
+        C:/libiio/Windows-MinGW-W64)
+    find_path(LIBIIO_INCLUDE_DIR iio.h HINTS ${_LIBIIO_HINTS} PATH_SUFFIXES include)
+    find_library(LIBIIO_LIBRARY NAMES iio libiio HINTS ${_LIBIIO_HINTS} PATH_SUFFIXES lib lib64 Windows-MinGW-W64)
+    if(LIBIIO_INCLUDE_DIR AND LIBIIO_LIBRARY)
+        message(STATUS "libiio found for ${target}: include=${LIBIIO_INCLUDE_DIR}; library=${LIBIIO_LIBRARY}")
+        target_include_directories(${target} PRIVATE ${LIBIIO_INCLUDE_DIR})
+        target_link_libraries(${target} PRIVATE ${LIBIIO_LIBRARY})
+        target_compile_definitions(${target} PRIVATE NADIRSTATION_HAS_LIBIIO=1)
+    else()
+        message(STATUS "libiio not found; ${target} builds without PlutoSDR support.")
+    endif()
+endfunction()
+
 add_subdirectory(core)
 add_subdirectory(plugins)
 
@@ -87,11 +125,6 @@ set(SOURCES
     src/decoderpage.cpp
     src/telemetrypage.cpp
     src/gvartelemetrywidget.cpp
-    src/plutoreceiver.cpp
-    src/rtlsdrreceiver.cpp
-    src/hackrfreceiver.cpp
-    src/satdumpreceiver.cpp
-    src/wavreceiver.cpp
     src/nadirstationdecoder.cpp
     src/imageproducts.cpp
     src/mcircolour.cpp
@@ -131,12 +164,7 @@ set(HEADERS
     src/telemetrypage.h
     src/gvartelemetrywidget.h
     src/gvardoc.h
-    src/plutoreceiver.h
-    src/rtlsdrreceiver.h
-    src/hackrfreceiver.h
-    src/satdumpreceiver.h
     src/iqmetatypes.h
-    src/wavreceiver.h
     src/nadirstationdecoder.h
     src/imageproducts.h
     src/mcircolour.h
@@ -400,47 +428,14 @@ target_compile_definitions(NadirStation PRIVATE
     NADIRSTATION_VERSION="${PROJECT_VERSION}"
 )
 
-if(NADIRSTATION_BUILD_PLUTO)
-    # Linux/macOS: pkg-config is the most reliable discovery route.
-    find_package(PkgConfig QUIET)
-    if(PkgConfig_FOUND)
-        pkg_check_modules(PLUTO_IIO QUIET IMPORTED_TARGET libiio)
-    endif()
-
-    if(TARGET PkgConfig::PLUTO_IIO)
-        target_link_libraries(NadirStation PRIVATE PkgConfig::PLUTO_IIO)
-        target_compile_definitions(NadirStation PRIVATE NADIRSTATION_HAS_LIBIIO=1)
-    else()
-        # Windows / manual installation route:
-        #   cmake -DLIBIIO_ROOT=C:/path/to/libiio ...
-        set(LIBIIO_ROOT "" CACHE PATH "Root of libiio installation")
-        set(_LIBIIO_HINTS
-            ${LIBIIO_ROOT}
-            ${LIBIIO_ROOT}/include
-            "$ENV{ProgramFiles}/libiio"
-            "$ENV{ProgramFiles}/libiio-0.26.ga0eca0d2"
-            "$ENV{ProgramFiles}/Analog Devices/libiio"
-            C:/libiio
-            C:/libiio/Windows-MinGW-W64)
-        find_path(LIBIIO_INCLUDE_DIR iio.h HINTS ${_LIBIIO_HINTS} PATH_SUFFIXES include)
-        find_library(LIBIIO_LIBRARY NAMES iio libiio HINTS ${_LIBIIO_HINTS} PATH_SUFFIXES lib lib64 Windows-MinGW-W64)
-        if(LIBIIO_INCLUDE_DIR AND LIBIIO_LIBRARY)
-            message(STATUS "libiio found: include=${LIBIIO_INCLUDE_DIR}; library=${LIBIIO_LIBRARY}")
-            target_include_directories(NadirStation PRIVATE ${LIBIIO_INCLUDE_DIR})
-            target_link_libraries(NadirStation PRIVATE ${LIBIIO_LIBRARY})
-            target_compile_definitions(NadirStation PRIVATE NADIRSTATION_HAS_LIBIIO=1)
-        else()
-            message(WARNING "libiio not found; building simulation-only mode. Install libiio and reconfigure to enable PlutoSDR.")
-        endif()
-    endif()
-endif()
+nadir_enable_libiio(NadirStation)
 
 # Live measurement harness: connects to the receiver and feeds the decoder the way the
 # application does, so the rates at which it locks can be measured rather than argued.
 add_executable(NadirStation_LiveProbe
     tools/live_probe.cpp
     src/nadirstationdecoder.cpp src/nadirstationdecoder.h src/ggak.cpp src/ggak.h
-    src/plutoreceiver.cpp src/plutoreceiver.h
+    plugins/sdr/drivers/plutoreceiver.cpp plugins/sdr/drivers/plutoreceiver.h
     src/imageproducts.cpp src/imageproducts.h
     src/orbit.cpp src/orbit.h
 
@@ -464,9 +459,9 @@ endif()
 # Runs the application's GGAK decoder on the PlutoSDR or a recorded .cs16 file, without the GUI.
 add_executable(NadirStation_GgakProbe
     tools/ggak_probe.cpp
-    src/wavreceiver.cpp src/wavreceiver.h
+    plugins/sdr/drivers/wavreceiver.cpp plugins/sdr/drivers/wavreceiver.h
     src/nadirstationdecoder.cpp src/nadirstationdecoder.h src/ggak.cpp src/ggak.h
-    src/plutoreceiver.cpp src/plutoreceiver.h
+    plugins/sdr/drivers/plutoreceiver.cpp plugins/sdr/drivers/plutoreceiver.h
     src/imageproducts.cpp src/imageproducts.h
     src/orbit.cpp src/orbit.h
 
@@ -488,7 +483,7 @@ elseif(NADIRSTATION_BUILD_PLUTO AND LIBIIO_INCLUDE_DIR AND LIBIIO_LIBRARY)
 endif()
 
 # Records IQ from the PlutoSDR through the application's PlutoReceiver (for offline analysis).
-add_executable(NadirStation_PlutoCapture tools/pluto_capture.cpp src/plutoreceiver.cpp src/plutoreceiver.h )
+add_executable(NadirStation_PlutoCapture tools/pluto_capture.cpp plugins/sdr/drivers/plutoreceiver.cpp plugins/sdr/drivers/plutoreceiver.h )
 target_include_directories(NadirStation_PlutoCapture PRIVATE src)
 target_link_libraries(NadirStation_PlutoCapture PRIVATE Qt6::Core nadir_dsp)
 if(TARGET PkgConfig::PLUTO_IIO)

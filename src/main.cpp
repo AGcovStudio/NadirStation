@@ -13,6 +13,7 @@
 #include <QApplication>
 #include <QSettings>
 #include <nadir/core/I18n.h>
+#include <nadir/core/PluginRegistry.h>
 #include <QFont>
 #include <QStringList>
 #include "runtime_logger.h"
@@ -69,6 +70,17 @@ int main(int argc, char** argv) {
         const QSettings settings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
         nadir::I18n::instance().load(settings.value(QStringLiteral("ui/language"), QStringLiteral("en")).toString(),
                                      langDir.absolutePath());
+    }
+
+    // Inputs, pipelines and algorithms are plugins under <exe>/plugins. A missing one is reported,
+    // not fatal: the rest of the chain still runs.
+    {
+        auto& registry = nadir::PluginRegistry::instance();
+        registry.scan();
+        nadirstation::log::write(QStringLiteral("Plugins: %1 receivers, %2 pipelines, %3 algorithms")
+            .arg(registry.receivers().size()).arg(registry.pipelines().size()).arg(registry.algorithms().size()));
+        for (const auto& error : registry.loadErrors())
+            nadirstation::log::write(QStringLiteral("Plugin not loaded: %1").arg(error));
     }
 
     nadirstation::ui::apply(app);

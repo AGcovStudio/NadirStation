@@ -1,7 +1,7 @@
 #pragma once
 
-#include "dsp.h"
-#include "iqmetatypes.h"
+#include <nadir/dsp/Dsp.h>
+#include <nadir/sdk/IqMetaTypes.h>
 #include <QObject>
 #include <QString>
 #include <atomic>

@@ -44,9 +44,15 @@ struct ReceiverRequest {
     quint16 port = 5656;               // SatDump
     QString filePath;                  // WAV / raw capture
     double playbackFactor = 1.0;
+    double fraction = 1.0;             // file input: how much of the recording to play (1.0 = all)
     double rawFallbackRate = 0.0;
     std::size_t fftSize = 2048;
-    int spectrumWindow = 0;            // nadirstation::dsp::SpectrumWindow
+    int spectrumWindow = 0;            // nadir::dsp::SpectrumWindow
+    // HackRF splits one gain figure over three stages; the panel sets them individually.
+    bool gainStagesSet = false;
+    bool rfAmplifier = false;
+    int lnaGainDb = 0;
+    int vgaGainDb = 0;
 };
 
 // What a driver can do, so the receive panel can enable exactly the controls that apply.

@@ -49,6 +49,11 @@ public:
     virtual void setSpectrumSettings(std::size_t, int) {}
     // Samples lost since start(), for the status line.
     virtual quint64 droppedSamples() const { return 0; }
+
+    // File inputs only: the container format (nadir::iqfile::Format) and where its sample rate came
+    // from ("WAV header", "sidecar", "file name"). -1 / empty for a live device.
+    virtual int fileFormat() const { return -1; }
+    virtual QString rateSource() const { return {}; }
 };
 
 class IReceiverPlugin {

@@ -11,9 +11,9 @@
 #include <optional>
 #include <thread>
 #include <vector>
-#include "dsp.h"
-#include "iqmetatypes.h"
-#include "spectrumtap.h"
+#include <nadir/dsp/Dsp.h>
+#include <nadir/sdk/IqMetaTypes.h>
+#include <nadir/dsp/SpectrumTap.h>
 
 // HackRF One receive path (issue #2). libhackrf is loaded at run time, the same way the RTL-SDR
 // driver is, so the program builds and runs without it and only this input needs it: Windows looks

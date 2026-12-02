@@ -1,5 +1,5 @@
 #include "plutoreceiver.h"
-#include "dsp.h"
+#include <nadir/dsp/Dsp.h>
 #include <QByteArray>
 #include <cmath>
 #include <chrono>

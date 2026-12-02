@@ -10,7 +10,7 @@
 //                       [--gain 35] [--symbol-rate 128000] [--seconds 25]
 
 #include "../src/nadirstationdecoder.h"
-#include "../src/plutoreceiver.h"
+#include "../plugins/sdr/drivers/plutoreceiver.h"
 
 #include <QCoreApplication>
 #include <QElapsedTimer>

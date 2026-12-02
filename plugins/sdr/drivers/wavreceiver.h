@@ -9,29 +9,24 @@
 #include <vector>
 #include <algorithm>
 #include <QtGlobal>
-#include "dsp.h"
+#include <nadir/core/IqFile.h>
+#include <nadir/dsp/Dsp.h>
 
 // Plays a recording into the decoder: a 2-channel 16-bit PCM WAV, or a headerless interleaved I/Q
 // file (.cs16 signed 16-bit, .cs8 signed 8-bit, .cu8 unsigned 8-bit as written by rtl_sdr).
 class WavReceiver : public QObject {
     Q_OBJECT
 public:
-    enum class Format { Wav, CS16, CS8, CU8 };
-    // Format from the file name; a file that is not one of the raw I/Q extensions is read as WAV.
-    static Format formatForPath(const QString& path);
-    static bool isRawIq(const QString& path) { return formatForPath(path) != Format::Wav; }
-    static const char* formatName(Format f);
-    // Sample rate a raw file states about itself: a "<name>.txt" (or "<name>.cs16.txt") written
-    // next to it with a "rate <Hz>" field, or a rate with its unit in the file name
-    // ("..._2500000SPS_...", "2.5MSPS", "2500ksps"). 0 when neither says.
-    static double rateFromSidecar(const QString& path);
-    static double rateFromName(const QString& path);
-    // Width of the strongest signal in a raw I/Q recording, in Hz: the run of spectrum bins around
-    // the peak that stand more than half-way (in dB) between the noise floor and the peak, averaged
-    // over a few hundred milliseconds near the start of the file. 0 when it cannot be measured (WAV,
-    // unknown rate, no clear signal). Used to tell ELEKTRO-L LRIT (about 0.3 MHz) from HRIT
-    // (about 1.15 MHz), which share 1691 MHz.
-    static double occupiedBandwidthHz(const QString& path, double sampleRate);
+    // Shared with the application: reading a recording is not plugin-specific (nadir::iqfile).
+    using Format = nadir::iqfile::Format;
+    static Format formatForPath(const QString& path) { return nadir::iqfile::formatForPath(path); }
+    static bool isRawIq(const QString& path) { return nadir::iqfile::isRawIq(path); }
+    static const char* formatName(Format f) { return nadir::iqfile::formatName(f); }
+    static double rateFromSidecar(const QString& path) { return nadir::iqfile::rateFromSidecar(path); }
+    static double rateFromName(const QString& path) { return nadir::iqfile::rateFromName(path); }
+    static double occupiedBandwidthHz(const QString& path, double sampleRate) {
+        return nadir::iqfile::occupiedBandwidthHz(path, sampleRate);
+    }
 
     explicit WavReceiver(QObject* parent = nullptr);
     ~WavReceiver() override;
