@@ -225,7 +225,7 @@ void testXrit(TestHost& host) {
     stage->process(in, out);
     stage->finish();
     const auto images = QDir(QDir(host.sessionDirectory()).filePath(QStringLiteral("output")))
-                            .entryList({QStringLiteral("test_*_ch00.png")}, QDir::Files);
+                            .entryList({QStringLiteral("test_*_ch00*.png")}, QDir::Files);
     check(!images.isEmpty(), "output.xrit.image wrote a PNG from a split stream");
     check(!host.images_.isEmpty(), "output.xrit.image handed the picture to the image list");
     const QImage image(QDir(QDir(host.sessionDirectory()).filePath(QStringLiteral("output"))).filePath(images.value(0)));

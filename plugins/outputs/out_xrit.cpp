@@ -53,7 +53,10 @@ class XritStageBase : public IDspStage {
 public:
     void attach(nadir::sdk::IHost* host) override { host_ = host; }
 
-    void reset() override { pending_.clear(); }
+    void reset() override {
+        pending_.clear();
+        offset_ = 0;
+    }
 
     bool process(const Buffer& in, Buffer& out) override {
         out.clear();
@@ -61,7 +64,10 @@ public:
         if (in.kind != Buffer::Kind::Bytes) return false;
         pending_.append(reinterpret_cast<const char*>(in.bytes.data()), static_cast<qsizetype>(in.bytes.size()));
         // A stream that never yields a valid header must not grow without bound.
-        if (pending_.size() > (64 << 20)) pending_.clear();
+        if (pending_.size() - offset_ > (64 << 20)) {
+            pending_.clear();
+            offset_ = 0;
+        }
         split();
         return true;
     }
@@ -84,32 +90,41 @@ protected:
     nadir::sdk::IHost* host_ = nullptr;
     Target target_;
     QByteArray pending_;
+    // How much of pending_ has already been consumed. Removing from the front of a QByteArray
+    // memmoves the rest, so a stream arriving in many small blocks would copy itself once per block;
+    // the offset defers that until the consumed part is worth reclaiming.
+    qsizetype offset_ = 0;
     quint64 files_ = 0;
     quint64 failed_ = 0;
 
 private:
     void split() {
-        const auto* b = reinterpret_cast<const std::uint8_t*>(pending_.constData());
-        while (pending_.size() >= 16) {
+        const auto* base = reinterpret_cast<const std::uint8_t*>(pending_.constData());
+        while (pending_.size() - offset_ >= 16) {
+            const auto* b = base + offset_;
             const std::uint32_t headerLength = be32(b + 4);
             const std::uint64_t dataBits = be64(b + 8);
             // A header that does not describe a file this program can read means the stream is not
             // xRIT here (or it lost alignment): drop the byte and resynchronise on the next one.
             if (headerLength < 16 || headerLength > (1u << 24)) {
-                pending_.remove(0, 1);
-                b = reinterpret_cast<const std::uint8_t*>(pending_.constData());
+                ++offset_;
                 continue;
             }
             const std::uint64_t total = headerLength + (dataBits + 7) / 8;
             if (total > (64ull << 20)) {
                 pending_.clear();
+                offset_ = 0;
                 return;
             }
-            if (std::uint64_t(pending_.size()) < total) return;   // wait for the rest
+            if (std::uint64_t(pending_.size() - offset_) < total) break;   // wait for the rest
             std::vector<std::uint8_t> file(b, b + total);
-            pending_.remove(0, static_cast<qsizetype>(total));
-            b = reinterpret_cast<const std::uint8_t*>(pending_.constData());
+            offset_ += static_cast<qsizetype>(total);
             onFile(file);
+        }
+        // Reclaim the consumed prefix once it is at least a quarter of the buffer.
+        if (offset_ > 0 && (offset_ > (1 << 20) || offset_ * 4 > pending_.size())) {
+            pending_.remove(0, offset_);
+            offset_ = 0;
         }
     }
 };
@@ -193,10 +208,16 @@ protected:
         const QString stamp = header.time.isValid()
                                   ? header.time.toUTC().toString(QStringLiteral("yyyyMMdd_HHmm"))
                                   : QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMdd_HHmm"));
+        // Segment bounds belong in the name: a channel can arrive as several files in the same
+        // minute, and writing them to one name would keep only the last.
+        const QString segments = header.hasSegment
+                                     ? QStringLiteral("_s%1-%2").arg(header.firstSegment).arg(header.lastSegment)
+                                     : QString();
         const QString path = QDir(directory())
-                                 .filePath(QStringLiteral("%1_%2_ch%3.png")
+                                 .filePath(QStringLiteral("%1_%2_ch%3%4.png")
                                                .arg(target_.base, stamp)
-                                               .arg(header.channel, 2, 10, QLatin1Char('0')));
+                                               .arg(header.channel, 2, 10, QLatin1Char('0'))
+                                               .arg(segments));
         if (image.save(path, "PNG")) {
             ++files_;
             // Show it where the other products are shown: the Images page groups by observation.

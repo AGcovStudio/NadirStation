@@ -94,7 +94,11 @@ public:
             file_.reset();
             return false;
         }
-        if (!target_.append) {
+        if (target_.append) {
+            // A text product is read while reception runs; waiting for close() would hide the
+            // last minutes of it until the operator stops.
+            file_->flush();
+        } else {
             file_->close();
             file_.reset();
         }

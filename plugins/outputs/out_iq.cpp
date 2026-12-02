@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstring>
 
 namespace {
 
@@ -51,13 +52,21 @@ public:
         out.clear();
         out.kind = Buffer::Kind::None;
         if (in.kind != Buffer::Kind::Iq || in.iq.empty() || !host_) return in.kind == Buffer::Kind::Iq;
+        // A RIFF header states its sizes in 32 bits, so a recording stops at 4 GB rather than
+        // wrapping the field and producing a file no player can open.
+        if (frames_ + in.iq.size() > 0xFFFFFFFFull / 4) {
+            fail(QStringLiteral("recording reached 4 GB; the WAV format cannot hold more than that"));
+            close();
+            return false;
+        }
         if (!open()) return false;
-        QByteArray block;
-        block.resize(static_cast<qsizetype>(in.iq.size() * 4));
-        auto* p = reinterpret_cast<qint16*>(block.data());
+        QByteArray block(static_cast<qsizetype>(in.iq.size() * 4), '\0');
+        char* p = block.data();
         for (std::size_t i = 0; i < in.iq.size(); ++i) {
-            p[2 * i] = toInt16(in.iq[i].real());
-            p[2 * i + 1] = toInt16(in.iq[i].imag());
+            const qint16 re = toInt16(in.iq[i].real());
+            const qint16 im = toInt16(in.iq[i].imag());
+            std::memcpy(p + 4 * i, &re, 2);        // memcpy: a QByteArray is not an int16 array
+            std::memcpy(p + 4 * i + 2, &im, 2);
         }
         if (file_->write(block) != block.size()) {
             fail(QStringLiteral("write failed"));
@@ -166,12 +175,13 @@ public:
         out.clear();
         out.kind = Buffer::Kind::None;
         if (in.kind != Buffer::Kind::Iq) return false;
-        QByteArray block;
-        block.resize(static_cast<qsizetype>(in.iq.size() * 4));
-        auto* p = reinterpret_cast<qint16*>(block.data());
+        QByteArray block(static_cast<qsizetype>(in.iq.size() * 4), '\0');
+        char* p = block.data();
         for (std::size_t i = 0; i < in.iq.size(); ++i) {
-            p[2 * i] = static_cast<qint16>(std::clamp(in.iq[i].real(), -1.0f, 1.0f) * 32767.0f);
-            p[2 * i + 1] = static_cast<qint16>(std::clamp(in.iq[i].imag(), -1.0f, 1.0f) * 32767.0f);
+            const qint16 re = static_cast<qint16>(std::clamp(in.iq[i].real(), -1.0f, 1.0f) * 32767.0f);
+            const qint16 im = static_cast<qint16>(std::clamp(in.iq[i].imag(), -1.0f, 1.0f) * 32767.0f);
+            std::memcpy(p + 4 * i, &re, 2);
+            std::memcpy(p + 4 * i + 2, &im, 2);
         }
         writer_.write(block);
         return true;
