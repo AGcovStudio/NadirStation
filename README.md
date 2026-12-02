@@ -105,7 +105,7 @@ executable; a chain that is only a sequence of known stages is a JSON file in `p
 of code. The application itself contains the receive loop, the queue and the windows. A missing
 plugin is reported in the log and the rest still runs.
 
-Shipped in this tree: 5 inputs, 8 downlinks, 15 DSP stages and 7 output stages. A chain can end in an
+Shipped in this tree: 5 inputs, 8 downlinks, 15 DSP stages and 9 output stages. A chain can end in an
 output — `output.file`, `output.bits`, `output.text`, `output.jsonl`, `output.iq.wav`,
 `output.iq.cs16`, `output.xrit.file`, `output.xrit.image` — and `--pipeline <id>` runs a JSON chain
 whatever its match rules say, which is how `pipelines/iq-recorder.json` records a pass and

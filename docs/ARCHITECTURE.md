@@ -228,7 +228,7 @@ runs the interface and the tests on a machine with no display.
 
 Verified in this change on Windows 11 (MinGW 13.1, Qt 6.8.3) and Ubuntu 26.04 (WSL, Qt 6.10): host,
 19 command-line tools, 5 input plugins, one DSP module (15 stages), 8 pipeline plugins, 3 output
-modules (7 stages) and 11/11 tests.
+modules (9 stages) and 11/11 tests.
 
 One Windows detail worth knowing: a class in `nadir_core` that a page connects a signal to must be
 declared with `NADIR_CORE_API` (core/include/nadir/core/Export.h). Without it, taking the address of
