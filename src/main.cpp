@@ -9,10 +9,10 @@
 // even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
 // Affero General Public License for more details: <https://www.gnu.org/licenses/>.
 
+#include <nadir/core/I18n.h>
 #include "mainwindow.h"
 #include <QApplication>
 #include <QSettings>
-#include <nadir/core/I18n.h>
 #include <nadir/core/PluginRegistry.h>
 #include <QFont>
 #include <QStringList>
@@ -77,8 +77,8 @@ int main(int argc, char** argv) {
     {
         auto& registry = nadir::PluginRegistry::instance();
         registry.scan();
-        nadirstation::log::write(QStringLiteral("Plugins: %1 receivers, %2 pipelines, %3 algorithms")
-            .arg(registry.receivers().size()).arg(registry.pipelines().size()).arg(registry.algorithms().size()));
+        nadirstation::log::write(QStringLiteral("Plugins: %1 receivers, %2 pipelines, %3 stages")
+            .arg(registry.receivers().size()).arg(registry.pipelines().size()).arg(registry.stages().size()));
         for (const auto& error : registry.loadErrors())
             nadirstation::log::write(QStringLiteral("Plugin not loaded: %1").arg(error));
     }
@@ -98,39 +98,9 @@ int main(int argc, char** argv) {
     }
     MainWindow w;
     MainWindow::startupProgress = nullptr;
-    nadir::I18n::instance().translate(&w);
     w.show();
     if (splash) splash->finish(&w);
     const QStringList args = app.arguments();
-    const int dumpArg = args.indexOf(QStringLiteral("--dump-ui-strings"));
-    if (dumpArg >= 0 && dumpArg + 1 < args.size()) {
-        // Every page is built lazily, so visit them all before collecting.
-        const QStringList pages{QStringLiteral("processing"), QStringLiteral("image"), QStringLiteral("add"),
-                                QStringLiteral("system"), QStringLiteral("telemetry"), QStringLiteral("settings"),
-                                QStringLiteral("live"), QStringLiteral("decoder"), QStringLiteral("ggak"),
-                                QStringLiteral("globe"), QStringLiteral("passes"), QStringLiteral("fy4")};
-        for (const auto& page : pages) {
-            w.showPageByName(page);
-            for (int k = 0; k < 20; ++k) QCoreApplication::processEvents();
-        }
-        const auto strings = nadir::I18n::instance().collect(&w);
-        QJsonObject map;
-        for (const auto& text : strings) map.insert(text, QString());
-        QJsonObject root;
-        QJsonObject meta;
-        meta.insert(QStringLiteral("code"), QStringLiteral("en"));
-        meta.insert(QStringLiteral("name"), QStringLiteral("English"));
-        meta.insert(QStringLiteral("version"), 1);
-        root.insert(QStringLiteral("$meta"), meta);
-        root.insert(QStringLiteral("strings"), map);
-        QFile file(args.at(dumpArg + 1));
-        if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-            file.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
-            file.close();
-        }
-        nadirstation::log::write(QStringLiteral("UI strings written: %1").arg(strings.size()));
-        return 0;
-    }
     const int satArg = args.indexOf(QStringLiteral("--satellite"));
     if (satArg >= 0 && satArg + 1 < args.size())
         w.selectSatelliteByName(args.at(satArg + 1));

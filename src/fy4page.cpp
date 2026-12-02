@@ -1,3 +1,4 @@
+#include <nadir/core/I18n.h>
 #include "fy4page.h"
 #include "uikit.h"
 #include <QDesktopServices>
@@ -40,8 +41,8 @@ Fy4HritPage::Fy4HritPage(QWidget* parent) : QWidget(parent) {
     root->setSpacing(8);
 
     // ---- link and counters
-    auto top = card(QStringLiteral("FY-4 HRIT · DVB-S2 receiver"), nullptr,
-                    QStringLiteral("FY-4C 8PSK 3/4 · FY-4B HRIT-II QPSK 8/9 · normal frames · no pilots · single TS"));
+    auto top = card(nadir::tr_("FY-4 HRIT · DVB-S2 receiver"), nullptr,
+                    nadir::tr_("FY-4C 8PSK 3/4 · FY-4B HRIT-II QPSK 8/9 · normal frames · no pilots · single TS"));
     auto* grid = new QGridLayout;
     grid->setHorizontalSpacing(18);
     grid->setVerticalSpacing(4);
@@ -52,24 +53,24 @@ Fy4HritPage::Fy4HritPage(QWidget* parent) : QWidget(parent) {
         value->setTextInteractionFlags(Qt::TextSelectableByMouse);
         grid->addWidget(value, 1, col++);
     };
-    field(QStringLiteral("Lock"), lock_);
-    field(QStringLiteral("MODCOD"), modcod_);
-    field(QStringLiteral("Es/N0 header / payload"), snr_);
-    field(QStringLiteral("Carrier offset"), carrier_);
-    field(QStringLiteral("Frames"), frames_);
-    field(QStringLiteral("Decoded (direct · mean · EM · null / structure prior)"), rescue_);
-    field(QStringLiteral("TS packets"), ts_);
-    field(QStringLiteral("MPE / IP"), mpe_);
+    field(nadir::tr_("Lock"), lock_);
+    field(nadir::tr_("MODCOD"), modcod_);
+    field(nadir::tr_("Es/N0 header / payload"), snr_);
+    field(nadir::tr_("Carrier offset"), carrier_);
+    field(nadir::tr_("Frames"), frames_);
+    field(nadir::tr_("Decoded (direct · mean · EM · null / structure prior)"), rescue_);
+    field(nadir::tr_("TS packets"), ts_);
+    field(nadir::tr_("MPE / IP"), mpe_);
     grid->setColumnStretch(col, 1);
     top.body->addLayout(grid);
-    verdict_ = label(QStringLiteral("Encryption: no data yet"), "CardHint");
+    verdict_ = label(nadir::tr_("Encryption: no data yet"), "CardHint");
     verdict_->setWordWrap(true);
     verdict_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     top.body->addWidget(verdict_);
     auto* folderRow = new QHBoxLayout;
     folder_ = label(QString(), "CardHint");
     folder_->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    auto* open = new QPushButton(QStringLiteral("Open output folder"));
+    auto* open = new QPushButton(nadir::tr_("Open output folder"));
     connect(open, &QPushButton::clicked, this, [this] {
         if (!last_.sessionDir.isEmpty()) QDesktopServices::openUrl(QUrl::fromLocalFile(last_.sessionDir));
     });
@@ -82,12 +83,12 @@ Fy4HritPage::Fy4HritPage(QWidget* parent) : QWidget(parent) {
 
     // ---- PIDs | PSI
     auto* mid = new QSplitter(Qt::Horizontal);
-    auto pidCard = card(QStringLiteral("PIDs"), nullptr, QStringLiteral("packets · transport_scrambling_control 00 / 01 / 10 / 11"));
-    pids_ = table({QStringLiteral("PID"), QStringLiteral("Role"), QStringLiteral("Packets"), QStringLiteral("TSC 00"),
+    auto pidCard = card(nadir::tr_("PIDs"), nullptr, nadir::tr_("packets · transport_scrambling_control 00 / 01 / 10 / 11"));
+    pids_ = table({nadir::tr_("PID"), nadir::tr_("Role"), nadir::tr_("Packets"), nadir::tr_("TSC 00"),
                    QStringLiteral("01"), QStringLiteral("10"), QStringLiteral("11")});
     pidCard.body->addWidget(pids_);
     mid->addWidget(pidCard.frame);
-    auto psiCard = card(QStringLiteral("PSI and MPE"), nullptr, QStringLiteral("as decoded from the stream"));
+    auto psiCard = card(nadir::tr_("PSI and MPE"), nullptr, nadir::tr_("as decoded from the stream"));
     psi_ = new QPlainTextEdit;
     psi_->setReadOnly(true);
     psi_->setFont(mono);
@@ -98,29 +99,29 @@ Fy4HritPage::Fy4HritPage(QWidget* parent) : QWidget(parent) {
     mid->setStretchFactor(1, 1);
 
     // ---- flows
-    auto flowCard = card(QStringLiteral("IP flows (MPE)"), nullptr,
-                         QStringLiteral("payload byte entropy: close to 8 bit/byte = encrypted or compressed"));
-    flows_ = table({QStringLiteral("Flow"), QStringLiteral("Packets"), QStringLiteral("Payload bytes"),
-                    QStringLiteral("Entropy (bit/byte)"), QStringLiteral("Hint")});
+    auto flowCard = card(nadir::tr_("IP flows (MPE)"), nullptr,
+                         nadir::tr_("payload byte entropy: close to 8 bit/byte = encrypted or compressed"));
+    flows_ = table({nadir::tr_("Flow"), nadir::tr_("Packets"), nadir::tr_("Payload bytes"),
+                    nadir::tr_("Entropy (bit/byte)"), nadir::tr_("Hint")});
     flowCard.body->addWidget(flows_);
 
     // ---- recent packets + hex
-    pause_ = new QPushButton(QStringLiteral("Pause list"));
+    pause_ = new QPushButton(nadir::tr_("Pause list"));
     pause_->setCheckable(true);
     connect(pause_, &QPushButton::toggled, this, [this](bool on) {
         paused_ = on;
-        pause_->setText(on ? QStringLiteral("Resume list") : QStringLiteral("Pause list"));
+        pause_->setText(on ? nadir::tr_("Resume list") : nadir::tr_("Pause list"));
         if (!on) present();
     });
-    auto pktCard = card(QStringLiteral("Latest packets"), pause_, QStringLiteral("non-null TS packets, newest first; select one for its bytes"));
+    auto pktCard = card(nadir::tr_("Latest packets"), pause_, nadir::tr_("non-null TS packets, newest first; select one for its bytes"));
     auto* pk = new QSplitter(Qt::Horizontal);
-    packets_ = table({QStringLiteral("UTC"), QStringLiteral("Frame"), QStringLiteral("PID"), QStringLiteral("CC"),
-                      QStringLiteral("TSC"), QStringLiteral("PUSI"), QStringLiteral("First bytes")});
+    packets_ = table({nadir::tr_("UTC"), nadir::tr_("Frame"), nadir::tr_("PID"), QStringLiteral("CC"),
+                      nadir::tr_("TSC"), nadir::tr_("PUSI"), nadir::tr_("First bytes")});
     connect(packets_, &QTableWidget::currentCellChanged, this, [this](int row, int, int, int) { showPacket(row); });
     hex_ = new QPlainTextEdit;
     hex_->setReadOnly(true);
     hex_->setFont(mono);
-    hex_->setPlaceholderText(QStringLiteral("Select a packet"));
+    hex_->setPlaceholderText(nadir::tr_("Select a packet"));
     pk->addWidget(packets_);
     pk->addWidget(hex_);
     pk->setStretchFactor(0, 3);
@@ -145,22 +146,22 @@ void Fy4HritPage::setSnapshot(const Snapshot& s) {
 
 void Fy4HritPage::present() {
     const Snapshot& s = last_;
-    lock_->setText(!s.configured ? QStringLiteral("not running") : s.locked ? QStringLiteral("locked · %1").arg(s.lockMeasure, 0, 'f', 2)
+    lock_->setText(!s.configured ? nadir::tr_("not running") : s.locked ? nadir::tr_("locked · %1").arg(s.lockMeasure, 0, 'f', 2)
                                                                             : QStringLiteral("searching"));
     modcod_->setText(s.modcod < 0 ? QStringLiteral("—")
-                     : s.modcod == (14 << 2) ? QStringLiteral("%1 · 8PSK 3/4 · normal · no pilots").arg(s.link)
-                     : s.modcod == (10 << 2) ? QStringLiteral("%1 · QPSK 8/9 · normal · no pilots").arg(s.link)
-                     : QStringLiteral("PLS 0x%1 (not supported)").arg(s.modcod, 2, 16, QLatin1Char('0')));
+                     : s.modcod == (14 << 2) ? nadir::tr_("%1 · 8PSK 3/4 · normal · no pilots").arg(s.link)
+                     : s.modcod == (10 << 2) ? nadir::tr_("%1 · QPSK 8/9 · normal · no pilots").arg(s.link)
+                     : nadir::tr_("PLS 0x%1 (not supported)").arg(s.modcod, 2, 16, QLatin1Char('0')));
     snr_->setText(QStringLiteral("%1 / %2 dB").arg(s.esn0Header, 0, 'f', 1)
                   .arg(s.esn0Payload > 0 ? QString::number(s.esn0Payload, 'f', 1) : QStringLiteral("—")));
     carrier_->setText(QStringLiteral("%1 Hz").arg(s.carrierHz, 0, 'f', 0));
-    frames_->setText(QStringLiteral("%1 · fill %2 · acq %3").arg(n(s.seen), n(s.fill), n(s.acquisition)));
+    frames_->setText(nadir::tr_("%1 · fill %2 · acq %3").arg(n(s.seen), n(s.fill), n(s.acquisition)));
     const quint64 tried = s.seen > s.fill + s.acquisition + s.dropped ? s.seen - s.fill - s.acquisition - s.dropped : 0;
-    rescue_->setText(QStringLiteral("%1 (%2) · %3 · %4 · %5 · %6 · failed %7 · dropped %8")
+    rescue_->setText(nadir::tr_("%1 (%2) · %3 · %4 · %5 · %6 · failed %7 · dropped %8")
                      .arg(n(s.decoded), pct(s.decoded, tried), n(s.direct), n(s.meanPrior), n(s.emPrior), n(s.nullPrior), n(s.failed), n(s.dropped)));
-    ts_->setText(QStringLiteral("%1 · null %2 · CRC-8 errors %3").arg(n(s.tsPackets), n(s.nullPackets), n(s.crcErrors)));
-    mpe_->setText(QStringLiteral("%1 datagrams · sections %2 (CRC errors %3)").arg(n(s.datagrams), n(s.sections), n(s.sectionCrcErrors)));
-    folder_->setText(s.sessionDir.isEmpty() ? QString() : QStringLiteral("Output: %1").arg(s.sessionDir));
+    ts_->setText(nadir::tr_("%1 · null %2 · CRC-8 errors %3").arg(n(s.tsPackets), n(s.nullPackets), n(s.crcErrors)));
+    mpe_->setText(nadir::tr_("%1 datagrams · sections %2 (CRC errors %3)").arg(n(s.datagrams), n(s.sections), n(s.sectionCrcErrors)));
+    folder_->setText(s.sessionDir.isEmpty() ? QString() : nadir::tr_("Output: %1").arg(s.sessionDir));
 
     // encryption verdict from what has been seen
     {
@@ -177,14 +178,14 @@ void Fy4HritPage::present() {
             if (f.entropy > 7.95) ++randomFlows; else ++plainFlows;
         }
         QString v;
-        if (scrambledTs > 0) v = QStringLiteral("Encrypted at the TS level: %1 of %2 packets have scrambling bits set (DVB conditional access).").arg(n(scrambledTs), n(dataPkts));
-        else if (mpeScr > 0) v = QStringLiteral("MPE payload scrambling set on %1 sections: the IP payload is encrypted at the DVB layer.").arg(n(mpeScr));
-        else if (s.datagrams == 0) v = QStringLiteral("No IP data yet. TS scrambling bits all 00 so far%1; the MPE payload is still unseen.")
-                                       .arg(s.sdt.contains(QStringLiteral("free_CA_mode 0")) ? QStringLiteral(", and the SDT declares free_CA_mode 0") : QString());
-        else if (randomFlows > 0 && plainFlows == 0) v = QStringLiteral("No DVB-level scrambling, but every IP flow with enough data looks random (entropy > 7.95): encrypted or compressed at the application layer.");
-        else if (randomFlows > 0) v = QStringLiteral("No DVB-level scrambling; %1 flow(s) look random, %2 structured.").arg(randomFlows).arg(plainFlows);
-        else v = QStringLiteral("No sign of encryption: no scrambling bits, and the IP payload is structured.");
-        verdict_->setText(QStringLiteral("Encryption: ") + v);
+        if (scrambledTs > 0) v = nadir::tr_("Encrypted at the TS level: %1 of %2 packets have scrambling bits set (DVB conditional access).").arg(n(scrambledTs), n(dataPkts));
+        else if (mpeScr > 0) v = nadir::tr_("MPE payload scrambling set on %1 sections: the IP payload is encrypted at the DVB layer.").arg(n(mpeScr));
+        else if (s.datagrams == 0) v = nadir::tr_("No IP data yet. TS scrambling bits all 00 so far%1; the MPE payload is still unseen.")
+                                       .arg(s.sdt.contains(nadir::tr_("free_CA_mode 0")) ? nadir::tr_(", and the SDT declares free_CA_mode 0") : QString());
+        else if (randomFlows > 0 && plainFlows == 0) v = nadir::tr_("No DVB-level scrambling, but every IP flow with enough data looks random (entropy > 7.95): encrypted or compressed at the application layer.");
+        else if (randomFlows > 0) v = nadir::tr_("No DVB-level scrambling; %1 flow(s) look random, %2 structured.").arg(randomFlows).arg(plainFlows);
+        else v = nadir::tr_("No sign of encryption: no scrambling bits, and the IP payload is structured.");
+        verdict_->setText(nadir::tr_("Encryption: ") + v);
     }
 
     // PIDs
@@ -201,22 +202,22 @@ void Fy4HritPage::present() {
     // PSI / MPE text
     {
         QStringList t;
-        t << QStringLiteral("PAT  %1").arg(s.pat.isEmpty() ? QStringLiteral("(not yet)") : s.pat)
-          << QStringLiteral("PMT  %1").arg(s.pmt.isEmpty() ? QStringLiteral("(not yet)") : s.pmt)
-          << QStringLiteral("SDT  %1").arg(s.sdt.isEmpty() ? QStringLiteral("(not yet)") : s.sdt)
+        t << nadir::tr_("PAT  %1").arg(s.pat.isEmpty() ? QStringLiteral("(not yet)") : s.pat)
+          << nadir::tr_("PMT  %1").arg(s.pmt.isEmpty() ? QStringLiteral("(not yet)") : s.pmt)
+          << nadir::tr_("SDT  %1").arg(s.sdt.isEmpty() ? QStringLiteral("(not yet)") : s.sdt)
           << QString()
-          << QStringLiteral("MPE payload_scrambling_control 00/01/10/11: %1 / %2 / %3 / %4")
+          << nadir::tr_("MPE payload_scrambling_control 00/01/10/11: %1 / %2 / %3 / %4")
                  .arg(n(s.mpePayloadScr[0]), n(s.mpePayloadScr[1]), n(s.mpePayloadScr[2]), n(s.mpePayloadScr[3]))
-          << QStringLiteral("MPE address_scrambling_control 00/01/10/11: %1 / %2 / %3 / %4")
+          << nadir::tr_("MPE address_scrambling_control 00/01/10/11: %1 / %2 / %3 / %4")
                  .arg(n(s.mpeAddrScr[0]), n(s.mpeAddrScr[1]), n(s.mpeAddrScr[2]), n(s.mpeAddrScr[3]))
-          << QStringLiteral("Table ids on data PIDs: %1").arg(s.tableIds.isEmpty() ? QStringLiteral("none yet") : s.tableIds.join(QStringLiteral(", ")))
-          << QStringLiteral("MAC addresses: %1").arg(s.macs.isEmpty() ? QStringLiteral("none yet") : s.macs.join(QStringLiteral(", ")));
-        if (s.link.startsWith(QStringLiteral("FY-4B"))) {
+          << nadir::tr_("Table ids on data PIDs: %1").arg(s.tableIds.isEmpty() ? nadir::tr_("none yet") : s.tableIds.join(QStringLiteral(", ")))
+          << nadir::tr_("MAC addresses: %1").arg(s.macs.isEmpty() ? nadir::tr_("none yet") : s.macs.join(QStringLiteral(", ")));
+        if (s.link.startsWith(nadir::tr_("FY-4B"))) {
             // CCSDS layer inside the UDP datagrams, and the HRIT files it carries
             t << QString()
-              << QStringLiteral("CADUs %1 · %2").arg(n(s.cadus), s.vcids.isEmpty() ? QStringLiteral("no VCID yet") : s.vcids.join(QStringLiteral(", ")))
-              << QStringLiteral("Source packets (CRC-16 good) %1 · %2").arg(n(s.sourcePackets), s.apids.isEmpty() ? QStringLiteral("no APID yet") : s.apids.join(QStringLiteral(", ")))
-              << QStringLiteral("HRIT files complete %1 · encrypted %2 · written (clear) %3 · lost to gaps %4")
+              << nadir::tr_("CADUs %1 · %2").arg(n(s.cadus), s.vcids.isEmpty() ? nadir::tr_("no VCID yet") : s.vcids.join(QStringLiteral(", ")))
+              << nadir::tr_("Source packets (CRC-16 good) %1 · %2").arg(n(s.sourcePackets), s.apids.isEmpty() ? nadir::tr_("no APID yet") : s.apids.join(QStringLiteral(", ")))
+              << nadir::tr_("HRIT files complete %1 · encrypted %2 · written (clear) %3 · lost to gaps %4")
                      .arg(n(s.hritFiles), n(s.keyFiles), n(s.clearFiles), n(s.partialFiles));
             for (const auto& l : s.hritLog) t << QStringLiteral("  ") + l;
         }
@@ -258,7 +259,7 @@ void Fy4HritPage::showPacket(int row) {
     const auto& p = last_.recent[rows - 1 - row];
     const QStringList bytes = p.hex.split(QLatin1Char(' '));
     QStringList lines;
-    lines << QStringLiteral("PID 0x%1  CC %2  TSC %3  PUSI %4  frame %5  %6 UTC")
+    lines << nadir::tr_("PID 0x%1  CC %2  TSC %3  PUSI %4  frame %5  %6 UTC")
                  .arg(p.pid, 4, 16, QLatin1Char('0')).arg(p.cc).arg(p.tsc).arg(p.pusi ? 1 : 0).arg(p.frame).arg(p.time);
     for (int i = 0; i < bytes.size(); i += 16) {
         QString hex, asc;

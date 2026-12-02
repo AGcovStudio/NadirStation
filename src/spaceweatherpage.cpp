@@ -1,3 +1,4 @@
+#include <nadir/core/I18n.h>
 #include "spaceweatherpage.h"
 
 #include "ggak.h"
@@ -80,7 +81,7 @@ void SwSparkline::paintEvent(QPaintEvent*) {
     p.setFont(f);
     p.setPen(QColor(164, 169, 175));
     p.drawText(QRectF(7, 5, 110, 17), Qt::AlignLeft | Qt::AlignVCenter,
-               mode_ == Mode::Decrease ? QStringLiteral("Relative change %") : QStringLiteral("Relative to baseline ×"));
+               mode_ == Mode::Decrease ? nadir::tr_("Relative change %") : nadir::tr_("Relative to baseline ×"));
     int legendX = 116;
     for (const Line& l : lines_) {
         if (legendX + 80 > width()) break;
@@ -158,7 +159,7 @@ void SwSparkline::paintEvent(QPaintEvent*) {
     }
     if (lines_.empty()) {
         p.setPen(QColor(143, 149, 155));
-        p.drawText(r, Qt::AlignCenter, QStringLiteral("Waiting for valid telemetry"));
+        p.drawText(r, Qt::AlignCenter, nadir::tr_("Waiting for valid telemetry"));
     }
 }
 
@@ -179,38 +180,38 @@ SpaceWeatherPage::SpaceWeatherPage(QWidget* parent) : QWidget(parent) {
 
     auto* head = new QFrame;
     head->setObjectName(QStringLiteral("SwBanner"));
-    head->setStyleSheet(QStringLiteral("#SwBanner{background:#1f2023;border:1px solid #35373c;border-left:3px solid #b2b6ba;border-radius:2px;}"));
+    head->setStyleSheet(nadir::tr_("#SwBanner{background:#1f2023;border:1px solid #35373c;border-left:3px solid #b2b6ba;border-radius:2px;}"));
     auto* hl = new QHBoxLayout(head);
     hl->setContentsMargins(16, 12, 16, 12);
     auto* bannerText = new QVBoxLayout;
-    auto* reportTitle = new QLabel(QStringLiteral("ELEKTRO-L N4  /  GGAK  /  SPACE ENVIRONMENT"));
+    auto* reportTitle = new QLabel(nadir::tr_("ELEKTRO-L N4  /  GGAK  /  SPACE ENVIRONMENT"));
     reportTitle->setStyleSheet(QStringLiteral("color:#b9bdc1;font-size:10pt;font-weight:600;letter-spacing:1px;"));
     bannerText->addWidget(reportTitle);
-    banner_ = new QLabel(QStringLiteral("Space environment: —"));
+    banner_ = new QLabel(nadir::tr_("Space environment: —"));
     bannerDetail_ = new QLabel;
     bannerDetail_->setStyleSheet(QStringLiteral("color:#9a9ea5;"));
     bannerDetail_->setWordWrap(true);
     bannerText->addWidget(banner_);
     bannerText->addWidget(bannerDetail_);
-    range_ = new QLabel(QStringLiteral("Shown: —"));
+    range_ = new QLabel(nadir::tr_("Shown: —"));
     range_->setWordWrap(true);
-    range_->setStyleSheet(QStringLiteral("color:#c2c6ca;font-family:Consolas,monospace;font-size:9pt;"));
+    range_->setStyleSheet(nadir::tr_("color:#c2c6ca;font-family:Consolas,monospace;font-size:9pt;"));
     bannerText->addWidget(range_);
     hl->addLayout(bannerText, 1);
     controls_ = new QWidget(head);
     auto* wl = new QVBoxLayout(controls_);
     wl->setContentsMargins(0, 0, 0, 0);
     wl->setSpacing(4);
-    wl->addWidget(new QLabel(QStringLiteral("Time window · UTC")));
+    wl->addWidget(new QLabel(nadir::tr_("Time window · UTC")));
     window_ = new QComboBox;
-    window_->addItem(QStringLiteral("10 min"), 600.0);
+    window_->addItem(nadir::tr_("10 min"), 600.0);
     window_->addItem(QStringLiteral("1 h"), 3600.0);
     window_->addItem(QStringLiteral("6 h"), 21600.0);
     window_->addItem(QStringLiteral("24 h"), 86400.0);
     window_->setCurrentIndex(1);
     wl->addWidget(window_);
-    auto* exportButton = new QPushButton(QStringLiteral("Export PNG"));
-    exportButton->setToolTip(QStringLiteral("Export the space-weather charts and data notes of the current time window"));
+    auto* exportButton = new QPushButton(nadir::tr_("Export PNG"));
+    exportButton->setToolTip(nadir::tr_("Export the space-weather charts and data notes of the current time window"));
     wl->addWidget(exportButton);
     connect(exportButton, &QPushButton::clicked, this, [this] {
         const QString folder = dataRoot_.isEmpty()
@@ -220,10 +221,10 @@ SpaceWeatherPage::SpaceWeatherPage(QWidget* parent) : QWidget(parent) {
         const QString initial = QDir(folder)
             .filePath(QStringLiteral("N4_GGAK_space_weather_%1.png")
                           .arg(QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMdd_HHmmss"))));
-        const QString path = QFileDialog::getSaveFileName(this, QStringLiteral("Export space weather PNG"), initial,
+        const QString path = QFileDialog::getSaveFileName(this, nadir::tr_("Export space weather PNG"), initial,
                                                           QStringLiteral("PNG image (*.png)"));
         if (!path.isEmpty() && !savePng(path))
-            bannerDetail_->setText(QStringLiteral("PNG export failed: %1").arg(path));
+            bannerDetail_->setText(nadir::tr_("PNG export failed: %1").arg(path));
     });
     hl->addWidget(controls_);
     root->addWidget(head);
@@ -262,12 +263,12 @@ SpaceWeatherPage::SpaceWeatherPage(QWidget* parent) : QWidget(parent) {
     for (Card& c : cards_) {
         auto* fr = new QFrame;
         fr->setObjectName(QStringLiteral("SwCard"));
-        fr->setStyleSheet(QStringLiteral("#SwCard{background:#1f2023;border:1px solid #35373c;border-radius:2px;}"));
+        fr->setStyleSheet(nadir::tr_("#SwCard{background:#1f2023;border:1px solid #35373c;border-radius:2px;}"));
         auto* v = new QVBoxLayout(fr);
         v->setContentsMargins(12, 10, 12, 10);
         v->setSpacing(4);
         auto* top = new QHBoxLayout;
-        auto* title = new QLabel(QStringLiteral("<b>%1</b> <span style='color:#6e737a'>%2</span>")
+        auto* title = new QLabel(nadir::tr_("<b>%1</b> <span style='color:#6e737a'>%2</span>")
                                      .arg(QString::fromUtf8(c.title), QString::fromUtf8(c.instrument)));
         title->setWordWrap(true);
         c.state = new QLabel(QStringLiteral("—"));
@@ -298,7 +299,7 @@ SpaceWeatherPage::SpaceWeatherPage(QWidget* parent) : QWidget(parent) {
         "Particles / cosmic rays: count rates in s⁻¹, not calibrated fluxes, and not convertible to NOAA S levels. Magnetic field: 0.01 nT per count is an inferred scale; B1–B3 are instrument axes and only the change is shown.\n"
         "Station-relative indices: particles 1.5× / 3× / 10×, cosmic-ray decrease 3% / 6% / 10%, field disturbance 2× / 4× / 8×. The solar X-ray / UV channels are unverified and do not count towards the overall level."));
     note->setWordWrap(true);
-    note->setStyleSheet(QStringLiteral("color:#9a9ea5;background:#1f2023;border:1px solid #35373c;padding:10px;font-size:9pt;"));
+    note->setStyleSheet(nadir::tr_("color:#9a9ea5;background:#1f2023;border:1px solid #35373c;padding:10px;font-size:9pt;"));
     root->addWidget(note);
 
     timer_ = new QTimer(this);
@@ -356,7 +357,7 @@ void SpaceWeatherPage::loadHistory() {
     QStringList days = dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
     const QDate today = QDateTime::currentDateTimeUtc().date();
     for (const QString& d : days) {
-        const QDate date = QDate::fromString(d, QStringLiteral("yyyy-MM-dd"));
+        const QDate date = QDate::fromString(d, nadir::tr_("yyyy-MM-dd"));
         if (!date.isValid() || date > today || date.daysTo(today) > 7) continue;
         QFile f(dir.filePath(d + QStringLiteral("/ggak.cadu")));
         if (!f.open(QIODevice::ReadOnly)) continue;
@@ -378,7 +379,7 @@ void SpaceWeatherPage::refresh() {
     const double seconds = window_->currentData().toDouble();
     const double tEnd = newest > 0.0 ? newest : static_cast<double>(QDateTime::currentSecsSinceEpoch());
     const double tStart = tEnd - seconds;
-    range_->setText(QStringLiteral("Shown  %1 — %2 UTC  ·  %3")
+    range_->setText(nadir::tr_("Shown  %1 — %2 UTC  ·  %3")
                         .arg(utcText(tStart, "yyyy-MM-dd HH:mm"), utcText(tEnd, "yyyy-MM-dd HH:mm"), window_->currentText()));
 
     Level overall = Level::Unknown;
@@ -406,23 +407,23 @@ void SpaceWeatherPage::refresh() {
             if (ix.bins.empty()) {
                 values << QStringLiteral("%1 —").arg(name);
             } else if (ix.reason == "silent") {
-                values << QStringLiteral("%1 no counts").arg(name);
-                details << QStringLiteral("%1 all zero for the last 10 minutes: channel off or instrument mode changed; not rated").arg(name);
+                values << nadir::tr_("%1 no counts").arg(name);
+                details << nadir::tr_("%1 all zero for the last 10 minutes: channel off or instrument mode changed; not rated").arg(name);
             } else if (unit.isEmpty()) {
                 values << QStringLiteral("%1 %2%3").arg(name).arg(ix.current, 0, 'g', 4).arg(known ? ratio : QString());
-                details << QStringLiteral("%1 raw %2 / baseline %3").arg(name).arg(ix.current, 0, 'g', 4)
+                details << nadir::tr_("%1 raw %2 / baseline %3").arg(name).arg(ix.current, 0, 'g', 4)
                                .arg(ix.baseline != 0.0 ? QString::number(ix.baseline, 'g', 4) : QStringLiteral("—"));
             } else if (c.mode == Mode::Ratio) {
                 // Count rate over the 10-minute bin, with its Poisson 1-sigma.
                 const double rate = ix.current * ch.scale;
                 const double sigma = ix.currentSamples > 0 ? std::sqrt(std::max(rate, 0.0) / ix.currentSamples) : 0.0;
                 values << QStringLiteral("%1 %2 %3%4").arg(name).arg(rate, 0, 'f', rate < 10 ? 2 : 1).arg(unit, ratio);
-                details << QStringLiteral("%1 last 10 min %2 ± %3 %4, usually %5")
+                details << nadir::tr_("%1 last 10 min %2 ± %3 %4, usually %5")
                                .arg(name).arg(rate, 0, 'f', 2).arg(sigma, 0, 'f', 2).arg(unit)
                                .arg(ix.baseline != 0.0 ? QStringLiteral("%1 %2").arg(ix.baseline * ch.scale, 0, 'f', 2).arg(unit) : QStringLiteral("—"));
             } else if (c.mode == Mode::Decrease) {
                 values << (known ? QStringLiteral("%1 %2%3 %").arg(name).arg(ix.score >= 0 ? QStringLiteral("+") : QString()).arg(ix.score, 0, 'f', 1)
-                                 : QStringLiteral("%1 %2 %3 (building baseline)").arg(name).arg(ix.current * ch.scale, 0, 'f', 1).arg(unit));
+                                 : nadir::tr_("%1 %2 %3 (building baseline)").arg(name).arg(ix.current * ch.scale, 0, 'f', 1).arg(unit));
                 // Per channel: integral thresholds by the published GALS-E channels, assigned in
                 // order of count rate (a higher threshold counts fewer protons).
                 const char* thr[] = {"≥600 MeV", "≥800 MeV", "≥1200 MeV"};
@@ -434,16 +435,16 @@ void SpaceWeatherPage::refresh() {
                     for (auto at = cit->second.lower_bound(static_cast<long long>((newest - 600.0) * 1000.0)); at != cit->second.end(); ++at) { sum += at->second; ++cnt; }
                     if (cnt > 0) per << QStringLiteral("%1 %2 %3").arg(QString::fromUtf8(thr[n - 1])).arg(0.5 * sum / cnt, 0, 'f', 1).arg(unit);
                 }
-                details << QStringLiteral("Protons %1 (last 10 min; channels in count-rate order)").arg(per.join(QStringLiteral("，")));
+                details << nadir::tr_("Protons %1 (last 10 min; channels in count-rate order)").arg(per.join(QStringLiteral("，")));
                 if (ix.baseline != 0.0)
-                    details << QStringLiteral("total %1 %3, usually %2 %3").arg(ix.current * ch.scale, 0, 'f', 1).arg(ix.baseline * ch.scale, 0, 'f', 1).arg(unit);
+                    details << nadir::tr_("total %1 %3, usually %2 %3").arg(ix.current * ch.scale, 0, 'f', 1).arg(ix.baseline * ch.scale, 0, 'f', 1).arg(unit);
             } else {
                 // Magnetometer: dB = 1-minute variability; DB = change of the 10-minute mean from the
                 // baseline level (the absolute value includes the spacecraft field, so it is not shown).
                 const Index lv = evaluate(s, Mode::Ratio, 600.0, 0.5);
                 const double db = ix.current * ch.scale;
                 values << QStringLiteral("%1 δB %2 %3%4").arg(name).arg(db, 0, 'f', 2).arg(unit, ratio);
-                QString line = QStringLiteral("%1 1-min change %2 %3").arg(name).arg(db, 0, 'f', 2).arg(unit);
+                QString line = nadir::tr_("%1 1-min change %2 %3").arg(name).arg(db, 0, 'f', 2).arg(unit);
                 if (ix.baseline != 0.0) line += QStringLiteral(" (usually %1)").arg(ix.baseline * ch.scale, 0, 'f', 2);
                 if (lv.baseline != 0.0)
                     line += QStringLiteral("，ΔB %1%2 %3").arg(lv.current >= lv.baseline ? QStringLiteral("+") : QString())
@@ -470,12 +471,12 @@ void SpaceWeatherPage::refresh() {
         const bool stale = newest <= 0.0 || QDateTime::currentSecsSinceEpoch() - newest > 3.0 * 3600.0;
         const Level shown = stale || !c.verified ? Level::Unknown : cardLevel;
         const QColor col = levelColour(shown);
-        c.state->setText(newest <= 0.0 ? QStringLiteral("No data")
-                         : stale ? QStringLiteral("Stale")
-                         : !c.verified ? QStringLiteral("Unverified")
+        c.state->setText(newest <= 0.0 ? nadir::tr_("No data")
+                         : stale ? nadir::tr_("Stale")
+                         : !c.verified ? nadir::tr_("Unverified")
                                  : QString::fromUtf8(levelName(cardLevel, c.mode)));
-        if (!c.verified) details.prepend(QStringLiteral("Channel meaning unverified; not counted in the overall level"));
-        c.state->setStyleSheet(QStringLiteral("QLabel{color:#111;background:%1;border-radius:2px;padding:2px 8px;font-weight:600;}").arg(col.name()));
+        if (!c.verified) details.prepend(nadir::tr_("Channel meaning unverified; not counted in the overall level"));
+        c.state->setStyleSheet(nadir::tr_("QLabel{color:#111;background:%1;border-radius:2px;padding:2px 8px;font-weight:600;}").arg(col.name()));
         c.value->setText(values.join(QStringLiteral("  ·  ")));
         c.detail->setText(details.join(QStringLiteral("；")));
         c.plot->setData(lines, c.mode, tStart, tEnd);
@@ -483,24 +484,24 @@ void SpaceWeatherPage::refresh() {
     }
 
     if (newest <= 0.0) {
-        banner_->setText(QStringLiteral("Space environment: no data"));
+        banner_->setText(nadir::tr_("Space environment: no data"));
         banner_->setStyleSheet(QStringLiteral("color:#9a9ea5;font-size:22pt;font-weight:700;"));
-        bannerDetail_->setText(QStringLiteral("No ELEKTRO-L N4 GGAK data yet. Receive ELEKTRO-L GGAK and this page updates by itself."));
+        bannerDetail_->setText(nadir::tr_("No ELEKTRO-L N4 GGAK data yet. Receive ELEKTRO-L GGAK and this page updates by itself."));
         return;
     }
     const qint64 ageMin = std::max<qint64>(0, (QDateTime::currentSecsSinceEpoch() - static_cast<qint64>(newest)) / 60);
     const bool stale = ageMin > 180;
-    const QString word = stale ? QStringLiteral("Stale")
-                       : overall == Level::Unknown ? QStringLiteral("Building baseline")
-                       : overall == Level::Quiet ? QStringLiteral("Quiet")
-                       : overall == Level::Active ? QStringLiteral("Active")
-                       : overall == Level::Elevated ? QStringLiteral("Disturbed") : QStringLiteral("Strongly disturbed");
-    banner_->setText(QStringLiteral("Space environment: %1").arg(word));
+    const QString word = stale ? nadir::tr_("Stale")
+                       : overall == Level::Unknown ? nadir::tr_("Building baseline")
+                       : overall == Level::Quiet ? nadir::tr_("Quiet")
+                       : overall == Level::Active ? nadir::tr_("Active")
+                       : overall == Level::Elevated ? nadir::tr_("Disturbed") : nadir::tr_("Strongly disturbed");
+    banner_->setText(nadir::tr_("Space environment: %1").arg(word));
     banner_->setStyleSheet(QStringLiteral("color:%1;font-size:22pt;font-weight:700;").arg(levelColour(stale ? Level::Unknown : overall).name()));
-    const QString age = ageMin < 120 ? QStringLiteral("%1 min ago").arg(ageMin) : QStringLiteral("%1 h ago").arg(ageMin / 60);
-    bannerDetail_->setText(QStringLiteral("Latest data %1 UTC (%2) · baseline from %3 h of station data%4")
+    const QString age = ageMin < 120 ? nadir::tr_("%1 min ago").arg(ageMin) : nadir::tr_("%1 h ago").arg(ageMin / 60);
+    bannerDetail_->setText(nadir::tr_("Latest data %1 UTC (%2) · baseline from %3 h of station data%4")
         .arg(utcText(newest, "yyyy-MM-dd HH:mm"), age).arg(baseHours, 0, 'f', 1)
-         .arg(baseHours < 0.5 ? QStringLiteral(", under 30 minutes: not rated yet") : QString()));
+         .arg(baseHours < 0.5 ? nadir::tr_(", under 30 minutes: not rated yet") : QString()));
     dirty_ = false;
 }
 
@@ -538,7 +539,7 @@ bool SpaceWeatherPage::savePng(const QString& path) {
     titleFont.setBold(true);
     painter.setFont(titleFont);
     painter.drawText(QRect(margin, margin, page.width(), 27), Qt::AlignLeft | Qt::AlignVCenter,
-                     QStringLiteral("ELEKTRO-L N4  /  GGAK  /  space weather"));
+                     nadir::tr_("ELEKTRO-L N4  /  GGAK  /  space weather"));
     titleFont.setPointSizeF(9);
     titleFont.setBold(false);
     painter.setFont(titleFont);
@@ -549,8 +550,8 @@ bool SpaceWeatherPage::savePng(const QString& path) {
     painter.setPen(QColor(160, 166, 172));
     painter.drawText(QRect(margin, margin + header + page.height() + 7, page.width(), 24),
                      Qt::AlignLeft | Qt::AlignVCenter,
-                     QStringLiteral("Telemetry received at this station · relative indices · not a NOAA product     exported %1 UTC")
-                         .arg(QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"))));
+                     nadir::tr_("Telemetry received at this station · relative indices · not a NOAA product     exported %1 UTC")
+                         .arg(QDateTime::currentDateTimeUtc().toString(nadir::tr_("yyyy-MM-dd HH:mm:ss"))));
     painter.end();
     if (showControls) controls_->show();
     QImageWriter writer(pngPath, "PNG");

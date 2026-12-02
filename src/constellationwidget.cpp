@@ -1,3 +1,4 @@
+#include <nadir/core/I18n.h>
 #include "constellationwidget.h"
 #include <QPainter>
 #include <algorithm>
@@ -46,7 +47,7 @@ void ConstellationWidget::paintEvent(QPaintEvent*) {
 
     if (points_.empty()) return;
 
-    const bool qpsk=modulation_.contains(QStringLiteral("QPSK"),Qt::CaseInsensitive);
+    const bool qpsk=modulation_.contains(nadir::tr_("QPSK"),Qt::CaseInsensitive);
     const float lim=qpsk?1.8f:1.35f;
     if(qpsk){
         p.setPen(QPen(QColor(136,152,163,110),1));

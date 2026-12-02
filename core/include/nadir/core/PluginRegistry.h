@@ -1,15 +1,16 @@
+// Part of NADIR Station, distributed under the GNU AGPL v3.0. See LICENSE.
 #pragma once
 // Finds and loads plugins, and owns them for as long as the application runs.
 //
 // Qt's QPluginLoader is the mechanism: every plugin is a shared library exporting one QObject that
-// also implements IPipelinePlugin, IReceiverPlugin or IAlgorithmPlugin. The registry scans a folder,
+// also implements IPipelinePlugin, IReceiverPlugin or IStagePlugin. The registry scans a folder,
 // checks the ABI number, and keeps the loader alive, so a plugin is never unloaded while one of its
 // objects is still in use.
 //
 // A plugin that fails to load is not fatal: amateurs run this on machines where a driver DLL is
 // missing, and the rest of the chain still works. The reason is kept so Settings can show it.
 
-#include <nadir/sdk/IDspAlgorithm.h>
+#include <nadir/sdk/IDspStage.h>
 #include <nadir/sdk/IPipeline.h>
 #include <nadir/sdk/IReceiver.h>
 
@@ -38,7 +39,9 @@ public:
 
     QList<sdk::PipelineInfo> pipelines() const { return pipelineInfo_; }
     QList<sdk::ReceiverInfo> receivers() const { return receiverInfo_; }
-    QList<sdk::AlgorithmInfo> algorithms() const { return algorithmInfo_; }
+    QList<sdk::StageInfo> stages() const { return stageInfo_; }
+    // The declared contract of one stage, or an empty record when no plugin provides it.
+    sdk::StageInfo stageInfo(const QString& id) const { return stageDetails_.value(id); }
 
     // nullptr when no plugin provides the id. The handle frees the object through the plugin that
     // created it, so a plugin built with a static runtime still gets its own delete.
@@ -80,28 +83,28 @@ public:
         sdk::IReceiver* receiver_ = nullptr;
     };
 
-    class AlgorithmHandle {
+    class StageHandle {
     public:
-        AlgorithmHandle() = default;
-        AlgorithmHandle(sdk::IAlgorithmPlugin* owner, sdk::IDspAlgorithm* algorithm) : owner_(owner), algorithm_(algorithm) {}
-        AlgorithmHandle(AlgorithmHandle&& other) noexcept { swap(other); }
-        AlgorithmHandle& operator=(AlgorithmHandle&& other) noexcept { AlgorithmHandle tmp(std::move(other)); swap(tmp); return *this; }
-        ~AlgorithmHandle() { if (owner_ && algorithm_) owner_->destroyAlgorithm(algorithm_); }
-        explicit operator bool() const { return algorithm_ != nullptr; }
-        sdk::IDspAlgorithm* get() const { return algorithm_; }
-        sdk::IDspAlgorithm* operator->() const { return algorithm_; }
+        StageHandle() = default;
+        StageHandle(sdk::IStagePlugin* owner, sdk::IDspStage* stage) : owner_(owner), stage_(stage) {}
+        StageHandle(StageHandle&& other) noexcept { swap(other); }
+        StageHandle& operator=(StageHandle&& other) noexcept { StageHandle tmp(std::move(other)); swap(tmp); return *this; }
+        ~StageHandle() { if (owner_ && stage_) owner_->destroyStage(stage_); }
+        explicit operator bool() const { return stage_ != nullptr; }
+        sdk::IDspStage* get() const { return stage_; }
+        sdk::IDspStage* operator->() const { return stage_; }
     private:
-        void swap(AlgorithmHandle& other) noexcept {
+        void swap(StageHandle& other) noexcept {
             std::swap(owner_, other.owner_);
-            std::swap(algorithm_, other.algorithm_);
+            std::swap(stage_, other.stage_);
         }
-        sdk::IAlgorithmPlugin* owner_ = nullptr;
-        sdk::IDspAlgorithm* algorithm_ = nullptr;
+        sdk::IStagePlugin* owner_ = nullptr;
+        sdk::IDspStage* stage_ = nullptr;
     };
 
     PipelineHandle createPipeline(const QString& id) const;
     ReceiverHandle createReceiver(const QString& id) const;
-    AlgorithmHandle createAlgorithm(const QString& id) const;
+    StageHandle createStage(const QString& id) const;
 
     // "plugins/pipe_fy2.so: built for SDK 2, this is 1" -- shown in Settings, one line each.
     QStringList loadErrors() const { return errors_; }
@@ -111,11 +114,11 @@ private:
     bool adopt(QPluginLoader* loader, const QString& path);
     void addPipelineHooks(sdk::IPipelinePlugin* plugin, QPluginLoader* loader);
     void addReceiverHooks(sdk::IReceiverPlugin* plugin, QPluginLoader* loader);
-    void addAlgorithmHooks(sdk::IAlgorithmPlugin* plugin, QPluginLoader* loader);
+    void addStageHooks(sdk::IStagePlugin* plugin, QPluginLoader* loader);
 
     struct PipelineHook { sdk::IPipelinePlugin* plugin = nullptr; QString id; };
     struct ReceiverHook { sdk::IReceiverPlugin* plugin = nullptr; QString id; };
-    struct AlgorithmHook { sdk::IAlgorithmPlugin* plugin = nullptr; QString id; };
+    struct StageHook { sdk::IStagePlugin* plugin = nullptr; QString id; };
 
     QStringList searchPaths_;
     QStringList scanned_;
@@ -123,10 +126,11 @@ private:
     QList<QPluginLoader*> loaders_;
     QHash<QString, PipelineHook> pipelineHooks_;
     QHash<QString, ReceiverHook> receiverHooks_;
-    QHash<QString, AlgorithmHook> algorithmHooks_;
+    QHash<QString, StageHook> stageHooks_;
     QList<sdk::PipelineInfo> pipelineInfo_;
     QList<sdk::ReceiverInfo> receiverInfo_;
-    QList<sdk::AlgorithmInfo> algorithmInfo_;
+    QList<sdk::StageInfo> stageInfo_;
+    QHash<QString, sdk::StageInfo> stageDetails_;
 };
 
 }  // namespace nadir

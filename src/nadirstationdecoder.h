@@ -43,6 +43,7 @@
 #include <nadir/sdk/IHost.h>
 #include <nadir/sdk/IPipeline.h>
 
+namespace nadir { class JsonPipeline; }
 namespace nadirstation::gvar { class Engine; }
 namespace nadirstation::goessd { class Engine; }
 #include "fy4hrit.h"
@@ -165,6 +166,9 @@ private:
     // thread, so a plugin is created and configured where it is also used.
     void selectPipeline();
     nadir::PluginRegistry::PipelineHandle pipeline_;
+    // A chain described by a JSON file (core/JsonPipeline) rather than compiled into a plugin.
+    std::unique_ptr<nadir::JsonPipeline> jsonPipeline_;
+    nadir::sdk::IPipeline* activePipeline() const;   // defined where JsonPipeline is complete
     std::atomic<bool> pipelineDirty_{true};
 
     struct DeframedFrame {

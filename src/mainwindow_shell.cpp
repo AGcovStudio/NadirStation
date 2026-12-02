@@ -1,4 +1,5 @@
 // The window's shell: the navigation rail, the link strip across the top, and page switching.
+#include <nadir/core/I18n.h>
 #include "mainwindow.h"
 #include "fy4page.h"
 #include "ggakpage.h"
@@ -45,7 +46,7 @@ QWidget* MainWindow::makeNavRail() {
     v->setSpacing(0);
 
     // Wordmark (resources/brand, copied next to the executable); plain text if the file is missing.
-    auto* title = new QLabel(QStringLiteral("NADIR STATION"));
+    auto* title = new QLabel(nadir::tr_("NADIR STATION"));
     title->setObjectName(QStringLiteral("Wordmark"));
     {
         QPixmap mark(QDir(QCoreApplication::applicationDirPath())
@@ -53,7 +54,7 @@ QWidget* MainWindow::makeNavRail() {
         if (!mark.isNull()) {
             mark.setDevicePixelRatio(2.0);
             title->setPixmap(mark);
-            title->setToolTip(QStringLiteral("NADIR STATION %1").arg(QCoreApplication::applicationVersion()));
+            title->setToolTip(nadir::tr_("NADIR STATION %1").arg(QCoreApplication::applicationVersion()));
         }
     }
     auto* brand = new QVBoxLayout;
@@ -74,28 +75,28 @@ QWidget* MainWindow::makeNavRail() {
         navButtons_ << b;
         v->addWidget(b);
     };
-    group(QStringLiteral("Receive"));
-    item(QStringLiteral("Live"), Live, QStringLiteral("Receiver, spectrum, constellation and decoder state"));
-    item(QStringLiteral("Decoder"), Decoder, QStringLiteral("Every stage of the receive chain, live: where data is lost and why"));
-    item(QStringLiteral("FY-4 packets"), Fy4Packets, QStringLiteral("FY-4C / FY-4B HRIT transport stream: PIDs, PSI, MPE / IP flows, CADUs and HRIT files, encryption, latest packets"));
-    group(QStringLiteral("Products"));
-    item(QStringLiteral("Images"), Images, QStringLiteral("Decoded observations, channels and regional products"));
-    item(QStringLiteral("Globe"), Globe, QStringLiteral("GK-2A imagery on a globe, with the AI nowcast"));
-    item(QStringLiteral("Additional data"), AddData, QStringLiteral("LRIT additional data: schedules, text and weather charts"));
-    group(QStringLiteral("Telemetry"));
-    item(QStringLiteral("Spacecraft telemetry"), Telemetry, QStringLiteral("FY-2 DOC, MANAM and calibration; GOES GVAR block 0"));
-    item(QStringLiteral("GGAK && space weather"), Ggak, QStringLiteral("ELEKTRO-L heliogeophysical telemetry and the space-weather view"));
-    group(QStringLiteral("Planning"));
-    item(QStringLiteral("Passes"), Passes, QStringLiteral("Orbit prediction: pass table, sky plot, ground track, live az/el/Doppler"));
-    group(QStringLiteral("Station"));
-    item(QStringLiteral("System"), System, QStringLiteral("CPU, memory, disk and receiver status"));
-    item(QStringLiteral("Settings"), Settings, QStringLiteral("Ground station, output folder, log, attribution"));
+    group(nadir::tr_("Receive"));
+    item(nadir::tr_("Live"), Live, nadir::tr_("Receiver, spectrum, constellation and decoder state"));
+    item(nadir::tr_("Decoder"), Decoder, nadir::tr_("Every stage of the receive chain, live: where data is lost and why"));
+    item(nadir::tr_("FY-4 packets"), Fy4Packets, nadir::tr_("FY-4C / FY-4B HRIT transport stream: PIDs, PSI, MPE / IP flows, CADUs and HRIT files, encryption, latest packets"));
+    group(nadir::tr_("Products"));
+    item(nadir::tr_("Images"), Images, nadir::tr_("Decoded observations, channels and regional products"));
+    item(nadir::tr_("Globe"), Globe, nadir::tr_("GK-2A imagery on a globe, with the AI nowcast"));
+    item(nadir::tr_("Additional data"), AddData, nadir::tr_("LRIT additional data: schedules, text and weather charts"));
+    group(nadir::tr_("Telemetry"));
+    item(nadir::tr_("Spacecraft telemetry"), Telemetry, nadir::tr_("FY-2 DOC, MANAM and calibration; GOES GVAR block 0"));
+    item(nadir::tr_("GGAK && space weather"), Ggak, nadir::tr_("ELEKTRO-L heliogeophysical telemetry and the space-weather view"));
+    group(nadir::tr_("Planning"));
+    item(nadir::tr_("Passes"), Passes, nadir::tr_("Orbit prediction: pass table, sky plot, ground track, live az/el/Doppler"));
+    group(nadir::tr_("Station"));
+    item(nadir::tr_("System"), System, nadir::tr_("CPU, memory, disk and receiver status"));
+    item(nadir::tr_("Settings"), Settings, nadir::tr_("Ground station, output folder, log, attribution"));
 
     v->addStretch(1);
-    railClock_ = label(QStringLiteral("--:--:-- UTC"), "RailClock");
+    railClock_ = label(nadir::tr_("--:--:-- UTC"), "RailClock");
     v->addWidget(railClock_);
     v->addSpacing(4);
-    v->addWidget(label(QStringLiteral("v%1 · © AGcov (BI2QYN)").arg(QCoreApplication::applicationVersion()), "RailFoot"));
+    v->addWidget(label(nadir::tr_("v%1 · © AGcov (BI2QYN)").arg(QCoreApplication::applicationVersion()), "RailFoot"));
     return rail;
 }
 
@@ -134,23 +135,23 @@ QWidget* MainWindow::makeLinkStrip() {
 
     satelliteSelector_ = new QComboBox;
     satelliteSelector_->setObjectName(QStringLiteral("SatellitePicker"));
-    satelliteSelector_->addItem(QStringLiteral("Select satellite"), 0);
-    satelliteSelector_->addItem(QStringLiteral("FY-2G · 99.2°E · 1687.500 MHz"), 8);
-    satelliteSelector_->addItem(QStringLiteral("FY-2H · 79.0°E · 1687.500 MHz"), 9);
-    satelliteSelector_->addItem(QStringLiteral("GK-2A · 128.2°E · 1692.140 MHz"), 10);
-    satelliteSelector_->addItem(QStringLiteral("ELEKTRO-L GGAK · 1693.000 MHz"), 11);
-    satelliteSelector_->addItem(QStringLiteral("GK-2A HRIT · 128.2°E · 1695.400 MHz"), 12);
-    satelliteSelector_->addItem(QStringLiteral("GOES GVAR · GOES-N/O/P · 1685.700 MHz"), 13);
-    satelliteSelector_->addItem(QStringLiteral("ELEKTRO-L LRIT · 1691.000 MHz"), 14);
-    satelliteSelector_->addItem(QStringLiteral("ELEKTRO-L HRIT · 1691.000 MHz"), 15);
-    satelliteSelector_->addItem(QStringLiteral("MetOp AHRPT · polar · 1701.300 MHz"), 16);
-    satelliteSelector_->addItem(QStringLiteral("METEOR HRPT · polar · 1700.000 MHz"), 17);
-    satelliteSelector_->addItem(QStringLiteral("GOES SD · GOES-N/O/P · 1676.000 MHz"), 18);
-    satelliteSelector_->addItem(QStringLiteral("FY-4C HRIT · 4.3 MSym/s · 1679.000 MHz"), 19);
-    satelliteSelector_->addItem(QStringLiteral("FY-4C HRIT · 5.7 MSym/s · 1680.000 MHz"), 20);
-    satelliteSelector_->addItem(QStringLiteral("FY-4B HRIT-II · 6.0 MSym/s · 1679.000 MHz"), 21);
-    satelliteSelector_->addItem(QStringLiteral("METEOR LRPT · 72 ksym/s · 137.900 MHz"), 22);
-    satelliteSelector_->addItem(QStringLiteral("METEOR LRPT · 72 ksym/s · 137.100 MHz"), 23);
+    satelliteSelector_->addItem(nadir::tr_("Select satellite"), 0);
+    satelliteSelector_->addItem(nadir::tr_("FY-2G · 99.2°E · 1687.500 MHz"), 8);
+    satelliteSelector_->addItem(nadir::tr_("FY-2H · 79.0°E · 1687.500 MHz"), 9);
+    satelliteSelector_->addItem(nadir::tr_("GK-2A · 128.2°E · 1692.140 MHz"), 10);
+    satelliteSelector_->addItem(nadir::tr_("ELEKTRO-L GGAK · 1693.000 MHz"), 11);
+    satelliteSelector_->addItem(nadir::tr_("GK-2A HRIT · 128.2°E · 1695.400 MHz"), 12);
+    satelliteSelector_->addItem(nadir::tr_("GOES GVAR · GOES-N/O/P · 1685.700 MHz"), 13);
+    satelliteSelector_->addItem(nadir::tr_("ELEKTRO-L LRIT · 1691.000 MHz"), 14);
+    satelliteSelector_->addItem(nadir::tr_("ELEKTRO-L HRIT · 1691.000 MHz"), 15);
+    satelliteSelector_->addItem(nadir::tr_("MetOp AHRPT · polar · 1701.300 MHz"), 16);
+    satelliteSelector_->addItem(nadir::tr_("METEOR HRPT · polar · 1700.000 MHz"), 17);
+    satelliteSelector_->addItem(nadir::tr_("GOES SD · GOES-N/O/P · 1676.000 MHz"), 18);
+    satelliteSelector_->addItem(nadir::tr_("FY-4C HRIT · 4.3 MSym/s · 1679.000 MHz"), 19);
+    satelliteSelector_->addItem(nadir::tr_("FY-4C HRIT · 5.7 MSym/s · 1680.000 MHz"), 20);
+    satelliteSelector_->addItem(nadir::tr_("FY-4B HRIT-II · 6.0 MSym/s · 1679.000 MHz"), 21);
+    satelliteSelector_->addItem(nadir::tr_("METEOR LRPT · 72 ksym/s · 137.900 MHz"), 22);
+    satelliteSelector_->addItem(nadir::tr_("METEOR LRPT · 72 ksym/s · 137.100 MHz"), 23);
     satelliteSelector_->setMinimumWidth(268);
     satelliteSelector_->setMaximumWidth(400);
     satelliteSelector_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
@@ -166,31 +167,31 @@ QWidget* MainWindow::makeLinkStrip() {
         "  FY-4B HRIT-II (DVB-S2 QPSK 8/9) 1679.000 MHz 6.0 MSym/s"));
     h->addWidget(satelliteSelector_);
     // The service description the selection sets; shown as the picker's status tip, not as a line.
-    satelliteState_ = label(QStringLiteral("Select a satellite · projection locked"), "TopTarget");
+    satelliteState_ = label(nadir::tr_("Select a satellite · projection locked"), "TopTarget");
     satelliteState_->setVisible(false);
     h->addWidget(satelliteState_);
     h->addSpacing(8);
 
     h->addWidget(divider());
-    h->addWidget(readout(QStringLiteral("Freq"), linkFreq_, QStringLiteral("—"), 96));
+    h->addWidget(readout(nadir::tr_("Freq"), linkFreq_, QStringLiteral("—"), 96));
     // The input source is shown on the Live page itself; the readout stays for the colour it gives
     // the strip when a receiver runs, but only on wide windows.
-    QWidget* inputBox = readout(QStringLiteral("Input"), linkInput_, QStringLiteral("—"), 64);
+    QWidget* inputBox = readout(nadir::tr_("Input"), linkInput_, QStringLiteral("—"), 64);
     inputBox->setObjectName(QStringLiteral("WideOnly"));
     h->addWidget(inputBox);
     h->addWidget(divider());
-    h->addWidget(readout(QStringLiteral("Link"), linkState_, QStringLiteral("Idle"), 64));
+    h->addWidget(readout(nadir::tr_("Link"), linkState_, nadir::tr_("Idle"), 64));
     h->addWidget(divider());
-    h->addWidget(readout(QStringLiteral("SNR"), linkSnr_, QStringLiteral("—"), 56));
+    h->addWidget(readout(nadir::tr_("SNR"), linkSnr_, QStringLiteral("—"), 56));
     h->addWidget(divider());
     h->addWidget(readout(QStringLiteral("Δf"), linkCarrier_, QStringLiteral("—"), 72));
     h->addWidget(divider());
-    linkNextBox_ = readout(QStringLiteral("Next"), linkNext_, QStringLiteral("—"), 92);
+    linkNextBox_ = readout(nadir::tr_("Next"), linkNext_, QStringLiteral("—"), 92);
     linkNextBox_->setToolTip(QStringLiteral("GK-2A takes a full-disk image every 10 minutes; its segments are broadcast in the first "
                                             "two to three minutes after each slot (:00, :10, :20 …), with fill frames in between."));
     h->addWidget(linkNextBox_);
     h->addWidget(divider());
-    h->addWidget(readout(QStringLiteral("REC"), linkRec_, QStringLiteral("Off"), 56));
+    h->addWidget(readout(nadir::tr_("REC"), linkRec_, nadir::tr_("Off"), 56));
 
     auto* timer = new QTimer(this);
     timer->setInterval(500);
@@ -203,13 +204,13 @@ void MainWindow::refreshLinkStrip() {
     using nadirstation::ui::setTone;
     refreshRunButtons();
     const QDateTime now = QDateTime::currentDateTimeUtc();
-    if (linkUtc_) linkUtc_->setText(now.toString(QStringLiteral("HH:mm:ss")));
+    if (linkUtc_) linkUtc_->setText(now.toString(nadir::tr_("HH:mm:ss")));
     // UTC is the station's time (observation slots, logs, file names); local time is the tooltip.
     if (railClock_) {
-        railClock_->setText(now.toString(QStringLiteral("yyyy-MM-dd  HH:mm:ss 'UTC'")));
-        railClock_->setToolTip(QDateTime::currentDateTime().toString(QStringLiteral("'Local' yyyy-MM-dd HH:mm:ss")));
+        railClock_->setText(now.toString(nadir::tr_("yyyy-MM-dd  HH:mm:ss 'UTC'")));
+        railClock_->setToolTip(QDateTime::currentDateTime().toString(nadir::tr_("'Local' yyyy-MM-dd HH:mm:ss")));
     }
-    if (linkFreq_ && freq_) linkFreq_->setText(QStringLiteral("%1 MHz").arg(freq_->value(), 0, 'f', 3));
+    if (linkFreq_ && freq_) linkFreq_->setText(nadir::tr_("%1 MHz").arg(freq_->value(), 0, 'f', 3));
     if (spectrum_ && freq_)
         spectrum_->setCenterFrequency(inputSource_ && inputSource_->currentIndex() == 2 ? 0.0 : freq_->value() * 1e6);
 
@@ -219,14 +220,14 @@ void MainWindow::refreshLinkStrip() {
     const bool file = wavReceiver_ && wavReceiver_->isRunning();
     const bool receiving = pluto || rtl || file || satDumpReceiver_->isRunning();
     if (linkInput_) {
-        const QString name = source == 1 ? QStringLiteral("RTL-SDR") : source == 2 ? QStringLiteral("File")
-                           : source == 3 ? QStringLiteral("HackRF") : source == 5 ? QStringLiteral("SatDump SDR")
-                           : source == 4 ? QStringLiteral("PlutoSDR USB") : QStringLiteral("PlutoSDR");
+        const QString name = source == 1 ? nadir::tr_("RTL-SDR") : source == 2 ? nadir::tr_("File")
+                           : source == 3 ? nadir::tr_("HackRF") : source == 5 ? nadir::tr_("SatDump SDR")
+                           : source == 4 ? nadir::tr_("PlutoSDR USB") : nadir::tr_("PlutoSDR");
         linkInput_->setText(name);
         setTone(linkInput_, "tone", receiving ? QStringLiteral("ok") : QStringLiteral("idle"));
     }
     if (linkState_) {
-        linkState_->setText(receiving ? linkStateText_ : QStringLiteral("Idle"));
+        linkState_->setText(receiving ? linkStateText_ : nadir::tr_("Idle"));
         setTone(linkState_, "tone", receiving ? linkStateTone_ : QStringLiteral("idle"));
     }
     if (linkSnr_) {
@@ -237,7 +238,7 @@ void MainWindow::refreshLinkStrip() {
     if (linkCarrier_) {
         const bool have = receiving && std::isfinite(lastCarrierHz_);
         linkCarrier_->setText(have ? (std::fabs(lastCarrierHz_) >= 1000.0f
-                                          ? QStringLiteral("%1 kHz").arg(lastCarrierHz_ / 1000.0f, 0, 'f', 2)
+                                          ? nadir::tr_("%1 kHz").arg(lastCarrierHz_ / 1000.0f, 0, 'f', 2)
                                           : QStringLiteral("%1 Hz").arg(lastCarrierHz_, 0, 'f', 0))
                                     : QStringLiteral("—"));
         setTone(linkCarrier_, "tone", have ? QString() : QStringLiteral("idle"));
@@ -254,12 +255,12 @@ void MainWindow::refreshLinkStrip() {
             const qint64 s = now.toSecsSinceEpoch();
             const qint64 intoSlot = s % 600;
             if (intoSlot < 180) {
-                linkNext_->setText(QStringLiteral("now %1:%2").arg(intoSlot / 60).arg(intoSlot % 60, 2, 10, QLatin1Char('0')));
+                linkNext_->setText(nadir::tr_("now %1:%2").arg(intoSlot / 60).arg(intoSlot % 60, 2, 10, QLatin1Char('0')));
                 setTone(linkNext_, "tone", QStringLiteral("ok"));
             } else {
                 const qint64 left = 600 - intoSlot;
                 const QDateTime next = QDateTime::fromSecsSinceEpoch(s + left, QTimeZone::utc());
-                linkNext_->setText(QStringLiteral("%1 −%2:%3").arg(next.toString(QStringLiteral("HH:mm")))
+                linkNext_->setText(QStringLiteral("%1 −%2:%3").arg(next.toString(nadir::tr_("HH:mm")))
                                        .arg(left / 60).arg(left % 60, 2, 10, QLatin1Char('0')));
                 setTone(linkNext_, "tone", QString());
             }
@@ -269,7 +270,7 @@ void MainWindow::refreshLinkStrip() {
         const bool rec = iqRecorder_->active();
         const bool armed = recordBtn_ && recordBtn_->isChecked();
         linkRec_->setText(rec ? QStringLiteral("● %1 MB").arg(static_cast<double>(iqRecorder_->bytesWritten()) / 1e6, 0, 'f', 0)
-                              : armed ? QStringLiteral("Armed") : QStringLiteral("Off"));
+                              : armed ? nadir::tr_("Armed") : nadir::tr_("Off"));
         setTone(linkRec_, "tone", rec ? QStringLiteral("rec") : armed ? QStringLiteral("warn") : QStringLiteral("idle"));
     }
 }
@@ -290,17 +291,17 @@ void MainWindow::showPageByName(const QString& name) {
     else if (key.startsWith(QStringLiteral("dec")) || key.startsWith(QStringLiteral("pipe"))) index = Decoder;
     else if (key.startsWith(QStringLiteral("space")) || key == QStringLiteral("sw")) {
         index = Ggak;
-        if (ggakPage_) ggakPage_->showTab(QStringLiteral("Space Weather"));
+        if (ggakPage_) ggakPage_->showTab(nadir::tr_("Space Weather"));
     }
     if (index < 0) {
-        nadirstation::log::write(QStringLiteral("GUI --page: no page named '%1'").arg(name));
+        nadirstation::log::write(nadir::tr_("GUI --page: no page named '%1'").arg(name));
         nadirstation::log::flush();
         return;
     }
     switchPage(index);
     // The additional-data page reads its folder when it is shown, which switchPage does not do.
     if (index == AddData) refreshAddFiles();
-    nadirstation::log::write(QStringLiteral("GUI --page: showing page %1").arg(index));
+    nadirstation::log::write(nadir::tr_("GUI --page: showing page %1").arg(index));
     nadirstation::log::flush();
 }
 
@@ -329,89 +330,89 @@ void MainWindow::makeMenus() {
         return a;
     };
 
-    QMenu* file = bar->addMenu(QStringLiteral("&File"));
-    add(file, QStringLiteral("Open recording…"), QKeySequence::Open, [this] {
+    QMenu* file = bar->addMenu(nadir::tr_("&File"));
+    add(file, nadir::tr_("Open recording…"), QKeySequence::Open, [this] {
         if (activeInput_ != InputSource::None) {
-            statusBar()->showMessage(QStringLiteral("Stop receiving before opening a recording."), 5000);
+            statusBar()->showMessage(nadir::tr_("Stop receiving before opening a recording."), 5000);
             return;
         }
         if (inputSource_) inputSource_->setCurrentIndex(2);
         switchPage(0);
         browseWav();
     });
-    add(file, QStringLiteral("Import observation…"), QKeySequence(QStringLiteral("Ctrl+I")), [this] {
+    add(file, nadir::tr_("Import observation…"), QKeySequence(nadir::tr_("Ctrl+I")), [this] {
         switchPage(1);
         importSessionJson();
     });
     file->addSeparator();
-    add(file, QStringLiteral("Open output folder"), QKeySequence(QStringLiteral("Ctrl+Shift+O")), [this] {
+    add(file, nadir::tr_("Open output folder"), QKeySequence(nadir::tr_("Ctrl+Shift+O")), [this] {
         QDesktopServices::openUrl(QUrl::fromLocalFile(outputRootPath_));
     });
-    add(file, QStringLiteral("Save screenshot"), QKeySequence(QStringLiteral("Ctrl+Shift+S")), [this] { saveWindowScreenshot(); });
-    add(file, QStringLiteral("Save event log"), QKeySequence(), [this] { saveEventLog(); });
-    add(file, QStringLiteral("Open runtime log"), QKeySequence(), [] {
+    add(file, nadir::tr_("Save screenshot"), QKeySequence(nadir::tr_("Ctrl+Shift+S")), [this] { saveWindowScreenshot(); });
+    add(file, nadir::tr_("Save event log"), QKeySequence(), [this] { saveEventLog(); });
+    add(file, nadir::tr_("Open runtime log"), QKeySequence(), [] {
         QDesktopServices::openUrl(QUrl::fromLocalFile(nadirstation::log::path()));
     });
     file->addSeparator();
-    add(file, QStringLiteral("Exit"), QKeySequence(QStringLiteral("Ctrl+Q")), [this] { close(); });
+    add(file, nadir::tr_("Exit"), QKeySequence(nadir::tr_("Ctrl+Q")), [this] { close(); });
 
-    QMenu* rx = bar->addMenu(QStringLiteral("&Receiver"));
-    add(rx, QStringLiteral("Start / stop receiving"), QKeySequence(Qt::Key_F5), [this] { if (rxBtn_) rxBtn_->click(); });
-    add(rx, QStringLiteral("Start / stop decoding"), QKeySequence(Qt::Key_F6), [this] { if (decodeBtn_) decodeBtn_->click(); });
-    add(rx, QStringLiteral("Record IQ on / off"), QKeySequence(Qt::Key_F7), [this] { if (recordBtn_ && recordBtn_->isEnabled()) recordBtn_->click(); });
+    QMenu* rx = bar->addMenu(nadir::tr_("&Receiver"));
+    add(rx, nadir::tr_("Start / stop receiving"), QKeySequence(Qt::Key_F5), [this] { if (rxBtn_) rxBtn_->click(); });
+    add(rx, nadir::tr_("Start / stop decoding"), QKeySequence(Qt::Key_F6), [this] { if (decodeBtn_) decodeBtn_->click(); });
+    add(rx, nadir::tr_("Record IQ on / off"), QKeySequence(Qt::Key_F7), [this] { if (recordBtn_ && recordBtn_->isEnabled()) recordBtn_->click(); });
     rx->addSeparator();
     {
-        QAction* alert = rx->addAction(QStringLiteral("Alert when the link drops"));
+        QAction* alert = rx->addAction(nadir::tr_("Alert when the link drops"));
         alert->setCheckable(true);
         QSettings st(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-        alertOnLoss_ = st.value(QStringLiteral("ui2/alertOnLoss"), false).toBool();
+        alertOnLoss_ = st.value(nadir::tr_("ui2/alertOnLoss"), false).toBool();
         alert->setChecked(alertOnLoss_);
-        alert->setToolTip(QStringLiteral("Flash the taskbar entry and beep when a locked link loses sync"));
+        alert->setToolTip(nadir::tr_("Flash the taskbar entry and beep when a locked link loses sync"));
         connect(alert, &QAction::toggled, this, [this](bool on) {
             alertOnLoss_ = on;
             QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation")).setValue(QStringLiteral("ui2/alertOnLoss"), on);
         });
     }
     rx->addSeparator();
-    add(rx, QStringLiteral("Choose satellite…"), QKeySequence(QStringLiteral("Ctrl+L")), [this] {
+    add(rx, nadir::tr_("Choose satellite…"), QKeySequence(nadir::tr_("Ctrl+L")), [this] {
         if (satelliteSelector_) { satelliteSelector_->setFocus(); satelliteSelector_->showPopup(); }
     });
 
-    QMenu* view = bar->addMenu(QStringLiteral("&View"));
+    QMenu* view = bar->addMenu(nadir::tr_("&View"));
     int n = 1;
     for (QPushButton* b : navButtons_) {
         const int page = b->property("page").toInt();
         QString text = b->text();
         text.replace(QStringLiteral("&&"), QStringLiteral("&"));
         // Ctrl+1 .. Ctrl+9 for the first nine pages; "Ctrl+10" is not a key.
-        const QKeySequence key = n <= 9 ? QKeySequence(QStringLiteral("Ctrl+%1").arg(n)) : QKeySequence();
+        const QKeySequence key = n <= 9 ? QKeySequence(nadir::tr_("Ctrl+%1").arg(n)) : QKeySequence();
         ++n;
         add(view, text.replace(QLatin1Char('&'), QStringLiteral("&&")), key, [this, page] { switchPage(page); });
     }
     view->addSeparator();
     if (spectrum_) {
-        QMenu* spec = view->addMenu(QStringLiteral("Spectrum"));
-        spectrum_->peakHoldAction()->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+P")));
-        spectrum_->freezeAction()->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+F")));
-        spectrum_->clearMarkersAction()->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+M")));
-        spectrum_->saveImageAction()->setShortcut(QKeySequence(QStringLiteral("Ctrl+Alt+S")));
+        QMenu* spec = view->addMenu(nadir::tr_("Spectrum"));
+        spectrum_->peakHoldAction()->setShortcut(QKeySequence(nadir::tr_("Ctrl+Shift+P")));
+        spectrum_->freezeAction()->setShortcut(QKeySequence(nadir::tr_("Ctrl+Shift+F")));
+        spectrum_->clearMarkersAction()->setShortcut(QKeySequence(nadir::tr_("Ctrl+Shift+M")));
+        spectrum_->saveImageAction()->setShortcut(QKeySequence(nadir::tr_("Ctrl+Alt+S")));
         spec->addAction(spectrum_->peakHoldAction());
         spec->addAction(spectrum_->freezeAction());
         spec->addAction(spectrum_->clearMarkersAction());
         spec->addSeparator();
         spec->addAction(spectrum_->saveImageAction());
         connect(spectrum_, &SpectrumWidget::snapshotSaved, this, [this](const QString& path) {
-            statusBar()->showMessage(QStringLiteral("Spectrum saved to %1").arg(QDir::toNativeSeparators(path)), 6000);
-            logEvent(QStringLiteral("Spectrum image %1").arg(QFileInfo(path).fileName()));
+            statusBar()->showMessage(nadir::tr_("Spectrum saved to %1").arg(QDir::toNativeSeparators(path)), 6000);
+            logEvent(nadir::tr_("Spectrum image %1").arg(QFileInfo(path).fileName()));
         });
     }
-    add(view, QStringLiteral("Full screen"), QKeySequence(Qt::Key_F11), [this] {
+    add(view, nadir::tr_("Full screen"), QKeySequence(Qt::Key_F11), [this] {
         isFullScreen() ? showNormal() : showFullScreen();
     });
 
-    QMenu* help = bar->addMenu(QStringLiteral("&Help"));
-    add(help, QStringLiteral("Keyboard shortcuts"), QKeySequence(), [this] {
-        QMessageBox::information(this, QStringLiteral("Keyboard shortcuts"), QStringLiteral(
+    QMenu* help = bar->addMenu(nadir::tr_("&Help"));
+    add(help, nadir::tr_("Keyboard shortcuts"), QKeySequence(), [this] {
+        QMessageBox::information(this, nadir::tr_("Keyboard shortcuts"), QStringLiteral(
             "F5  start / stop receiving\nF6  start / stop decoding\nF7  record IQ on / off\n"
             "Ctrl+L  choose satellite\nCtrl+1 … Ctrl+9  pages\nCtrl+O  open a recording\n"
             "Ctrl+I  import an observation\nCtrl+Shift+O  open the output folder\n"
@@ -421,7 +422,7 @@ void MainWindow::makeMenus() {
             "Ctrl+Alt+S  save the spectrum image\n"
             "Double-click the level slider for the automatic range\n\nF11  full screen\nCtrl+Q  exit"));
     });
-    add(help, QStringLiteral("About NADIR STATION"), QKeySequence(), [this] { showAbout(); });
+    add(help, nadir::tr_("About NADIR STATION"), QKeySequence(), [this] { showAbout(); });
 
     // Permanent right side of the status bar: where products go and how much room is left there.
     statusOutput_ = new QLabel;
@@ -431,7 +432,7 @@ void MainWindow::makeMenus() {
     const auto refreshOutput = [this] {
         if (spectrum_) spectrum_->setSnapshotDirectory(QDir(outputRootPath_).filePath(QStringLiteral("Screenshots")));
         const QStorageInfo st(outputRootPath_);
-        statusOutput_->setText(QStringLiteral("Output %1  ·  %2 free")
+        statusOutput_->setText(nadir::tr_("Output %1  ·  %2 free")
             .arg(QDir::toNativeSeparators(outputRootPath_),
                  st.isValid() ? QLocale().formattedDataSize(st.bytesAvailable()) : QStringLiteral("—")));
     };
@@ -444,10 +445,10 @@ void MainWindow::makeMenus() {
 
 void MainWindow::showAbout() {
     QMessageBox box(this);
-    box.setWindowTitle(QStringLiteral("About NADIR STATION"));
+    box.setWindowTitle(nadir::tr_("About NADIR STATION"));
     box.setIconPixmap(windowIcon().pixmap(64, 64));
     box.setTextFormat(Qt::RichText);
-    box.setText(QStringLiteral("<b>NADIR STATION</b> %1<br>Meteorological satellite ground station")
+    box.setText(nadir::tr_("<b>NADIR STATION</b> %1<br>Meteorological satellite ground station")
                 .arg(QCoreApplication::applicationVersion()));
     box.setInformativeText(QStringLiteral(
         "FY-2G / FY-2H S-VISSR · GK-2A LRIT and HRIT · GOES GVAR · ELEKTRO-L GGAK<br>"
@@ -463,11 +464,11 @@ void MainWindow::restoreUiState() {
     const QByteArray geometry = s.value(QStringLiteral("geometry")).toByteArray();
     if (!geometry.isEmpty()) restoreGeometry(geometry);
     if (inputSource_) {
-        const int src = s.value(QStringLiteral("inputSource"), 0).toInt();
+        const int src = s.value(nadir::tr_("inputSource"), 0).toInt();
         if (src >= 0 && src < inputSource_->count()) inputSource_->setCurrentIndex(src);
     }
     if (wavPath_) {
-        const QString path = s.value(QStringLiteral("filePath")).toString();
+        const QString path = s.value(nadir::tr_("filePath")).toString();
         if (!path.isEmpty() && QFileInfo::exists(path)) wavPath_->setText(path);
     }
     if (satelliteSelector_) {
@@ -485,8 +486,8 @@ void MainWindow::closeEvent(QCloseEvent* event) {
     QSettings s(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
     s.beginGroup(QStringLiteral("ui2"));
     s.setValue(QStringLiteral("geometry"), saveGeometry());
-    if (inputSource_) s.setValue(QStringLiteral("inputSource"), inputSource_->currentIndex());
-    if (wavPath_) s.setValue(QStringLiteral("filePath"), wavPath_->text().trimmed());
+    if (inputSource_) s.setValue(nadir::tr_("inputSource"), inputSource_->currentIndex());
+    if (wavPath_) s.setValue(nadir::tr_("filePath"), wavPath_->text().trimmed());
     if (satelliteSelector_) s.setValue(QStringLiteral("satellite"), satelliteSelector_->currentData().toInt());
     if (stack_) s.setValue(QStringLiteral("page"), stack_->currentIndex());
     s.endGroup();

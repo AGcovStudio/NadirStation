@@ -1,3 +1,4 @@
+#include <nadir/core/I18n.h>
 #include <QTimeZone>
 #include "decoderpage.h"
 
@@ -38,22 +39,22 @@ QColor healthColour(int h) {
 }
 QString healthWord(int h) {
     switch (h) {
-    case Ok: return QStringLiteral("Healthy");
-    case Warn: return QStringLiteral("Marginal");
-    case Error: return QStringLiteral("Fault");
-    default: return QStringLiteral("Idle");
+    case Ok: return nadir::tr_("Healthy");
+    case Warn: return nadir::tr_("Marginal");
+    case Error: return nadir::tr_("Fault");
+    default: return nadir::tr_("Idle");
     }
 }
 QFont uiFont(double px, int weight = QFont::Normal) {
     QFont f(QStringLiteral("Bahnschrift"));
-    f.setFamilies({QStringLiteral("Bahnschrift"), QStringLiteral("Segoe UI"), QStringLiteral("Inter"), QStringLiteral("DejaVu Sans")});
+    f.setFamilies({QStringLiteral("Bahnschrift"), nadir::tr_("Segoe UI"), nadir::tr_("Inter"), nadir::tr_("DejaVu Sans")});
     f.setPixelSize(int(std::lround(px)));
     f.setWeight(QFont::Weight(weight));
     return f;
 }
 QFont monoFont(double px, int weight = QFont::Normal) {
     QFont f(QStringLiteral("Cascadia Mono"));
-    f.setFamilies({QStringLiteral("Cascadia Mono"), QStringLiteral("JetBrains Mono"), QStringLiteral("Consolas"), QStringLiteral("DejaVu Sans Mono")});
+    f.setFamilies({QStringLiteral("Cascadia Mono"), nadir::tr_("JetBrains Mono"), nadir::tr_("Consolas"), nadir::tr_("DejaVu Sans Mono")});
     f.setStyleHint(QFont::Monospace);
     f.setPixelSize(int(std::lround(px)));
     f.setWeight(QFont::Weight(weight));
@@ -157,7 +158,7 @@ protected:
             for (int i = 0; i < stages_.size(); ++i)
                 if (nodeRect(i).contains(he->pos())) {
                     const Stage& s = stages_[i];
-                    QToolTip::showText(he->globalPos(), QStringLiteral("<b>%1</b> · %2<br>%3<br><span style='color:#9a9ea5'>%4</span>")
+                    QToolTip::showText(he->globalPos(), nadir::tr_("<b>%1</b> · %2<br>%3<br><span style='color:#9a9ea5'>%4</span>")
                                            .arg(s.title.toHtmlEscaped(), healthWord(s.health), s.why.toHtmlEscaped(), s.detail.toHtmlEscaped()), this);
                     return true;
                 }
@@ -311,8 +312,8 @@ protected:
                 if (idx >= 0 && idx < int(cells_.size()) && row >= 0 && row < titles_.size()) {
                     const Column& c = cells_[size_t(idx)];
                     const int h = row < c.health.size() ? c.health[row] : Idle;
-                    QToolTip::showText(he->globalPos(), QStringLiteral("%1 UTC · <b>%2</b> · %3<br>%4")
-                        .arg(QDateTime::fromMSecsSinceEpoch(c.ms, QTimeZone::utc()).toString(QStringLiteral("HH:mm:ss")),
+                    QToolTip::showText(he->globalPos(), nadir::tr_("%1 UTC · <b>%2</b> · %3<br>%4")
+                        .arg(QDateTime::fromMSecsSinceEpoch(c.ms, QTimeZone::utc()).toString(nadir::tr_("HH:mm:ss")),
                              titles_[row].toHtmlEscaped(), healthWord(h),
                              row < c.why.size() ? c.why[row].toHtmlEscaped() : QString()), this);
                     return true;
@@ -359,7 +360,7 @@ protected:
             p.drawLine(QPointF(x, pr.top()), QPointF(x, pr.bottom()));
             p.setPen(tone::muted());
             p.drawText(QRectF(x - 40, pr.bottom() + 3, 80, 14), Qt::AlignCenter,
-                       m == 0 ? QStringLiteral("now") : QStringLiteral("−%1 min").arg(m));
+                       m == 0 ? QStringLiteral("now") : nadir::tr_("−%1 min").arg(m));
         }
     }
 private:
@@ -387,7 +388,7 @@ protected:
         if (rows_.isEmpty()) {
             p.setPen(tone::muted());
             p.setFont(uiFont(12));
-            p.drawText(rect(), Qt::AlignCenter, QStringLiteral("No data has entered the chain yet"));
+            p.drawText(rect(), Qt::AlignCenter, nadir::tr_("No data has entered the chain yet"));
             return;
         }
         for (int i = 0; i < rows_.size(); ++i) {
@@ -412,7 +413,7 @@ protected:
             p.setPen(rej > 0 ? QColor(0xf0, 0x8f, 0x7f) : tone::text());
             const auto fmt = [](double v) { return compact(v); };
             const QString text = rej > 0
-                ? QStringLiteral("%1 %2 · %3 lost (%4 %)").arg(fmt(pass), s.unit, fmt(rej)).arg(100.0 * rej / std::max(1.0, total), 0, 'f', rej / total < 0.01 ? 2 : 1)
+                ? nadir::tr_("%1 %2 · %3 lost (%4 %)").arg(fmt(pass), s.unit, fmt(rej)).arg(100.0 * rej / std::max(1.0, total), 0, 'f', rej / total < 0.01 ? 2 : 1)
                 : QStringLiteral("%1 %2").arg(fmt(pass), s.unit);
             p.drawText(QRectF(barArea.right() + 12, y, textW, 20), Qt::AlignLeft | Qt::AlignVCenter,
                        QFontMetrics(p.font()).elidedText(text, Qt::ElideRight, int(textW)));
@@ -460,7 +461,7 @@ private:
         for (double v : trend_) if (std::isfinite(v)) any = true;
         if (!any) {
             p.setPen(tone::muted());
-            p.drawText(r, Qt::AlignCenter, QStringLiteral("No values yet"));
+            p.drawText(r, Qt::AlignCenter, nadir::tr_("No values yet"));
             return;
         }
         drawTrend(p, r, trend_, healthColour(health_), true, &lo, &hi, unit_.startsWith(QLatin1Char('%')));
@@ -472,7 +473,7 @@ private:
                        std::fabs(v) >= 1000 ? QString::number(v, 'f', 0) : QString::number(v, 'g', 3));
         }
         p.drawText(QRectF(r.left(), r.bottom() + 4, r.width(), 14), Qt::AlignLeft, QStringLiteral("−75 s"));
-        p.drawText(QRectF(r.left(), r.bottom() + 4, r.width(), 14), Qt::AlignRight, QStringLiteral("now · %1").arg(unit_));
+        p.drawText(QRectF(r.left(), r.bottom() + 4, r.width(), 14), Qt::AlignRight, nadir::tr_("now · %1").arg(unit_));
     }
     void paintConstellation(QPainter& p) {
         const double side = std::min(width(), height()) - 20.0;
@@ -483,7 +484,7 @@ private:
         p.drawEllipse(r.center(), side / 4.0, side / 4.0);
         if (pts_.empty()) {
             p.setPen(tone::muted());
-            p.drawText(rect(), Qt::AlignCenter, QStringLiteral("No symbols"));
+            p.drawText(rect(), Qt::AlignCenter, nadir::tr_("No symbols"));
             return;
         }
         double m = 0;
@@ -503,13 +504,13 @@ private:
         const double spread = std::sqrt(var / double(pts_.size())) / m;
         p.setPen(tone::secondary());
         p.drawText(QRectF(8, 6, width() - 16, 14), Qt::AlignLeft,
-                   QStringLiteral("%1 symbols · magnitude spread %2 %").arg(pts_.size()).arg(spread * 100.0, 0, 'f', 1));
+                   nadir::tr_("%1 symbols · magnitude spread %2 %").arg(pts_.size()).arg(spread * 100.0, 0, 'f', 1));
     }
     void paintSpectrum(QPainter& p) {
         const QRectF r = QRectF(rect()).adjusted(40, 10, -10, -18);
         if (db_.size() < 8) {
             p.setPen(tone::muted());
-            p.drawText(rect(), Qt::AlignCenter, QStringLiteral("No spectrum"));
+            p.drawText(rect(), Qt::AlignCenter, nadir::tr_("No spectrum"));
             return;
         }
         float lo = *std::min_element(db_.begin(), db_.end()), hi = *std::max_element(db_.begin(), db_.end());
@@ -536,7 +537,7 @@ private:
         p.setPen(QPen(alpha(tone::warn(), 120), 1, Qt::DashLine));
         p.drawLine(QPointF(r.center().x(), r.top()), QPointF(r.center().x(), r.bottom()));
         p.setPen(tone::muted());
-        p.drawText(QRectF(r.left(), r.bottom() + 2, r.width(), 14), Qt::AlignCenter, QStringLiteral("tuned frequency · dB"));
+        p.drawText(QRectF(r.left(), r.bottom() + 2, r.width(), 14), Qt::AlignCenter, nadir::tr_("tuned frequency · dB"));
     }
     Mode mode_ = Trend;
     std::deque<double> trend_;
@@ -604,11 +605,11 @@ DecoderPage::DecoderPage(QWidget* parent) : QWidget(parent) {
     v->setContentsMargins(4, 2, 4, 4);
     v->setSpacing(8);
 
-    pause_ = new QPushButton(QStringLiteral("Pause"));
+    pause_ = new QPushButton(nadir::tr_("Pause"));
     pause_->setObjectName(QStringLiteral("Quiet"));
     pause_->setCheckable(true);
-    pause_->setToolTip(QStringLiteral("Freeze the display; the data keeps being collected"));
-    auto* clear = new QPushButton(QStringLiteral("Clear history"));
+    pause_->setToolTip(nadir::tr_("Freeze the display; the data keeps being collected"));
+    auto* clear = new QPushButton(nadir::tr_("Clear history"));
     clear->setObjectName(QStringLiteral("Quiet"));
     auto* trailing = new QWidget;
     auto* th = new QHBoxLayout(trailing);
@@ -618,7 +619,7 @@ DecoderPage::DecoderPage(QWidget* parent) : QWidget(parent) {
     th->addSpacing(8);
     th->addWidget(pause_);
     th->addWidget(clear);
-    auto* header = pageHeader(QStringLiteral("Decoder"), QStringLiteral("Every stage of the receive chain, live"), trailing);
+    auto* header = pageHeader(nadir::tr_("Decoder"), nadir::tr_("Every stage of the receive chain, live"), trailing);
     subtitle_ = header->findChild<QLabel*>(QStringLiteral("PageSubtitle"));
     v->addWidget(header);
 
@@ -645,19 +646,19 @@ DecoderPage::DecoderPage(QWidget* parent) : QWidget(parent) {
     auto* lv = new QVBoxLayout(left);
     lv->setContentsMargins(0, 0, 0, 0);
     lv->setSpacing(8);
-    Card tl = card(QStringLiteral("Health over time"), nullptr, QStringLiteral("one column per second · hover for the reason · click a row to inspect"));
+    Card tl = card(nadir::tr_("Health over time"), nullptr, nadir::tr_("one column per second · hover for the reason · click a row to inspect"));
     timeline_ = new HealthTimelineView;
     tl.body->addWidget(timeline_, 1);
     lv->addWidget(tl.frame, 1);
     // Loss funnel and change log side by side: the page has to fit a 768-px-high screen.
     auto* lower = new QHBoxLayout;
     lower->setSpacing(8);
-    Card fn = card(QStringLiteral("Where data is lost"), nullptr, QStringLiteral("since decoding started"));
+    Card fn = card(nadir::tr_("Where data is lost"), nullptr, nadir::tr_("since decoding started"));
     funnel_ = new LossFunnelView;
     fn.body->addWidget(funnel_);
     fn.body->addStretch(1);
     lower->addWidget(fn.frame, 1);
-    Card lg = card(QStringLiteral("Changes"), nullptr, QStringLiteral("every time a stage changes colour"));
+    Card lg = card(nadir::tr_("Changes"), nullptr, nadir::tr_("every time a stage changes colour"));
     log_ = new QPlainTextEdit;
     log_->setReadOnly(true);
     log_->setMaximumBlockCount(600);
@@ -699,7 +700,7 @@ DecoderPage::DecoderPage(QWidget* parent) : QWidget(parent) {
     spark_.resize(7);
     connect(flow_, &PipelineFlowView::stageClicked, this, &DecoderPage::select);
     connect(timeline_, &HealthTimelineView::rowClicked, this, &DecoderPage::select);
-    connect(pause_, &QPushButton::toggled, this, [this](bool on) { paused_ = on; pause_->setText(on ? QStringLiteral("Resume") : QStringLiteral("Pause")); if (!on) present(); });
+    connect(pause_, &QPushButton::toggled, this, [this](bool on) { paused_ = on; pause_->setText(on ? nadir::tr_("Resume") : nadir::tr_("Pause")); if (!on) present(); });
     connect(clear, &QPushButton::clicked, this, [this] {
         timeline_->clear();
         for (auto& d : spark_) d.clear();
@@ -730,10 +731,10 @@ void DecoderPage::setRunState(bool receiving, bool decoding, bool fileInput, con
         pendingHealth_.clear();
         secondWorst_.clear();
         receiverLossCount_ = 0;
-        log_->appendPlainText(QStringLiteral("%1  — decoding started (%2)")
-            .arg(QDateTime::currentDateTimeUtc().toString(QStringLiteral("HH:mm:ss")), satellite.isEmpty() ? QStringLiteral("no satellite") : satellite));
+        log_->appendPlainText(nadir::tr_("%1  — decoding started (%2)")
+            .arg(QDateTime::currentDateTimeUtc().toString(nadir::tr_("HH:mm:ss")), satellite.isEmpty() ? nadir::tr_("no satellite") : satellite));
     } else if (!decoding && decoding_) {
-        log_->appendPlainText(QStringLiteral("%1  — decoding stopped").arg(QDateTime::currentDateTimeUtc().toString(QStringLiteral("HH:mm:ss"))));
+        log_->appendPlainText(nadir::tr_("%1  — decoding stopped").arg(QDateTime::currentDateTimeUtc().toString(nadir::tr_("HH:mm:ss"))));
     }
     receiving_ = receiving;
     decoding_ = decoding;
@@ -791,15 +792,15 @@ void DecoderPage::noteReceiverLoss(const QString& text) {
     ++receiverLossCount_;
     receiverLossText_ = text;
     sinceReceiverLoss_.restart();
-    log_->appendPlainText(QStringLiteral("%1  IQ input             receiver: %2")
-        .arg(QDateTime::currentDateTimeUtc().toString(QStringLiteral("HH:mm:ss")), text));
+    log_->appendPlainText(nadir::tr_("%1  IQ input             receiver: %2")
+        .arg(QDateTime::currentDateTimeUtc().toString(nadir::tr_("HH:mm:ss")), text));
 }
 
 Snapshot DecoderPage::idleTemplate() const {
     Snapshot s;
-    s.link = satellite_.isEmpty() ? QStringLiteral("No satellite selected") : satellite_;
-    const QStringList titles{QStringLiteral("IQ input"), QStringLiteral("Carrier"), QStringLiteral("Demodulator"), QStringLiteral("Frame sync"),
-                             QStringLiteral("Error correction"), QStringLiteral("Data layer"), QStringLiteral("Products")};
+    s.link = satellite_.isEmpty() ? nadir::tr_("No satellite selected") : satellite_;
+    const QStringList titles{nadir::tr_("IQ input"), nadir::tr_("Carrier"), nadir::tr_("Demodulator"), nadir::tr_("Frame sync"),
+                             nadir::tr_("Error correction"), nadir::tr_("Data layer"), nadir::tr_("Products")};
     const QStringList keys{QStringLiteral("iq"), QStringLiteral("carrier"), QStringLiteral("demod"), QStringLiteral("sync"),
                            QStringLiteral("fec"), QStringLiteral("data"), QStringLiteral("product")};
     for (int i = 0; i < titles.size(); ++i) {
@@ -808,7 +809,7 @@ Snapshot DecoderPage::idleTemplate() const {
         st.title = titles[i];
         st.headline = QStringLiteral("—");
         st.caption = QStringLiteral("waiting");
-        st.why = !receiving_ ? QStringLiteral("Not receiving.") : QStringLiteral("The decoder is off.");
+        st.why = !receiving_ ? nadir::tr_("Not receiving.") : nadir::tr_("The decoder is off.");
         s.stages << st;
     }
     return s;
@@ -825,29 +826,29 @@ Snapshot DecoderPage::decorated() const {
         if (fileInput_) {
             // A file is read as fast as the DSP can go, so the load is ~100 % by design.
             for (Metric& m : st.metrics)
-                if (m.name == QLatin1String("DSP load")) { m.health = Ok; m.tip = QStringLiteral("File input: the DSP runs flat out, so ~100 % is normal."); }
+                if (m.name == QLatin1String("DSP load")) { m.health = Ok; m.tip = nadir::tr_("File input: the DSP runs flat out, so ~100 % is normal."); }
             int h = Ok;
             for (const Metric& m : st.metrics) h = worst(h, m.health);
             st.health = h;
             st.headline = QString();
             for (const Metric& m : st.metrics) if (m.name == QLatin1String("Throughput")) st.headline = m.value.section(QLatin1Char(' '), 0, 0) + QStringLiteral(" ×");
-            st.caption = QStringLiteral("file playback, × real time");
-            if (st.health == Ok) st.why = QStringLiteral("Reading the recording as fast as the DSP allows.");
+            st.caption = nadir::tr_("file playback, × real time");
+            if (st.health == Ok) st.why = nadir::tr_("Reading the recording as fast as the DSP allows.");
         }
         if (receiverLossCount_ > 0) {
             const bool recent = sinceReceiverLoss_.isValid() && sinceReceiverLoss_.elapsed() < 10000;
-            st.metrics << Metric{QStringLiteral("Receiver sample loss"), QStringLiteral("%1 reports").arg(receiverLossCount_),
+            st.metrics << Metric{nadir::tr_("Receiver sample loss"), nadir::tr_("%1 reports").arg(receiverLossCount_),
                                  recent ? int(Error) : int(Warn), receiverLossText_};
             if (recent) {
                 st.health = Error;
-                st.why = QStringLiteral("The receiver reported lost samples (USB / network overflow): %1").arg(receiverLossText_);
+                st.why = nadir::tr_("The receiver reported lost samples (USB / network overflow): %1").arg(receiverLossText_);
             } else {
                 st.health = worst(st.health, Warn);
             }
         }
         if (sinceSnapshot_.elapsed() > 2500) {
             st.health = Error;
-            st.why = QStringLiteral("No samples have reached the decoder for %1 s.").arg(double(sinceSnapshot_.elapsed()) / 1000.0, 0, 'f', 0);
+            st.why = nadir::tr_("No samples have reached the decoder for %1 s.").arg(double(sinceSnapshot_.elapsed()) / 1000.0, 0, 'f', 0);
             st.headline = QStringLiteral("stalled");
         }
     }
@@ -857,7 +858,7 @@ Snapshot DecoderPage::decorated() const {
     for (Stage& st : s.stages) {
         if (down && st.health == Error) {
             st.health = Idle;
-            if (!st.why.startsWith(QStringLiteral("Starved"))) st.why = QStringLiteral("Starved: an earlier stage is failing. ") + st.why;
+            if (!st.why.startsWith(nadir::tr_("Starved"))) st.why = nadir::tr_("Starved: an earlier stage is failing. ") + st.why;
         }
         if (st.health == Error) down = true;
     }
@@ -870,7 +871,7 @@ void DecoderPage::logTransition(const Stage& st, int from) {
     if (to <= Ok && from <= Ok) return;
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     const QString line = QStringLiteral("%1  %2 %3 → %4   %5")
-        .arg(QDateTime::currentDateTimeUtc().toString(QStringLiteral("HH:mm:ss")))
+        .arg(QDateTime::currentDateTimeUtc().toString(nadir::tr_("HH:mm:ss")))
         .arg(st.title.leftJustified(18, QLatin1Char(' '), true))
         .arg(healthWord(from).leftJustified(8, QLatin1Char(' ')))
         .arg(healthWord(to).leftJustified(8, QLatin1Char(' ')))
@@ -901,7 +902,7 @@ void DecoderPage::tick() {
     if (uptime_) {
         if (haveSnapshot_ && receiving_ && decoding_) {
             const int s = int(last_.streamSeconds);
-            uptime_->setText(QStringLiteral("signal %1:%2:%3").arg(s / 3600).arg(s / 60 % 60, 2, 10, QLatin1Char('0')).arg(s % 60, 2, 10, QLatin1Char('0')));
+            uptime_->setText(nadir::tr_("signal %1:%2:%3").arg(s / 3600).arg(s / 60 % 60, 2, 10, QLatin1Char('0')).arg(s % 60, 2, 10, QLatin1Char('0')));
         } else {
             uptime_->clear();
         }
@@ -927,17 +928,17 @@ void DecoderPage::present() {
         else if (st.health == worstH && !first) first = &st;
     }
     QString text, toneName;
-    if (!receiving_) { text = QStringLiteral("Not receiving. Start the receiver on the Live page to see the chain."); toneName = QStringLiteral("idle"); }
-    else if (!decoding_) { text = QStringLiteral("Receiving, but the decoder is off. Press Start Decoding to run the chain."); toneName = QStringLiteral("idle"); }
-    else if (!haveSnapshot_) { text = QStringLiteral("Starting… waiting for the first samples to pass through the decoder."); toneName = QStringLiteral("idle"); }
-    else if (worstH == Error && first) { text = QStringLiteral("<b>Fault at %1.</b> %2").arg(first->title.toHtmlEscaped(), first->why.toHtmlEscaped()); toneName = QStringLiteral("error"); }
-    else if (worstH == Warn && first) { text = QStringLiteral("<b>Marginal at %1.</b> %2").arg(first->title.toHtmlEscaped(), first->why.toHtmlEscaped()); toneName = QStringLiteral("warn"); }
+    if (!receiving_) { text = nadir::tr_("Not receiving. Start the receiver on the Live page to see the chain."); toneName = QStringLiteral("idle"); }
+    else if (!decoding_) { text = nadir::tr_("Receiving, but the decoder is off. Press Start Decoding to run the chain."); toneName = QStringLiteral("idle"); }
+    else if (!haveSnapshot_) { text = nadir::tr_("Starting… waiting for the first samples to pass through the decoder."); toneName = QStringLiteral("idle"); }
+    else if (worstH == Error && first) { text = nadir::tr_("<b>Fault at %1.</b> %2").arg(first->title.toHtmlEscaped(), first->why.toHtmlEscaped()); toneName = QStringLiteral("error"); }
+    else if (worstH == Warn && first) { text = nadir::tr_("<b>Marginal at %1.</b> %2").arg(first->title.toHtmlEscaped(), first->why.toHtmlEscaped()); toneName = QStringLiteral("warn"); }
     else if (worstH == Ok) {
         const Stage& last = d.stages.back();
-        text = last.health == Ok ? QStringLiteral("<b>All stages healthy.</b> Data reaches the products: %1 %2.").arg(last.headline, last.caption)
-                                 : QStringLiteral("<b>All active stages healthy.</b> %1").arg(last.why.toHtmlEscaped());
+        text = last.health == Ok ? nadir::tr_("<b>All stages healthy.</b> Data reaches the products: %1 %2.").arg(last.headline, last.caption)
+                                 : nadir::tr_("<b>All active stages healthy.</b> %1").arg(last.why.toHtmlEscaped());
         toneName = QStringLiteral("ok");
-    } else { text = QStringLiteral("Waiting for signal."); toneName = QStringLiteral("idle"); }
+    } else { text = nadir::tr_("Waiting for signal."); toneName = QStringLiteral("idle"); }
     verdict_->setText(text);
     nadirstation::ui::setTone(verdictBox_, "tone", toneName);
 
@@ -947,7 +948,7 @@ void DecoderPage::present() {
         stageTitle_->setText(st.title);
         stageDetail_->setText(st.detail.isEmpty() ? QString() : st.detail);
         stageDetail_->setVisible(!st.detail.isEmpty());
-        stageWhy_->setText(QStringLiteral("<span style='color:%1'>●</span> %2 — %3")
+        stageWhy_->setText(nadir::tr_("<span style='color:%1'>●</span> %2 — %3")
             .arg(healthColour(st.health).name(), healthWord(st.health), st.why.toHtmlEscaped()));
         const StageScopeView::Mode mode = st.key == QLatin1String("demod") ? StageScopeView::Constellation
                                         : st.key == QLatin1String("carrier") ? StageScopeView::Spectrum

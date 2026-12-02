@@ -1,3 +1,4 @@
+#include <nadir/core/I18n.h>
 #include "systemmonitorpage.h"
 
 #include <QDateTime>
@@ -36,7 +37,7 @@ QFrame* makeCard(const QString& eyebrow, QLabel*& value, QLabel*& detail) {
     title->setObjectName(QStringLiteral("SystemEyebrow"));
     value = new QLabel(QStringLiteral("—"));
     value->setObjectName(QStringLiteral("SystemValue"));
-    detail = new QLabel(QStringLiteral("Collecting system data"));
+    detail = new QLabel(nadir::tr_("Collecting system data"));
     detail->setObjectName(QStringLiteral("SystemDetail"));
     layout->addWidget(title);
     layout->addWidget(value);
@@ -146,20 +147,20 @@ SystemMonitorPage::SystemMonitorPage(QWidget* parent) : QWidget(parent) {
 
     auto* heading = new QHBoxLayout;
     auto* titleBox = new QVBoxLayout;
-    auto* title = new QLabel(QStringLiteral("System overview"));
+    auto* title = new QLabel(nadir::tr_("System overview"));
     title->setObjectName(QStringLiteral("SystemTitle"));
-    auto* subtitle = new QLabel(QStringLiteral("Live hardware telemetry · 4 Hz refresh · 60 second history"));
+    auto* subtitle = new QLabel(nadir::tr_("Live hardware telemetry · 4 Hz refresh · 60 second history"));
     subtitle->setObjectName(QStringLiteral("SystemDetail"));
     titleBox->addWidget(title);
     titleBox->addWidget(subtitle);
     heading->addLayout(titleBox);
     heading->addStretch();
-    auto* live = new QLabel(QStringLiteral("Live"));
+    auto* live = new QLabel(nadir::tr_("Live"));
     live->setObjectName(QStringLiteral("SystemLive"));
     auto* liveStack = new QVBoxLayout;
     liveStack->setSpacing(4);
     liveStack->addWidget(live, 0, Qt::AlignRight);
-    refreshInfo_ = new QLabel(QStringLiteral("Waiting for sample"));
+    refreshInfo_ = new QLabel(nadir::tr_("Waiting for sample"));
     refreshInfo_->setObjectName(QStringLiteral("SystemDetail"));
     refreshInfo_->setAlignment(Qt::AlignRight);
     liveStack->addWidget(refreshInfo_);
@@ -168,10 +169,10 @@ SystemMonitorPage::SystemMonitorPage(QWidget* parent) : QWidget(parent) {
 
     auto* metrics = new QGridLayout;
     metrics->setSpacing(10);
-    metrics->addWidget(makeCard(QStringLiteral("CPU load"), cpuValue_, cpuDetail_), 0, 0);
-    metrics->addWidget(makeCard(QStringLiteral("Memory"), memoryValue_, memoryDetail_), 0, 1);
-    metrics->addWidget(makeCard(QStringLiteral("Ground station"), processValue_, processDetail_), 0, 2);
-    metrics->addWidget(makeCard(QStringLiteral("System drive"), diskValue_, diskDetail_), 0, 3);
+    metrics->addWidget(makeCard(nadir::tr_("CPU load"), cpuValue_, cpuDetail_), 0, 0);
+    metrics->addWidget(makeCard(nadir::tr_("Memory"), memoryValue_, memoryDetail_), 0, 1);
+    metrics->addWidget(makeCard(nadir::tr_("Ground station"), processValue_, processDetail_), 0, 2);
+    metrics->addWidget(makeCard(nadir::tr_("System drive"), diskValue_, diskDetail_), 0, 3);
     for (int col = 0; col < 4; ++col) metrics->setColumnStretch(col, 1);
     pageLayout->addLayout(metrics);
 
@@ -180,12 +181,12 @@ SystemMonitorPage::SystemMonitorPage(QWidget* parent) : QWidget(parent) {
     chartCard->setObjectName(QStringLiteral("SystemCard"));
     auto* chartLayout = new QVBoxLayout(chartCard);
     chartLayout->setContentsMargins(14, 12, 14, 8);
-    auto* chartTitle = new QLabel(QStringLiteral("Resource history (60 s)"));
+    auto* chartTitle = new QLabel(nadir::tr_("Resource history (60 s)"));
     chartTitle->setObjectName(QStringLiteral("SystemEyebrow"));
     auto* chartStack = new QVBoxLayout;
     chartStack->setSpacing(4);
-    chart_ = new SystemLoadChart(QStringLiteral("CPU"), QColor(QStringLiteral("#8f86c9")));
-    memoryChart_ = new SystemLoadChart(QStringLiteral("Memory"), QColor(QStringLiteral("#8cc0ee")));
+    chart_ = new SystemLoadChart(nadir::tr_("CPU"), QColor(QStringLiteral("#8f86c9")));
+    memoryChart_ = new SystemLoadChart(nadir::tr_("Memory"), QColor(QStringLiteral("#8cc0ee")));
     chartLayout->addWidget(chartTitle);
     chartStack->addWidget(chart_, 1);
     chartStack->addWidget(memoryChart_, 1);
@@ -197,15 +198,15 @@ SystemMonitorPage::SystemMonitorPage(QWidget* parent) : QWidget(parent) {
     auto* stationLayout = new QVBoxLayout(station);
     stationLayout->setContentsMargins(18, 16, 18, 16);
     stationLayout->setSpacing(8);
-    auto* stationTitle = new QLabel(QStringLiteral("Receiver status"));
+    auto* stationTitle = new QLabel(nadir::tr_("Receiver status"));
     stationTitle->setObjectName(QStringLiteral("SystemEyebrow"));
-    stationState_ = new QLabel(QStringLiteral("IDLE · READY"));
+    stationState_ = new QLabel(nadir::tr_("IDLE · READY"));
     stationState_->setObjectName(QStringLiteral("SystemValueSmall"));
-    receiverInput_ = new QLabel(QStringLiteral("PlutoSDR · IP"));
+    receiverInput_ = new QLabel(nadir::tr_("PlutoSDR · IP"));
     receiverInput_->setObjectName(QStringLiteral("SystemDetail"));
     receiverConfig_ = new QLabel(QStringLiteral("2.000 MS/s   ·   2.000 MHz\nGain 35 dB"));
     receiverConfig_->setObjectName(QStringLiteral("SystemConfig"));
-    decoderSummary_ = new QLabel(QStringLiteral("Decoder waiting for telemetry"));
+    decoderSummary_ = new QLabel(nadir::tr_("Decoder waiting for telemetry"));
     decoderSummary_->setObjectName(QStringLiteral("SystemDetail"));
     decoderSummary_->setWordWrap(true);
     stationLayout->addWidget(stationTitle);
@@ -222,9 +223,9 @@ SystemMonitorPage::SystemMonitorPage(QWidget* parent) : QWidget(parent) {
     systemInfo->setObjectName(QStringLiteral("SystemCard"));
     auto* infoLayout = new QHBoxLayout(systemInfo);
     infoLayout->setContentsMargins(18, 13, 18, 13);
-    auto* infoTitle = new QLabel(QStringLiteral("Host"));
+    auto* infoTitle = new QLabel(nadir::tr_("Host"));
     infoTitle->setObjectName(QStringLiteral("SystemEyebrow"));
-    coreInfo_ = new QLabel(QStringLiteral("CPU threads: %1").arg(QThread::idealThreadCount()));
+    coreInfo_ = new QLabel(nadir::tr_("CPU threads: %1").arg(QThread::idealThreadCount()));
     coreInfo_->setObjectName(QStringLiteral("SystemDetail"));
     osInfo_ = new QLabel(QStringLiteral("%1 · %2").arg(QSysInfo::prettyProductName(), QSysInfo::currentCpuArchitecture()));
     osInfo_->setObjectName(QStringLiteral("SystemDetail"));
@@ -233,7 +234,7 @@ SystemMonitorPage::SystemMonitorPage(QWidget* parent) : QWidget(parent) {
     infoLayout->addWidget(coreInfo_);
     infoLayout->addStretch();
     infoLayout->addWidget(osInfo_);
-    auto* copyright = new QLabel(QStringLiteral("© 2026 AGcov (BI2QYN)"));
+    auto* copyright = new QLabel(nadir::tr_("© 2026 AGcov (BI2QYN)"));
     copyright->setObjectName(QStringLiteral("SystemDetail"));
     infoLayout->addSpacing(18);
     infoLayout->addWidget(copyright);
@@ -254,7 +255,7 @@ void SystemMonitorPage::setStationSummary(const QString& state, const QString& i
                                           const QString& sampleRate, const QString& bandwidth,
                                           double gainDb) {
     stationState_->setText(state);
-    const bool active = state.contains(QStringLiteral("RECEIVING"));
+    const bool active = state.contains(nadir::tr_("RECEIVING"));
     stationState_->setStyleSheet(active
         ? QStringLiteral("color:#6fd5a1;")
         : QStringLiteral("color:#e9bd62;"));
@@ -310,12 +311,12 @@ void SystemMonitorPage::sampleSystem() {
     cpuPercent = qBound(0.0, cpuPercent, 100.0);
     memoryPercent = qBound(0.0, memoryPercent, 100.0);
     setMetric(cpuValue_, cpuDetail_, QStringLiteral("%1%").arg(cpuPercent, 0, 'f', 0),
-              QStringLiteral("%1 logical threads").arg(QThread::idealThreadCount()));
+              nadir::tr_("%1 logical threads").arg(QThread::idealThreadCount()));
     setMetric(memoryValue_, memoryDetail_, QStringLiteral("%1%").arg(memoryPercent, 0, 'f', 0),
-              totalMemory ? QStringLiteral("%1 / %2 in use").arg(bytesText(totalMemory - availableMemory), bytesText(totalMemory))
-                          : QStringLiteral("Memory telemetry unavailable"));
+              totalMemory ? nadir::tr_("%1 / %2 in use").arg(bytesText(totalMemory - availableMemory), bytesText(totalMemory))
+                          : nadir::tr_("Memory telemetry unavailable"));
     setMetric(processValue_, processDetail_, processBytes ? bytesText(processBytes) : QStringLiteral("—"),
-              QStringLiteral("FY-2G Station working set"));
+              nadir::tr_("FY-2G Station working set"));
 
     const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
     if (lastDiskSampleMs_ == 0 || nowMs - lastDiskSampleMs_ >= 10000) {
@@ -325,10 +326,10 @@ void SystemMonitorPage::sampleSystem() {
             const auto free = static_cast<quint64>(drive.bytesAvailable());
             const auto usedPercent = 100.0 * static_cast<double>(total - free) / total;
             cachedDiskValue_ = QStringLiteral("%1%").arg(usedPercent, 0, 'f', 0);
-            cachedDiskDetail_ = QStringLiteral("%1 free of %2").arg(bytesText(free), bytesText(total));
+            cachedDiskDetail_ = nadir::tr_("%1 free of %2").arg(bytesText(free), bytesText(total));
         } else {
             cachedDiskValue_ = QStringLiteral("—");
-            cachedDiskDetail_ = QStringLiteral("Drive telemetry unavailable");
+            cachedDiskDetail_ = nadir::tr_("Drive telemetry unavailable");
         }
         lastDiskSampleMs_ = nowMs;
     }
@@ -341,6 +342,6 @@ void SystemMonitorPage::sampleSystem() {
     static_cast<SystemLoadChart*>(chart_)->setHistory(cpuHistory_, historyCount_, historyPos_);
     static_cast<SystemLoadChart*>(memoryChart_)->setHistory(memoryHistory_, historyCount_, historyPos_);
     if (refreshInfo_)
-        refreshInfo_->setText(QStringLiteral("%1   ·   250 ms").arg(QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss.zzz"))));
+        refreshInfo_->setText(QStringLiteral("%1   ·   250 ms").arg(QDateTime::currentDateTime().toString(nadir::tr_("HH:mm:ss.zzz"))));
     emit refreshStationRequested();
 }

@@ -1,3 +1,4 @@
+// Part of NADIR Station, distributed under the GNU AGPL v3.0. See LICENSE.
 #pragma once
 // A baseband source: an SDR, a network stream or a recording.
 //

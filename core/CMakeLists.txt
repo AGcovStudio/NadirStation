@@ -16,6 +16,7 @@ add_library(nadir_core SHARED
     src/PluginRegistry.cpp
     src/ReceiverBridge.cpp
     src/IqFile.cpp
+    src/JsonPipeline.cpp
     include/nadir/core/I18n.h
     include/nadir/core/PluginRegistry.h
     include/nadir/core/ReceiverBridge.h

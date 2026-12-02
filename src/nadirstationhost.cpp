@@ -9,12 +9,20 @@
 
 #include "runtime_logger.h"
 
+#include <nadir/core/JsonPipeline.h>
 #include <nadir/sdk/Events.h>
+
+#include <QCoreApplication>
 
 #include <QDateTime>
 #include <QDir>
 #include <QTimeZone>
 #include <QVariant>
+
+nadir::sdk::IPipeline* NadirStationDecoder::activePipeline() const {
+    if (pipeline_) return pipeline_.get();
+    return static_cast<nadir::sdk::IPipeline*>(jsonPipeline_.get());
+}
 
 void NadirStationDecoder::selectPipeline() {
     // Dropped first: configure() of the next candidate must not run beside a live chain.
@@ -43,6 +51,20 @@ void NadirStationDecoder::selectPipeline() {
         nadirstation::log::write(QStringLiteral("Pipeline: %1 (%2)").arg(info.name, info.id));
         return;
     }
+
+    // Nothing compiled claims this downlink: try the chains written as data.
+    QStringList errors;
+    const QString directory = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("pipelines"));
+    for (const auto& spec : nadir::loadJsonPipelines(directory, &errors)) {
+        if (!spec.matches(config)) continue;
+        auto candidate = std::make_unique<nadir::JsonPipeline>(spec);
+        candidate->configure(this, config);
+        candidate->start();
+        nadirstation::log::write(QStringLiteral("Pipeline: %1 (json %2)").arg(spec.name, spec.path));
+        jsonPipeline_ = std::move(candidate);
+        return;
+    }
+    for (const auto& error : errors) nadirstation::log::write(QStringLiteral("Pipeline file: %1").arg(error));
 }
 
 void NadirStationDecoder::status(nadir::sdk::Level level, const QString& text) {

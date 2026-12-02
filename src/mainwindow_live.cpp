@@ -1,5 +1,6 @@
 // The Live page: receiver controls on the left, the spectrum in the middle, the constellation,
 // receive quality and the image preview on the right.
+#include <nadir/core/I18n.h>
 #include "mainwindow.h"
 #include "uikit.h"
 #include "snrtrend.h"
@@ -77,16 +78,16 @@ QWidget* MainWindow::makeControlPanel() {
     lay->setSpacing(4);
 
     // ---- Signal source ----
-    lay->addWidget(label(QStringLiteral("Signal source"), "SectionTitle"));
+    lay->addWidget(label(nadir::tr_("Signal source"), "SectionTitle"));
     auto* sourceBox = new QWidget;
     Form sourceForm(sourceBox);
     inputSource_ = new QComboBox;
     inputSource_->addItems({"Pluto IP", "RTL-SDR", "File input (WAV / cs16 / cs8)", "HackRF One", "Pluto USB", "SatDump SDR Server"});
-    sourceForm.row(QStringLiteral("Input"), inputSource_);
-    dcBlocking_ = new QCheckBox(QStringLiteral("DC blocking"));
+    sourceForm.row(nadir::tr_("Input"), inputSource_);
+    dcBlocking_ = new QCheckBox(nadir::tr_("DC blocking"));
     dcBlocking_->setChecked(QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"))
-                                .value(QStringLiteral("rx/dcBlocking"), false).toBool());
-    dcBlocking_->setToolTip(QStringLiteral("Removes the narrow DC spike from live or recorded IQ. Applies when reception starts."));
+                                .value(nadir::tr_("rx/dcBlocking"), false).toBool());
+    dcBlocking_->setToolTip(nadir::tr_("Removes the narrow DC spike from live or recorded IQ. Applies when reception starts."));
     connect(dcBlocking_, &QCheckBox::toggled, this, [](bool enabled) {
         QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation")).setValue(QStringLiteral("rx/dcBlocking"), enabled);
     });
@@ -98,9 +99,9 @@ QWidget* MainWindow::makeControlPanel() {
         rtlDeviceIndex_ = new QSpinBox;
         rtlDeviceIndex_->setRange(0, 31);
         rtlDeviceIndex_->setValue(0);
-        rtlDeviceIndex_->setToolTip(QStringLiteral("RTL-SDR index in the driver's device list, counting from 0."));
-        rtlForm.row(QStringLiteral("Device index"), rtlDeviceIndex_);
-        rtlAutoBiasTee_ = new QCheckBox(QStringLiteral("Bias-T power"));
+        rtlDeviceIndex_->setToolTip(nadir::tr_("RTL-SDR index in the driver's device list, counting from 0."));
+        rtlForm.row(nadir::tr_("Device index"), rtlDeviceIndex_);
+        rtlAutoBiasTee_ = new QCheckBox(nadir::tr_("Bias-T power"));
         rtlAutoBiasTee_->setChecked(false);
         rtlForm.row(QString(), rtlAutoBiasTee_);
     }
@@ -113,16 +114,16 @@ QWidget* MainWindow::makeControlPanel() {
         hackrfDeviceIndex_ = new QSpinBox;
         hackrfDeviceIndex_->setRange(0, 15);
         hackrfDeviceIndex_->setValue(0);
-        hackrfDeviceIndex_->setToolTip(QStringLiteral("HackRF index in libhackrf's device list, counting from 0."));
-        hackrfForm.row(QStringLiteral("Device index"), hackrfDeviceIndex_);
-        hackrfAntennaPower_ = new QCheckBox(QStringLiteral("Antenna port power (3.3 V)"));
+        hackrfDeviceIndex_->setToolTip(nadir::tr_("HackRF index in libhackrf's device list, counting from 0."));
+        hackrfForm.row(nadir::tr_("Device index"), hackrfDeviceIndex_);
+        hackrfAntennaPower_ = new QCheckBox(nadir::tr_("Antenna port power (3.3 V)"));
         hackrfAntennaPower_->setChecked(false);
-        hackrfAntennaPower_->setToolTip(QStringLiteral("Powers an LNA through the antenna port. Leave off unless the LNA needs it."));
+        hackrfAntennaPower_->setToolTip(nadir::tr_("Powers an LNA through the antenna port. Leave off unless the LNA needs it."));
         hackrfForm.row(QString(), hackrfAntennaPower_);
         QSettings hardware(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-        hackrfAmp_ = new QCheckBox(QStringLiteral("RF amplifier"));
+        hackrfAmp_ = new QCheckBox(nadir::tr_("RF amplifier"));
         hackrfAmp_->setChecked(hardware.value(QStringLiteral("hackrf/amplifier"), false).toBool());
-        hackrfAmp_->setToolTip(QStringLiteral("Enables the HackRF front-end amplifier for reception."));
+        hackrfAmp_->setToolTip(nadir::tr_("Enables the HackRF front-end amplifier for reception."));
         hackrfForm.row(QString(), hackrfAmp_);
         connect(hackrfAmp_, &QCheckBox::toggled, this, [](bool enabled) {
             QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"))
@@ -141,8 +142,8 @@ QWidget* MainWindow::makeControlPanel() {
             hackrfForm.row(label, box);
             return box;
         };
-        hackrfLna_ = gainStage(QStringLiteral("LNA gain"), QStringLiteral("hackrf/lna"), 40, 8, 16);
-        hackrfVga_ = gainStage(QStringLiteral("VGA gain"), QStringLiteral("hackrf/vga"), 62, 2, 18);
+        hackrfLna_ = gainStage(nadir::tr_("LNA gain"), QStringLiteral("hackrf/lna"), 40, 8, 16);
+        hackrfVga_ = gainStage(nadir::tr_("VGA gain"), QStringLiteral("hackrf/vga"), 62, 2, 18);
     }
     sourceForm.row(QString(), hackrfOptions_);
     hackrfOptions_->hide();
@@ -157,10 +158,10 @@ QWidget* MainWindow::makeControlPanel() {
     satDumpDevice_ = new QSpinBox;
     satDumpDevice_->setRange(0, 255);
     satDumpDevice_->setValue(remoteSettings.value(QStringLiteral("satdump/device"), 0).toInt());
-    remoteForm.row(QStringLiteral("Server host"), satDumpHost_);
-    remoteForm.row(QStringLiteral("Server port"), satDumpPort_);
-    remoteForm.row(QStringLiteral("SDR index"), satDumpDevice_);
-    satDumpDevice_->setToolTip(QStringLiteral("Index in the SDR list returned by the SatDump server, counting from 0."));
+    remoteForm.row(nadir::tr_("Server host"), satDumpHost_);
+    remoteForm.row(nadir::tr_("Server port"), satDumpPort_);
+    remoteForm.row(nadir::tr_("SDR index"), satDumpDevice_);
+    satDumpDevice_->setToolTip(nadir::tr_("Index in the SDR list returned by the SatDump server, counting from 0."));
     sourceForm.row(QString(), satDumpOptions_);
     satDumpOptions_->hide();
 
@@ -169,31 +170,31 @@ QWidget* MainWindow::makeControlPanel() {
     wavLay->setContentsMargins(0, 0, 0, 0);
     wavLay->setSpacing(6);
     wavPath_ = new QLineEdit;
-    wavPath_->setPlaceholderText("WAV, or raw I/Q .cs16 / .cs8 / .cu8…");
+    wavPath_->setPlaceholderText(nadir::tr_("WAV, or raw I/Q .cs16 / .cs8 / .cu8…"));
     wavPath_->setToolTip(QStringLiteral(
         "WAV: 2-channel 16-bit PCM; the sample rate is read from the header.\n"
         "Raw I/Q: .cs16 (int16), .cs8 (int8), .cu8 (uint8, rtl_sdr), I/Q interleaved. The sample rate is taken from, in order:\n"
         "the rate field of a .txt with the same name -> a number with a unit in the file name (e.g. 2500000SPS, 2.5MSPS) -> the Sample rate below."));
     wavBrowse_ = new QPushButton(QStringLiteral("…"));
-    wavBrowse_->setToolTip(QStringLiteral("Choose a recording"));
+    wavBrowse_->setToolTip(nadir::tr_("Choose a recording"));
     wavBrowse_->setFixedWidth(34);
     wavLay->addWidget(wavPath_, 1);
     wavLay->addWidget(wavBrowse_);
-    sourceForm.row(QStringLiteral("File"), wavRow);
+    sourceForm.row(nadir::tr_("File"), wavRow);
     wavSpeed_ = new QComboBox;
     wavSpeed_->addItems({"Real-time", "4×", "Offline contiguous (Max)"});
     wavSpeed_->setCurrentIndex(2);
-    sourceForm.row(QStringLiteral("Playback"), wavSpeed_);
+    sourceForm.row(nadir::tr_("Playback"), wavSpeed_);
     wavRange_ = new QComboBox;
     wavRange_->addItems({"Full file", "First 50%", "First 25%"});
     wavRange_->setCurrentIndex(0);   // full file, also with Max
-    sourceForm.row(QStringLiteral("Range"), wavRange_);
+    sourceForm.row(nadir::tr_("Range"), wavRange_);
     lay->addWidget(sourceBox);
 
     // ---- Tuning ----
     lay->addSpacing(6);
     lay->addWidget(rule());
-    lay->addWidget(label(QStringLiteral("Tuning"), "SectionTitle"));
+    lay->addWidget(label(nadir::tr_("Tuning"), "SectionTitle"));
     auto* tuneBox = new QWidget;
     Form tuneForm(tuneBox);
     freq_ = new QDoubleSpinBox;
@@ -203,7 +204,7 @@ QWidget* MainWindow::makeControlPanel() {
     freq_->setValue(1687.500);
     freq_->setSuffix(" MHz");
     freq_->setSingleStep(0.001);
-    tuneForm.row(QStringLiteral("Centre frequency"), freq_);
+    tuneForm.row(nadir::tr_("Centre frequency"), freq_);
 
     // Issue #4: tune the SDR this far from the downlink and move the signal back digitally, so the
     // SDR's DC spike (HackRF, Pluto, RTL-SDR all have one at the tuned frequency) falls outside the
@@ -212,7 +213,7 @@ QWidget* MainWindow::makeControlPanel() {
     freqShift_->setRange(-4000.0, 4000.0);
     freqShift_->setDecimals(0);
     freqShift_->setSingleStep(50.0);
-    freqShift_->setSuffix(QStringLiteral(" kHz"));
+    freqShift_->setSuffix(nadir::tr_(" kHz"));
     freqShift_->setValue(QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation")).value(QStringLiteral("rx/frequencyShiftKHz"), 0.0).toDouble());
     freqShift_->setToolTip(QStringLiteral("Decoder frequency shift: the receiver is tuned this far from the centre frequency and the "
                                           "signal is moved back in software, so the DC spike lands beside the signal instead of on it. "
@@ -222,7 +223,7 @@ QWidget* MainWindow::makeControlPanel() {
     connect(freqShift_, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, [](double v) {
         QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation")).setValue(QStringLiteral("rx/frequencyShiftKHz"), v);
     });
-    tuneForm.row(QStringLiteral("Frequency shift"), freqShift_);
+    tuneForm.row(nadir::tr_("Frequency shift"), freqShift_);
 
     gain_ = new QDoubleSpinBox;
     gain_->setRange(-30, 73);
@@ -230,7 +231,7 @@ QWidget* MainWindow::makeControlPanel() {
     gain_->setSuffix(" dB");
     gain_->setToolTip(QStringLiteral("Takes effect at once while receiving; remembered per satellite and input source.\n"
                                      "The PlutoSDR's AD9361 tops out near 71 dB around 1.7 GHz: a higher value is limited to what the board accepts."));
-    tuneForm.row(QStringLiteral("Gain"), gain_);
+    tuneForm.row(nadir::tr_("Gain"), gain_);
     // Applied at once while the Pluto runs, and remembered per satellite and input source, so the
     // value tuned for one downlink comes back with it.
     connect(gain_, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, [this](double v) {
@@ -238,20 +239,20 @@ QWidget* MainWindow::makeControlPanel() {
         const int sat = satelliteSelector_ ? satelliteSelector_->currentData().toInt() : 0;
         if (sat > 0) {
             QSettings s(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-            s.setValue(QStringLiteral("rx/gainDb/%1/%2").arg(inputSource_ ? inputSource_->currentIndex() : 0).arg(sat), v);
+            s.setValue(nadir::tr_("rx/gainDb/%1/%2").arg(inputSource_ ? inputSource_->currentIndex() : 0).arg(sat), v);
         }
     });
 
     sampleRate_ = new QComboBox;
     sampleRate_->addItems({"6.000 MS/s", "5.000 MS/s", "4.000 MS/s", "3.000 MS/s", "2.500 MS/s", "2.400 MS/s", "2.000 MS/s", "8.000 MS/s", "10.000 MS/s", "3.200 MS/s"});
-    sampleRate_->addItem(QStringLiteral("Manual…"), -1);
+    sampleRate_->addItem(nadir::tr_("Manual…"), -1);
     // 2.500 MS/s, the rate the bank holds a lock at (index four of the list above).
     sampleRate_->setCurrentIndex(4);
     sampleRateManual_ = new QDoubleSpinBox;
     sampleRateManual_->setRange(0.1, 61.44);
     sampleRateManual_->setDecimals(3);
     sampleRateManual_->setSingleStep(0.1);
-    sampleRateManual_->setSuffix(QStringLiteral(" MS/s"));
+    sampleRateManual_->setSuffix(nadir::tr_(" MS/s"));
     sampleRateManual_->setValue(2.5);
     sampleRateManual_->setToolTip(QStringLiteral("Sample rate in MS/s. What the device accepts depends on the input: "
                                                  "RTL-SDR up to 3.2, HackRF One 2 to 20, PlutoSDR up to 61.44 "
@@ -268,20 +269,20 @@ QWidget* MainWindow::makeControlPanel() {
         sampleRateManual_->setVisible(manual);
         const int item = sampleRate_->findData(-1);
         if (item >= 0)
-            sampleRate_->setItemText(item, manual ? QStringLiteral("Manual (%1 MS/s)").arg(sampleRateManual_->value(), 0, 'f', 3)
-                                                  : QStringLiteral("Manual…"));
+            sampleRate_->setItemText(item, manual ? nadir::tr_("Manual (%1 MS/s)").arg(sampleRateManual_->value(), 0, 'f', 3)
+                                                  : nadir::tr_("Manual…"));
     };
     connect(sampleRate_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, syncSampleRateBox);
     connect(sampleRateManual_, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, syncSampleRateBox);
-    tuneForm.row(QStringLiteral("Sample rate"), sampleRateRow);
+    tuneForm.row(nadir::tr_("Sample rate"), sampleRateRow);
 
     bandwidth_ = new QComboBox;
-    bandwidth_->addItem(QStringLiteral("None (no bandwidth limit)"), 0);
-    bandwidth_->addItem(QStringLiteral("2.000 MHz"), 2000000);
-    bandwidth_->addItem(QStringLiteral("1.800 MHz"), 1800000);
-    bandwidth_->addItem(QStringLiteral("1.000 MHz"), 1000000);
-    bandwidth_->addItem(QStringLiteral("5.200 MHz"), 5200000);
-    bandwidth_->addItem(QStringLiteral("Manual…"), -1);
+    bandwidth_->addItem(nadir::tr_("None (no bandwidth limit)"), 0);
+    bandwidth_->addItem(nadir::tr_("2.000 MHz"), 2000000);
+    bandwidth_->addItem(nadir::tr_("1.800 MHz"), 1800000);
+    bandwidth_->addItem(nadir::tr_("1.000 MHz"), 1000000);
+    bandwidth_->addItem(nadir::tr_("5.200 MHz"), 5200000);
+    bandwidth_->addItem(nadir::tr_("Manual…"), -1);
     // S-VISSR's transmitted channel bandwidth is 2 MHz; narrowing this to 1 MHz rejects valid sidebands.
     bandwidth_->setCurrentIndex(0);   // None. Not remembered, so every launch starts on None.
     bandwidth_->setToolTip(QStringLiteral("None sends no bandwidth limit: the receiver opens its filter to follow the sample rate.\n"
@@ -290,7 +291,7 @@ QWidget* MainWindow::makeControlPanel() {
     bandwidthManual_->setRange(0.05, 60.0);
     bandwidthManual_->setDecimals(3);
     bandwidthManual_->setSingleStep(0.1);
-    bandwidthManual_->setSuffix(QStringLiteral(" MHz"));
+    bandwidthManual_->setSuffix(nadir::tr_(" MHz"));
     bandwidthManual_->setValue(2.0);
     bandwidthManual_->setToolTip(QStringLiteral("RF bandwidth in MHz. The receiver rounds it to what its hardware supports "
                                                 "(PlutoSDR 0.2-56 MHz, HackRF the nearest filter step)."));
@@ -306,12 +307,12 @@ QWidget* MainWindow::makeControlPanel() {
         bandwidthManual_->setVisible(manual);
         const int item = bandwidth_->findData(-1);
         if (item >= 0)
-            bandwidth_->setItemText(item, manual ? QStringLiteral("Manual (%1 MHz)").arg(bandwidthManual_->value(), 0, 'f', 3)
-                                                 : QStringLiteral("Manual…"));
+            bandwidth_->setItemText(item, manual ? nadir::tr_("Manual (%1 MHz)").arg(bandwidthManual_->value(), 0, 'f', 3)
+                                                 : nadir::tr_("Manual…"));
     };
     connect(bandwidth_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, syncBandwidthBox);
     connect(bandwidthManual_, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, syncBandwidthBox);
-    tuneForm.row(QStringLiteral("RF bandwidth"), bandwidthRow);
+    tuneForm.row(nadir::tr_("RF bandwidth"), bandwidthRow);
     lay->addWidget(tuneBox);
 
     const auto applyKey = [this](const QString& path) {
@@ -326,7 +327,7 @@ QWidget* MainWindow::makeControlPanel() {
     // ---- Demodulator ----
     lay->addSpacing(6);
     lay->addWidget(rule());
-    lay->addWidget(label(QStringLiteral("Demodulator"), "SectionTitle"));
+    lay->addWidget(label(nadir::tr_("Demodulator"), "SectionTitle"));
     auto* demodBox = new QWidget;
     Form demodForm(demodBox);
     // Both accept a typed value as well as the presets; a satellite change restores its defaults
@@ -352,41 +353,41 @@ QWidget* MainWindow::makeControlPanel() {
     rrcAlpha_->setCurrentText("0.50");
     rrcAlpha_->setToolTip(QStringLiteral("Root-raised-cosine roll-off of the matched filter (0.05–1.00). Type a value or pick one; "
                                          "used from the next Start Decode. Changing the satellite restores 0.50."));
-    demodForm.row(QStringLiteral("RRC roll-off"), rrcAlpha_);
+    demodForm.row(nadir::tr_("RRC roll-off"), rrcAlpha_);
     pllBandwidth_ = new QComboBox;
     editableNumber(pllBandwidth_, {"0.002", "0.005", "0.010", "0.020", "0.040"}, 0.0005, 0.25, 4);
     pllBandwidth_->setCurrentText("0.020");
-    demodForm.row(QStringLiteral("PLL bandwidth"), pllBandwidth_);
+    demodForm.row(nadir::tr_("PLL bandwidth"), pllBandwidth_);
     lay->addWidget(demodBox);
 
     // ---- Recording ----
     lay->addSpacing(6);
     lay->addWidget(rule());
-    lay->addWidget(label(QStringLiteral("IQ recording"), "SectionTitle"));
+    lay->addWidget(label(nadir::tr_("IQ recording"), "SectionTitle"));
     {
         QSettings rs(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
         auto* row = new QWidget;
         Form recForm(row);
         recordFormat_ = new QComboBox;
-        recordFormat_->addItem(QStringLiteral("Auto (cs16 Pluto / cu8 RTL-SDR)"), QStringLiteral("auto"));
-        recordFormat_->addItem(QStringLiteral("cs16 - 16-bit I/Q"), QStringLiteral("cs16"));
-        recordFormat_->addItem(QStringLiteral("cs8 - 8-bit signed I/Q"), QStringLiteral("cs8"));
-        recordFormat_->addItem(QStringLiteral("cu8 - 8-bit unsigned I/Q"), QStringLiteral("cu8"));
-        recordFormat_->addItem(QStringLiteral("WAV - 16-bit stereo (I/Q)"), QStringLiteral("wav"));
+        recordFormat_->addItem(nadir::tr_("Auto (cs16 Pluto / cu8 RTL-SDR)"), QStringLiteral("auto"));
+        recordFormat_->addItem(nadir::tr_("cs16 - 16-bit I/Q"), QStringLiteral("cs16"));
+        recordFormat_->addItem(nadir::tr_("cs8 - 8-bit signed I/Q"), QStringLiteral("cs8"));
+        recordFormat_->addItem(nadir::tr_("cu8 - 8-bit unsigned I/Q"), QStringLiteral("cu8"));
+        recordFormat_->addItem(nadir::tr_("WAV - 16-bit stereo (I/Q)"), QStringLiteral("wav"));
         recordFormat_->setToolTip(QStringLiteral(
             "cs16 keeps every Pluto sample; cu8 keeps every RTL-SDR sample (the formats the devices deliver).\n"
             "cs8 is half the size of cs16 (a Pluto recording keeps its top 8 bits).\n"
             "WAV is 16-bit stereo with the sample rate in its header, for other tools."));
         const int fi = recordFormat_->findData(rs.value(QStringLiteral("record/format"), QStringLiteral("auto")).toString());
         recordFormat_->setCurrentIndex(fi >= 0 ? fi : 0);
-        recForm.row(QStringLiteral("Format"), recordFormat_);
+        recForm.row(nadir::tr_("Format"), recordFormat_);
         recordLimit_ = new QComboBox;
-        recordLimit_->addItem(QStringLiteral("No limit"), 0);
-        for (int m : {1, 5, 10, 30, 60}) recordLimit_->addItem(QStringLiteral("%1 min").arg(m), m);
-        recordLimit_->setToolTip(QStringLiteral("Stop the recording automatically after this long."));
-        const int li = recordLimit_->findData(rs.value(QStringLiteral("record/limitMin"), 0).toInt());
+        recordLimit_->addItem(nadir::tr_("No limit"), 0);
+        for (int m : {1, 5, 10, 30, 60}) recordLimit_->addItem(nadir::tr_("%1 min").arg(m), m);
+        recordLimit_->setToolTip(nadir::tr_("Stop the recording automatically after this long."));
+        const int li = recordLimit_->findData(rs.value(nadir::tr_("record/limitMin"), 0).toInt());
         recordLimit_->setCurrentIndex(li >= 0 ? li : 0);
-        recForm.row(QStringLiteral("Stop after"), recordLimit_);
+        recForm.row(nadir::tr_("Stop after"), recordLimit_);
         connect(recordFormat_, &QComboBox::currentIndexChanged, this, [this] {
             QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation")).setValue(QStringLiteral("record/format"), recordFormat_->currentData().toString());
         });
@@ -413,15 +414,15 @@ QWidget* MainWindow::makeControlPanel() {
     al->setContentsMargins(14, 10, 14, 14);
     al->setSpacing(8);
     al->addWidget(rule());
-    connLabel_ = label(QStringLiteral("Pluto: offline (simulation)"), "ConnState");
+    connLabel_ = label(nadir::tr_("Pluto: offline (simulation)"), "ConnState");
     connLabel_->setProperty("tone", QStringLiteral("warn"));
     al->addWidget(connLabel_);
-    rxBtn_ = new QPushButton("Start Receiving");
+    rxBtn_ = new QPushButton(nadir::tr_("Start Receiving"));
     rxBtn_->setObjectName(QStringLiteral("Primary"));
     rxBtn_->setMinimumHeight(40);
     rxBtn_->setCursor(Qt::PointingHandCursor);
     al->addWidget(rxBtn_);
-    decodeBtn_ = new QPushButton("Start Decode");
+    decodeBtn_ = new QPushButton(nadir::tr_("Start Decode"));
     decodeBtn_->setObjectName(QStringLiteral("Secondary"));
     decodeBtn_->setMinimumHeight(36);
     decodeBtn_->setCursor(Qt::PointingHandCursor);
@@ -486,25 +487,25 @@ QWidget* MainWindow::makeProcessingPage() {
     fftSize_ = new QComboBox;
     fftSize_->addItems({"512", "1024", "2048", "4096", "8192", "16384"});
     fftSize_->setCurrentText("2048");
-    fftSize_->setToolTip(QStringLiteral("FFT size: larger gives finer frequency resolution but costs more CPU"));
+    fftSize_->setToolTip(nadir::tr_("FFT size: larger gives finer frequency resolution but costs more CPU"));
     fftWindow_ = new QComboBox;
     fftWindow_->addItems({"Hann", "Hamming", "Blackman", "Nuttall", "Rectangular"});
-    fftWindow_->setToolTip(QStringLiteral("Spectrum window: trades spectral leakage against main-lobe width"));
+    fftWindow_->setToolTip(nadir::tr_("Spectrum window: trades spectral leakage against main-lobe width"));
     fftAvgNum_ = new QComboBox;
     fftAvgNum_->addItems({"1", "2", "4", "8", "16", "32", "64"});
     fftAvgNum_->setCurrentText("8");
-    fftAvgNum_->setToolTip(QStringLiteral("Number of spectra averaged; only smooths the display, the demodulator is not affected"));
+    fftAvgNum_->setToolTip(nadir::tr_("Number of spectra averaged; only smooths the display, the demodulator is not affected"));
     fftRow->addWidget(fftSize_);
     fftRow->addWidget(fftWindow_);
     fftRow->addSpacing(6);
-    fftRow->addWidget(label(QStringLiteral("Avg"), "FieldLabel"));
+    fftRow->addWidget(label(nadir::tr_("Avg"), "FieldLabel"));
     fftRow->addWidget(fftAvgNum_);
 
     for (QComboBox* box : {fftSize_, fftWindow_, fftAvgNum_}) {
         box->setSizeAdjustPolicy(QComboBox::AdjustToContents);
         box->setMinimumWidth(box == fftWindow_ ? 96 : 86);
     }
-    Card centre = card(QStringLiteral("Spectrum"), fftControls);
+    Card centre = card(nadir::tr_("Spectrum"), fftControls);
     centre.frame->setObjectName(QStringLiteral("CenterStage"));
     spectrum_ = new SpectrumWidget;
     centre.body->addWidget(spectrum_, 1);
@@ -519,35 +520,35 @@ QWidget* MainWindow::makeProcessingPage() {
     decodeState_->setObjectName("DecodeBadge");
     decodeState_->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     decodeState_->setTextFormat(Qt::RichText);
-    decodeState_->setText(QStringLiteral("<span style=\"color:#6e737a; font-weight:600;\">&#9679; IDLE</span><br>0% locked · 0 frames · 0 parity faults<br>quality 0%"));
+    decodeState_->setText(nadir::tr_("<span style=\"color:#6e737a; font-weight:600;\">&#9679; IDLE</span><br>0% locked · 0 frames · 0 parity faults<br>quality 0%"));
     decodeState_->setProperty("sync", QStringLiteral("idle"));
     decodeState_->setMinimumHeight(64);
     decodeState_->setWordWrap(false);
     statusRow->addWidget(decodeState_, 1);
-    QWidget* carrierTile = metricTile(QStringLiteral("Carrier offset"), carrier_,
-        QStringLiteral("Frequency offset of the carrier the demodulator has locked to"));
+    QWidget* carrierTile = metricTile(nadir::tr_("Carrier offset"), carrier_,
+        nadir::tr_("Frequency offset of the carrier the demodulator has locked to"));
     carrierTile->setMinimumWidth(150);
     statusRow->addWidget(carrierTile);
     centre.body->addLayout(statusRow);
 
     // Events: status messages and link-state changes, newest at the bottom.
-    centre.body->addWidget(label(QStringLiteral("Events"), "SectionTitle"));
+    centre.body->addWidget(label(nadir::tr_("Events"), "SectionTitle"));
     eventLog_ = new QPlainTextEdit;
     eventLog_->setObjectName(QStringLiteral("LogView"));
     eventLog_->setReadOnly(true);
     eventLog_->setMaximumBlockCount(300);
     eventLog_->setLineWrapMode(QPlainTextEdit::NoWrap);
     eventLog_->setFixedHeight(86);
-    eventLog_->setPlaceholderText(QStringLiteral("No events yet"));
+    eventLog_->setPlaceholderText(nadir::tr_("No events yet"));
     eventLog_->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(eventLog_, &QWidget::customContextMenuRequested, this, [this](const QPoint& at) {
         QMenu menu(eventLog_);
-        menu.addAction(QStringLiteral("Copy all"), this, [this] {
+        menu.addAction(nadir::tr_("Copy all"), this, [this] {
             QGuiApplication::clipboard()->setText(eventLog_->toPlainText());
         });
-        menu.addAction(QStringLiteral("Save to output folder"), this, [this] { saveEventLog(); });
+        menu.addAction(nadir::tr_("Save to output folder"), this, [this] { saveEventLog(); });
         menu.addSeparator();
-        menu.addAction(QStringLiteral("Clear"), eventLog_, &QPlainTextEdit::clear);
+        menu.addAction(nadir::tr_("Clear"), eventLog_, &QPlainTextEdit::clear);
         menu.exec(eventLog_->mapToGlobal(at));
     });
     centre.body->addWidget(eventLog_);
@@ -592,7 +593,7 @@ QWidget* MainWindow::makeProcessingPage() {
     rl->addWidget(snrCard.frame, 0);
 
     // What the decoder is set up for and what it reports, as a table.
-    Card dec = card(QStringLiteral("Decoder"));
+    Card dec = card(nadir::tr_("Decoder"));
     auto* decBox = new QWidget;
     Form decForm(decBox);
     decForm.layout()->setVerticalSpacing(1);
@@ -601,28 +602,28 @@ QWidget* MainWindow::makeProcessingPage() {
         l->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
         return l;
     };
-    decForm.row(QStringLiteral("Modulation"), value(decModulation_));
-    decForm.row(QStringLiteral("Symbol rate"), value(decSymbolRate_));
-    decForm.row(QStringLiteral("Samples / symbol"), value(decSps_));
-    decForm.row(QStringLiteral("Lock"), value(decLock_));
-    decForm.row(QStringLiteral("Frames ok / rejected"), value(decFrames_));
-    decForm.row(QStringLiteral("Soft quality"), value(decQuality_));
-    decForm.row(QStringLiteral("Frames / s"), value(decRate_));
-    decForm.row(QStringLiteral("Session"), value(decSession_));
-    decRate_->setToolTip(QStringLiteral("Accepted frames per second over the last few seconds"));
-    decSession_->setToolTip(QStringLiteral("Time since the input started"));
+    decForm.row(nadir::tr_("Modulation"), value(decModulation_));
+    decForm.row(nadir::tr_("Symbol rate"), value(decSymbolRate_));
+    decForm.row(nadir::tr_("Samples / symbol"), value(decSps_));
+    decForm.row(nadir::tr_("Lock"), value(decLock_));
+    decForm.row(nadir::tr_("Frames ok / rejected"), value(decFrames_));
+    decForm.row(nadir::tr_("Soft quality"), value(decQuality_));
+    decForm.row(nadir::tr_("Frames / s"), value(decRate_));
+    decForm.row(nadir::tr_("Session"), value(decSession_));
+    decRate_->setToolTip(nadir::tr_("Accepted frames per second over the last few seconds"));
+    decSession_->setToolTip(nadir::tr_("Time since the input started"));
     dec.body->addWidget(decBox);
     rl->addWidget(dec.frame);
     // Hidden at the operator's request (2026-11-20): the constellation and SNR say what matters, and the
     // space goes to the constellation. The labels are still kept up to date for the code that reads them.
     dec.frame->hide();
 
-    Card prev = card(QStringLiteral("Image preview"));
+    Card prev = card(nadir::tr_("Image preview"));
     // Square, like the full-disk images it shows, and as large as the column leaves room for: the
     // side is the smaller of the space's width and height, so a short window shrinks it instead of
     // squeezing the constellation.
     auto* square = new SquareHost;
-    preview_ = new QLabel(QStringLiteral("Waiting for images…"), square);
+    preview_ = new QLabel(nadir::tr_("Waiting for images…"), square);
     preview_->setObjectName(QStringLiteral("Preview"));
     preview_->setAlignment(Qt::AlignCenter);
     preview_->setScaledContents(false);
@@ -637,19 +638,19 @@ QWidget* MainWindow::makeProcessingPage() {
 namespace {
 QString modulationOf(int sat) {
     switch (sat) {
-    case 8: case 9: return QStringLiteral("BPSK · NRZ-M");
-    case 10: return QStringLiteral("BPSK · NRZ-L");
-    case 11: return QStringLiteral("PM / BPSK 5 kHz SC");
-    case 12: return QStringLiteral("QPSK");
-    case 13: return QStringLiteral("BPSK · NRZ-S");
-    case 14: return QStringLiteral("BPSK · NRZ-L");
-    case 15: return QStringLiteral("OQPSK");
-    case 16: return QStringLiteral("QPSK");
-    case 17: return QStringLiteral("PM · Manchester");
-    case 18: return QStringLiteral("BPSK · NRZ-M (I imager / Q sounder)");
-    case 19: case 20: return QStringLiteral("DVB-S2 8PSK 3/4 (LDPC)");
-    case 21: return QStringLiteral("DVB-S2 QPSK 8/9 (LDPC)");
-    case 22: case 23: return QStringLiteral("OQPSK · NRZ-M");
+    case 8: case 9: return nadir::tr_("BPSK · NRZ-M");
+    case 10: return nadir::tr_("BPSK · NRZ-L");
+    case 11: return nadir::tr_("PM / BPSK 5 kHz SC");
+    case 12: return nadir::tr_("QPSK");
+    case 13: return nadir::tr_("BPSK · NRZ-S");
+    case 14: return nadir::tr_("BPSK · NRZ-L");
+    case 15: return nadir::tr_("OQPSK");
+    case 16: return nadir::tr_("QPSK");
+    case 17: return nadir::tr_("PM · Manchester");
+    case 18: return nadir::tr_("BPSK · NRZ-M (I imager / Q sounder)");
+    case 19: case 20: return nadir::tr_("DVB-S2 8PSK 3/4 (LDPC)");
+    case 21: return nadir::tr_("DVB-S2 QPSK 8/9 (LDPC)");
+    case 22: case 23: return nadir::tr_("OQPSK · NRZ-M");
     default: return QStringLiteral("—");
     }
 }
@@ -670,7 +671,7 @@ void MainWindow::refreshDecoderPanel(bool receiving) {
     const double fs = sampleRate_ ? sampleRateHz() : 0.0;
     if (decModulation_) decModulation_->setText(modulationOf(sat));
     if (decSymbolRate_) decSymbolRate_->setText(sym <= 0.0 ? QStringLiteral("—")
-        : sym >= 1e6 ? QStringLiteral("%1 Msym/s").arg(sym / 1e6, 0, 'f', 3) : QStringLiteral("%1 ksym/s").arg(sym / 1e3, 0, 'f', 0));
+        : sym >= 1e6 ? nadir::tr_("%1 Msym/s").arg(sym / 1e6, 0, 'f', 3) : nadir::tr_("%1 ksym/s").arg(sym / 1e3, 0, 'f', 0));
     if (decSps_) decSps_->setText(sym > 0.0 && fs > 0.0 ? QString::number(fs / sym, 'f', 2) : QStringLiteral("—"));
     const bool live = receiving && decoder_ && decoder_->enabled();
     if (decLock_) decLock_->setText(live ? QStringLiteral("%1 %").arg(lastLock_) : QStringLiteral("—"));
@@ -693,7 +694,7 @@ void MainWindow::refreshDecoderPanel(bool receiving) {
     } else if (!receiving && sessionRunning_) {
         sessionRunning_ = false;
         const qint64 s = sessionClock_.elapsed() / 1000;
-        logEvent(QStringLiteral("Session ended after %1:%2:%3 · %4 frames ok, %5 rejected · peak SNR %6")
+        logEvent(nadir::tr_("Session ended after %1:%2:%3 · %4 frames ok, %5 rejected · peak SNR %6")
             .arg(s / 3600).arg(s / 60 % 60, 2, 10, QLatin1Char('0')).arg(s % 60, 2, 10, QLatin1Char('0'))
             .arg(lastFrames_).arg(lastBad_)
             .arg(std::isfinite(sessionPeakSnr_) ? QStringLiteral("%1 dB").arg(sessionPeakSnr_, 0, 'f', 1) : QStringLiteral("—")));
@@ -729,11 +730,11 @@ void MainWindow::saveEventLog() {
         .arg(QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMdd_HHmmss"))));
     QFile f(path);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        statusBar()->showMessage(QStringLiteral("Could not write %1").arg(QDir::toNativeSeparators(path)), 6000);
+        statusBar()->showMessage(nadir::tr_("Could not write %1").arg(QDir::toNativeSeparators(path)), 6000);
         return;
     }
     QTextStream(&f) << eventLog_->toPlainText() << '\n';
-    statusBar()->showMessage(QStringLiteral("Events saved to %1").arg(QDir::toNativeSeparators(path)), 6000);
+    statusBar()->showMessage(nadir::tr_("Events saved to %1").arg(QDir::toNativeSeparators(path)), 6000);
 }
 
 // The whole window to <output root>/Screenshots/NADIR_<UTC>.png.
@@ -743,9 +744,9 @@ void MainWindow::saveWindowScreenshot() {
     const QString path = QDir(dir).filePath(QStringLiteral("NADIR_%1.png")
         .arg(QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMdd_HHmmss"))));
     if (grab().save(path)) {
-        statusBar()->showMessage(QStringLiteral("Screenshot saved to %1").arg(QDir::toNativeSeparators(path)), 6000);
-        logEvent(QStringLiteral("Screenshot %1").arg(QFileInfo(path).fileName()));
+        statusBar()->showMessage(nadir::tr_("Screenshot saved to %1").arg(QDir::toNativeSeparators(path)), 6000);
+        logEvent(nadir::tr_("Screenshot %1").arg(QFileInfo(path).fileName()));
     } else {
-        statusBar()->showMessage(QStringLiteral("Could not write %1").arg(QDir::toNativeSeparators(path)), 6000);
+        statusBar()->showMessage(nadir::tr_("Could not write %1").arg(QDir::toNativeSeparators(path)), 6000);
     }
 }

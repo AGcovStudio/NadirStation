@@ -1,4 +1,5 @@
 // Main window: construction, satellite selection, receiving and decoding control.
+#include <nadir/core/I18n.h>
 #include "mainwindow.h"
 #include "datapaths.h"
 #include "snrtrend.h"
@@ -12,7 +13,7 @@
 std::function<void(const QString&, double)> MainWindow::startupProgress;
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
-    setWindowTitle(QStringLiteral("NADIR STATION"));
+    setWindowTitle(nadir::tr_("NADIR STATION"));
     resize(1440, 900);
     setMinimumSize(1280, 760);
 
@@ -25,7 +26,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     satDumpReceiver_ = std::make_unique<nadir::ReceiverBridge>(QStringLiteral("satdump"));
     decoder_ = std::make_unique<NadirStationDecoder>();
     QSettings appSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-    outputRootPath_ = nadirstation::observationDataRoot(appSettings.value(QStringLiteral("paths/outputRoot")).toString());
+    outputRootPath_ = nadirstation::observationDataRoot(appSettings.value(nadir::tr_("paths/outputRoot")).toString());
     plutoIp_ = appSettings.value(QStringLiteral("pluto/ip"), QStringLiteral(NADIRSTATION_DEFAULT_PLUTO_IP)).toString();
     QDir().mkpath(outputRootPath_);
     decoder_->setOutputRoot(outputRootPath_);
@@ -36,32 +37,32 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     // Shell: navigation rail | (link strip / page stack). The pages are built first because the
     // link strip's satellite selector presets their controls as soon as it exists.
     stack_ = new QStackedWidget;
-    if (startupProgress) startupProgress(QStringLiteral("Building the receiver…"), 0.10);
+    if (startupProgress) startupProgress(nadir::tr_("Building the receiver…"), 0.10);
     stack_->addWidget(makeProcessingPage());
-    if (startupProgress) startupProgress(QStringLiteral("Loading the image archive…"), 0.22);
+    if (startupProgress) startupProgress(nadir::tr_("Loading the image archive…"), 0.22);
     stack_->addWidget(makeImagePage());
-    if (startupProgress) startupProgress(QStringLiteral("Additional data…"), 0.32);
+    if (startupProgress) startupProgress(nadir::tr_("Additional data…"), 0.32);
     stack_->addWidget(makeAddPage());
-    if (startupProgress) startupProgress(QStringLiteral("System monitor…"), 0.38);
+    if (startupProgress) startupProgress(nadir::tr_("System monitor…"), 0.38);
     systemPage_ = new SystemMonitorPage;
     stack_->addWidget(systemPage_);
-    if (startupProgress) startupProgress(QStringLiteral("Spacecraft telemetry…"), 0.44);
+    if (startupProgress) startupProgress(nadir::tr_("Spacecraft telemetry…"), 0.44);
     telemetryPage_ = new TelemetryPage;
     stack_->addWidget(telemetryPage_);
-    if (startupProgress) startupProgress(QStringLiteral("Settings…"), 0.52);
+    if (startupProgress) startupProgress(nadir::tr_("Settings…"), 0.52);
     stack_->addWidget(makeSettingsPage());
-    if (startupProgress) startupProgress(QStringLiteral("GGAK and space weather…"), 0.60);
+    if (startupProgress) startupProgress(nadir::tr_("GGAK and space weather…"), 0.60);
     ggakPage_ = new GgakPage;
     stack_->addWidget(ggakPage_);   // 6
-    if (startupProgress) startupProgress(QStringLiteral("Globe…"), 0.68);
+    if (startupProgress) startupProgress(nadir::tr_("Globe…"), 0.68);
     globePage_ = new GlobePage;
     globePage_->setDataRoot(outputRootPath_);
     stack_->addWidget(globePage_);  // 7
-    if (startupProgress) startupProgress(QStringLiteral("Pass prediction…"), 0.76);
+    if (startupProgress) startupProgress(nadir::tr_("Pass prediction…"), 0.76);
     passPage_ = new PassPage;
     stack_->addWidget(passPage_);   // 8
     connect(passPage_, &PassPage::settingsRequested, this, [this] { switchPage(5); });
-    if (startupProgress) startupProgress(QStringLiteral("Decoder pipeline…"), 0.80);
+    if (startupProgress) startupProgress(nadir::tr_("Decoder pipeline…"), 0.80);
     decoderPage_ = new DecoderPage;
     stack_->addWidget(decoderPage_);   // 9
     connect(decoder_.get(), &NadirStationDecoder::pipelineSnapshot, decoderPage_, &DecoderPage::setSnapshot, Qt::QueuedConnection);
@@ -71,7 +72,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     // Space weather is a view of the GGAK data, so it is the first tab of the GGAK page.
     spaceWeatherPage_ = new SpaceWeatherPage;
     spaceWeatherPage_->setDataRoot(outputRootPath_);
-    ggakPage_->addFrontTab(spaceWeatherPage_, QStringLiteral("Space Weather"));
+    ggakPage_->addFrontTab(spaceWeatherPage_, nadir::tr_("Space Weather"));
     connect(ggakPage_, &GgakPage::trendWindowChanged, spaceWeatherPage_, &SpaceWeatherPage::setWindowSeconds);
     connect(spaceWeatherPage_, &SpaceWeatherPage::windowSecondsChanged, ggakPage_, &GgakPage::setTrendWindowSeconds);
     connect(ggakPage_, &GgakPage::framesImported, spaceWeatherPage_, &SpaceWeatherPage::addFrames);
@@ -118,10 +119,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(decodeBtn_, &QPushButton::clicked, this, [this] {
         // DIAGNOSTIC: which branch, and what the decoder thought its state was.
         const bool alreadyOn = (decoder_ != nullptr && decoder_->enabled());
-        nadirstation::log::write(QStringLiteral("GUI decode button clicked; decoder=%1 enabled=%2 -> %3")
+        nadirstation::log::write(nadir::tr_("GUI decode button clicked; decoder=%1 enabled=%2 -> %3")
             .arg(decoder_ ? QStringLiteral("present") : QStringLiteral("null"))
             .arg(alreadyOn ? QStringLiteral("yes") : QStringLiteral("no"))
-            .arg(alreadyOn ? QStringLiteral("stopDecode") : QStringLiteral("startDecode")));
+            .arg(alreadyOn ? nadir::tr_("stopDecode") : nadir::tr_("startDecode")));
         nadirstation::log::flush();
         alreadyOn ? stopDecode() : startDecode();
     });
@@ -150,8 +151,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     // Lost-sample reports from the receivers go to the log as well: the status bar shows one for a
     // few seconds, and whether samples were lost is the first question when a pass decodes badly.
     const auto logLoss = [this](const QString& text) {
-        if (!text.contains(QStringLiteral("samples lost"))) return;
-        nadirstation::log::write(QStringLiteral("RX sample loss: %1").arg(text));
+        if (!text.contains(nadir::tr_("samples lost"))) return;
+        nadirstation::log::write(nadir::tr_("RX sample loss: %1").arg(text));
         if (decoderPage_) decoderPage_->noteReceiverLoss(text);
     };
     connect(receiver_.get(), &nadir::ReceiverBridge::statusMessage, this, logLoss);
@@ -216,8 +217,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(receiver_.get(), &nadir::ReceiverBridge::statusMessage, this, &MainWindow::updateStatus);
     connect(receiver_.get(), &nadir::ReceiverBridge::deviceConnected, this, [this](bool yes) {
         if (activeInput_ != InputSource::Pluto && activeInput_ != InputSource::PlutoUsb) return;
-        const QString plutoName = activeInput_ == InputSource::PlutoUsb ? QStringLiteral("Pluto USB") : QStringLiteral("Pluto");
-        setConnState(plutoName + (yes ? QStringLiteral(": connected") : QStringLiteral(": offline")),
+        const QString plutoName = activeInput_ == InputSource::PlutoUsb ? nadir::tr_("Pluto USB") : nadir::tr_("Pluto");
+        setConnState(plutoName + (yes ? nadir::tr_(": connected") : nadir::tr_(": offline")),
                      yes ? QStringLiteral("ok") : QStringLiteral("warn"));
         if (!yes && !receiver_->isRunning()) finishRx(true);
     });
@@ -281,7 +282,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(satDumpReceiver_.get(), &nadir::ReceiverBridge::statusMessage, this, &MainWindow::updateStatus);
     connect(satDumpReceiver_.get(), &nadir::ReceiverBridge::deviceConnected, this, [this](bool connected) {
         if (activeInput_ != InputSource::SatDump) return;
-        setConnState(connected ? QStringLiteral("SatDump SDR: connected") : QStringLiteral("SatDump SDR: offline"),
+        setConnState(connected ? nadir::tr_("SatDump SDR: connected") : nadir::tr_("SatDump SDR: offline"),
                      connected ? QStringLiteral("ok") : QStringLiteral("warn"));
     });
     connect(satDumpReceiver_.get(), &nadir::ReceiverBridge::finished, this, [this] {
@@ -299,20 +300,20 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         // bad frames is exactly what the receiver knows. GK-2A LRIT either holds the convolutional
         // code and finds frame markers or it does not, and the state that matters is locked,
         // locking or not -- a frame count beside that reads as noise.
-        const bool gk2a = selectedSatelliteName_.startsWith(QStringLiteral("GK-2A"))
-                          || selectedSatelliteName_.startsWith(QStringLiteral("ELEKTRO"));   // same badge: sync state, frames, faults
+        const bool gk2a = selectedSatelliteName_.startsWith(nadir::tr_("GK-2A"))
+                          || selectedSatelliteName_.startsWith(nadir::tr_("ELEKTRO"));   // same badge: sync state, frames, faults
         // Chosen once, then used by the badge and by the system page summary. Declaring it inside
         // each branch left the summary -- further down -- without one.
         const QString state = gk2a
-            ? (lock >= 100 ? QStringLiteral("SYNCED")
-                           : (lock >= 50 ? QStringLiteral("SYNCING") : QStringLiteral("NOSYNC")))
-            : (lock >= 100 ? QStringLiteral("LOCK")
-                           : (lock >= 50 ? QStringLiteral("SYNC") : QStringLiteral("SEARCH")));
+            ? (lock >= 100 ? nadir::tr_("SYNCED")
+                           : (lock >= 50 ? nadir::tr_("SYNCING") : nadir::tr_("NOSYNC")))
+            : (lock >= 100 ? nadir::tr_("LOCK")
+                           : (lock >= 50 ? nadir::tr_("SYNC") : nadir::tr_("SEARCH")));
         // Traffic light: green = lines/frames passing checks, yellow = sync found but data failing,
         // red = searching. The colour is on the badge's left bar and on the state word.
         // After Stop the decoder still drains and finalizes, and its last statistics arrive then;
         // those must not turn the light green again, so a stopped input stays grey.
-        const bool inputStopped = rxBtn_ && rxBtn_->text() == QLatin1String("Start Receiving");
+        const bool inputStopped = rxBtn_ && rxBtn_->text() == nadir::tr_("Start Receiving");
         const char* light = inputStopped ? "idle"
                           : (lock >= 100 ? "green" : (lock >= 50 ? "yellow" : "red"));
         const QString lightColour = inputStopped ? QStringLiteral("#6e737a")
@@ -323,8 +324,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
             decodeState_->style()->unpolish(decodeState_);
             decodeState_->style()->polish(decodeState_);
         }
-        const QString head = QStringLiteral("<span style=\"color:%1; font-weight:600;\">&#9679; %2</span>")
-                                 .arg(lightColour, inputStopped ? QStringLiteral("STOPPED") : state);
+        const QString head = nadir::tr_("<span style=\"color:%1; font-weight:600;\">&#9679; %2</span>")
+                                 .arg(lightColour, inputStopped ? nadir::tr_("STOPPED") : state);
         if (gk2a) {
             decodeState_->setText(
                 QString("%1<br>%2% locked · RS pass %3 · RS reject %4<br>quality %5%")
@@ -337,10 +338,10 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         lastCarrierHz_ = carrier;
         if (state != lastLoggedState_ && !inputStopped) {
             lastLoggedState_ = state;
-            logEvent(QStringLiteral("Link %1 (%2% locked)").arg(state).arg(lock));
+            logEvent(nadir::tr_("Link %1 (%2% locked)").arg(state).arg(lock));
         }
         if (alertOnLoss_ && !inputStopped && lastLock_ >= 100 && lock < 50) {
-            logEvent(QStringLiteral("Link lost (alert)"));
+            logEvent(nadir::tr_("Link lost (alert)"));
             QApplication::alert(this, 0);
             QApplication::beep();
         }
@@ -348,7 +349,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         lastFrames_ = frames;
         lastBad_ = bad;
         lastQuality_ = q;
-        linkStateText_ = inputStopped ? QStringLiteral("Stopped") : state;
+        linkStateText_ = inputStopped ? nadir::tr_("Stopped") : state;
         linkStateTone_ = inputStopped ? QStringLiteral("idle")
                        : (lock >= 100 ? QStringLiteral("ok") : (lock >= 50 ? QStringLiteral("warn") : QStringLiteral("error")));
         if (systemPage_) {
@@ -423,9 +424,9 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     updateInputUi();
 
     makeMenus();
-    if (startupProgress) startupProgress(QStringLiteral("Restoring the last session…"), 0.92);
+    if (startupProgress) startupProgress(nadir::tr_("Restoring the last session…"), 0.92);
     restoreUiState();
-    statusBar()->showMessage(QStringLiteral("Ready"), 4000);
+    statusBar()->showMessage(nadir::tr_("Ready"), 4000);
 
     // GUI heartbeat for the hang watchdog in runtime_logger: a stall of the event loop longer than
     // its limit is logged with a dump of every thread's stack, so a freeze leaves evidence.
@@ -444,7 +445,7 @@ MainWindow::~MainWindow() {
     for (QProcess* process : findChildren<QProcess*>()) {
         process->disconnect(this);
         if (process->state() != QProcess::NotRunning) {
-            nadirstation::log::write(QStringLiteral("Closing: regional-product generator stopped before it finished (%1)")
+            nadirstation::log::write(nadir::tr_("Closing: regional-product generator stopped before it finished (%1)")
                 .arg(process->program()));
             process->kill();
             process->waitForFinished(2000);
@@ -468,11 +469,11 @@ MainWindow::~MainWindow() {
 void MainWindow::applyMedianPolicy() {
     // The 3x3 median is for FY-2 S-VISSR line noise. GK-2A and ELEKTRO-L arrive Reed-Solomon
     // checked and compressed at the source; a median only softens them.
-    const bool gk2a = selectedSatelliteName_.startsWith(QStringLiteral("GK-2A"));
-    const bool elektro = selectedSatelliteName_.startsWith(QStringLiteral("ELEKTRO-L LRIT"))
-                      || selectedSatelliteName_.startsWith(QStringLiteral("ELEKTRO-L HRIT"))
-                      || selectedSatelliteName_.startsWith(QStringLiteral("MetOp"))
-                      || selectedSatelliteName_.startsWith(QStringLiteral("METEOR"));
+    const bool gk2a = selectedSatelliteName_.startsWith(nadir::tr_("GK-2A"));
+    const bool elektro = selectedSatelliteName_.startsWith(nadir::tr_("ELEKTRO-L LRIT"))
+                      || selectedSatelliteName_.startsWith(nadir::tr_("ELEKTRO-L HRIT"))
+                      || selectedSatelliteName_.startsWith(nadir::tr_("MetOp"))
+                      || selectedSatelliteName_.startsWith(nadir::tr_("METEOR"));
     nadirstation::products::setMedianFilterEnabled(medianUser_ && !gk2a && !elektro);
 }
 
@@ -487,13 +488,13 @@ void MainWindow::applySatelliteSelection() {
     // (Table 9.1) as 1692.14 MHz with 1 MHz bandwidth.
     double presetMHz = 0.0;
     if (satelliteId == 8) {
-        selectedSatelliteName_ = QStringLiteral("FY-2G");
+        selectedSatelliteName_ = nadir::tr_("FY-2G");
         selectedSatelliteLongitudeDeg_ = 99.2;
         satelliteSelected_ = true;
         presetMHz = 1687.500;
-        satelliteState_->setText(QStringLiteral("Manual selection · FY-2G · 99.2°E · S-VISSR"));
+        satelliteState_->setText(nadir::tr_("Manual selection · FY-2G · 99.2°E · S-VISSR"));
     } else if (satelliteId == 9) {
-        selectedSatelliteName_ = QStringLiteral("FY-2H");
+        selectedSatelliteName_ = nadir::tr_("FY-2H");
         selectedSatelliteLongitudeDeg_ = 79.0;
         satelliteSelected_ = true;
         // FY-2H uses the same S-VISSR channel as FY-2G, so this preset is the same value. An
@@ -501,90 +502,90 @@ void MainWindow::applySatelliteSelection() {
         // alternative, because a preset that does not match the satellite is worse than none --
         // it looks authoritative and sends the receiver somewhere the signal is not.
         presetMHz = 1687.500;
-        satelliteState_->setText(QStringLiteral("Manual selection · FY-2H · 79.0°E · S-VISSR"));
+        satelliteState_->setText(nadir::tr_("Manual selection · FY-2H · 79.0°E · S-VISSR"));
     } else if (satelliteId == 10) {
-        selectedSatelliteName_ = QStringLiteral("GK-2A");
+        selectedSatelliteName_ = nadir::tr_("GK-2A");
         selectedSatelliteLongitudeDeg_ = 128.2;
         satelliteSelected_ = true;
         presetMHz = 1692.140;
         satelliteState_->setText(QStringLiteral("Manual selection · GK-2A · 128.2°E · LRIT "
                                                 "64 kbps BPSK"));
     } else if (satelliteId == 12) {
-        selectedSatelliteName_=QStringLiteral("GK-2A HRIT");
+        selectedSatelliteName_=nadir::tr_("GK-2A HRIT");
         selectedSatelliteLongitudeDeg_=128.2; satelliteSelected_=true; presetMHz=1695.400;
-        satelliteState_->setText(QStringLiteral("GK-2A · 128.2°E · HRIT QPSK 3 Msym/s · AMI 5 channels"));
+        satelliteState_->setText(nadir::tr_("GK-2A · 128.2°E · HRIT QPSK 3 Msym/s · AMI 5 channels"));
     } else if (satelliteId == 13) {
         // GOES-N/O/P GVAR: BPSK 2.11136 Msym/s, differential NRZ-S, no FEC. The sub-satellite longitude is
         // read from the stream (block 0), so none is preset.
-        selectedSatelliteName_ = QStringLiteral("GOES GVAR");
+        selectedSatelliteName_ = nadir::tr_("GOES GVAR");
         selectedSatelliteLongitudeDeg_ = 0.0;
         satelliteSelected_ = true;
         presetMHz = 1685.700;
-        satelliteState_->setText(QStringLiteral("GOES GVAR · BPSK 2.111 Msym/s · Imager 5 channels"));
+        satelliteState_->setText(nadir::tr_("GOES GVAR · BPSK 2.111 Msym/s · Imager 5 channels"));
     } else if (satelliteId == 18) {
         // GOES-N/O/P Sensor Data: raw imager (8 visible + IR detectors) and sounder, BPSK in quadrature.
-        selectedSatelliteName_ = QStringLiteral("GOES SD");
+        selectedSatelliteName_ = nadir::tr_("GOES SD");
         selectedSatelliteLongitudeDeg_ = 0.0;
         satelliteSelected_ = true;
         presetMHz = 1676.000;
-        satelliteState_->setText(QStringLiteral("GOES SD · imager 2.6208 Mbit/s + sounder 40 kbit/s · raw detector data"));
+        satelliteState_->setText(nadir::tr_("GOES SD · imager 2.6208 Mbit/s + sounder 40 kbit/s · raw detector data"));
     } else if (satelliteId == 19 || satelliteId == 20) {
         // FY-4C HRIT: DVB-S2, 8PSK 3/4, normal frames without pilots, one transport stream (PSI + MPE
         // data on PID 0x0BB9, null packets as fill). Two carriers were seen on 2026-11-28, overlapping
         // in frequency; a dish pointed so that the other one is suppressed is needed (fy4hrit.h).
-        selectedSatelliteName_ = QStringLiteral("FY-4C HRIT");
+        selectedSatelliteName_ = nadir::tr_("FY-4C HRIT");
         selectedSatelliteLongitudeDeg_ = 133.0;
         satelliteSelected_ = true;
         presetMHz = satelliteId == 19 ? 1679.000 : 1680.000;
-        satelliteState_->setText(satelliteId == 19 ? QStringLiteral("FY-4C HRIT · DVB-S2 8PSK 3/4 · 4.3 MSym/s")
-                                                   : QStringLiteral("FY-4C HRIT · DVB-S2 8PSK 3/4 · 5.7 MSym/s"));
+        satelliteState_->setText(satelliteId == 19 ? nadir::tr_("FY-4C HRIT · DVB-S2 8PSK 3/4 · 4.3 MSym/s")
+                                                   : nadir::tr_("FY-4C HRIT · DVB-S2 8PSK 3/4 · 5.7 MSym/s"));
     } else if (satelliteId == 21) {
         // FY-4B HRIT-II: DVB-S2 QPSK 8/9, 6 MSym/s at 1679 MHz (LHCP), normal frames without pilots;
         // MPE / UDP / CADU / CCSDS packets / HRIT files, AGRI channel 12 unencrypted (fy4bhrit.h).
-        selectedSatelliteName_ = QStringLiteral("FY-4B HRIT");
+        selectedSatelliteName_ = nadir::tr_("FY-4B HRIT");
         selectedSatelliteLongitudeDeg_ = 105.0;
         satelliteSelected_ = true;
         presetMHz = 1679.000;
-        satelliteState_->setText(QStringLiteral("FY-4B HRIT-II · DVB-S2 QPSK 8/9 · 6.0 MSym/s"));
+        satelliteState_->setText(nadir::tr_("FY-4B HRIT-II · DVB-S2 QPSK 8/9 · 6.0 MSym/s"));
     } else if (satelliteId == 14 || satelliteId == 15) {
         // ELEKTRO-L xRIT at 1691 MHz: LRIT BPSK 294 ksym/s or HRIT OQPSK 1.15 Msym/s (SatDump's
         // Elektro_Arktika pipelines). The sub-satellite point comes from the image navigation header.
         const bool hrit = satelliteId == 15;
-        selectedSatelliteName_ = hrit ? QStringLiteral("ELEKTRO-L HRIT") : QStringLiteral("ELEKTRO-L LRIT");
+        selectedSatelliteName_ = hrit ? nadir::tr_("ELEKTRO-L HRIT") : nadir::tr_("ELEKTRO-L LRIT");
         selectedSatelliteLongitudeDeg_ = 0.0;
         satelliteSelected_ = true;
         presetMHz = 1691.000;
-        satelliteState_->setText(hrit ? QStringLiteral("ELEKTRO-L · HRIT OQPSK 1.15 Msym/s · MSU-GS")
-                                      : QStringLiteral("ELEKTRO-L · LRIT BPSK 294 ksym/s · MSU-GS"));
+        satelliteState_->setText(hrit ? nadir::tr_("ELEKTRO-L · HRIT OQPSK 1.15 Msym/s · MSU-GS")
+                                      : nadir::tr_("ELEKTRO-L · LRIT BPSK 294 ksym/s · MSU-GS"));
     } else if (satelliteId == 16 || satelliteId == 17) {
         // Polar orbiters: MetOp AHRPT (QPSK 2.33 Msym/s) and METEOR-M HRPT (PM / Manchester 665.4 kbit/s).
         // No fixed sub-satellite point; the pictures are scan lines along the ground track.
         const bool metop = satelliteId == 16;
-        selectedSatelliteName_ = metop ? QStringLiteral("MetOp AHRPT") : QStringLiteral("METEOR HRPT");
+        selectedSatelliteName_ = metop ? nadir::tr_("MetOp AHRPT") : nadir::tr_("METEOR HRPT");
         selectedSatelliteLongitudeDeg_ = 0.0;
         satelliteSelected_ = true;
         presetMHz = metop ? 1701.300 : 1700.000;
-        satelliteState_->setText(metop ? QStringLiteral("MetOp · AHRPT QPSK 2.33 Msym/s · AVHRR/3")
-                                       : QStringLiteral("METEOR-M · HRPT PM/Manchester 665.4 kbit/s · MSU-MR"));
+        satelliteState_->setText(metop ? nadir::tr_("MetOp · AHRPT QPSK 2.33 Msym/s · AVHRR/3")
+                                       : nadir::tr_("METEOR-M · HRPT PM/Manchester 665.4 kbit/s · MSU-MR"));
     } else if (satelliteId == 22 || satelliteId == 23) {
-        selectedSatelliteName_ = QStringLiteral("METEOR LRPT");
+        selectedSatelliteName_ = nadir::tr_("METEOR LRPT");
         selectedSatelliteLongitudeDeg_ = 0.0;
         satelliteSelected_ = true;
         presetMHz = satelliteId == 22 ? 137.900 : 137.100;
-        satelliteState_->setText(QStringLiteral("METEOR-M · LRPT OQPSK 72 ksym/s · MSU-MR"));
+        satelliteState_->setText(nadir::tr_("METEOR-M · LRPT OQPSK 72 ksym/s · MSU-MR"));
     } else if (satelliteId == 11) {
         // ELEKTRO-L GGAK: the heliogeophysical telemetry downlink.
         // No imagery, so no sub-satellite longitude is set for projection.
-        selectedSatelliteName_ = QStringLiteral("ELEKTRO-L GGAK");
+        selectedSatelliteName_ = nadir::tr_("ELEKTRO-L GGAK");
         selectedSatelliteLongitudeDeg_ = 0.0;
         satelliteSelected_ = true;
         presetMHz = 1693.000;
-        satelliteState_->setText(QStringLiteral("Manual selection · ELEKTRO-L · GGAK telemetry 5 kBd"));
+        satelliteState_->setText(nadir::tr_("Manual selection · ELEKTRO-L · GGAK telemetry 5 kBd"));
     } else {
         selectedSatelliteName_.clear();
         selectedSatelliteLongitudeDeg_ = 0.0;
         satelliteSelected_ = false;
-        satelliteState_->setText(QStringLiteral("Select a satellite · projection locked"));
+        satelliteState_->setText(nadir::tr_("Select a satellite · projection locked"));
     }
     applyMedianPolicy();
     // Where the SNR read-out turns from red to amber to green for this link (dB on the read-out:
@@ -616,7 +617,7 @@ void MainWindow::applySatelliteSelection() {
     if (gain_ && satelliteSelected_) {
         const int source = inputSource_ ? inputSource_->currentIndex() : 0;
         QSettings s(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-        const QVariant saved = s.value(QStringLiteral("rx/gainDb/%1/%2").arg(source).arg(satelliteId));
+        const QVariant saved = s.value(nadir::tr_("rx/gainDb/%1/%2").arg(source).arg(satelliteId));
         if (saved.isValid()) gain_->setValue(saved.toDouble());
         else if (satelliteId == 11 && (source == 0 || source == 4)) gain_->setValue(60.0);
     }
@@ -653,14 +654,14 @@ void MainWindow::applySatelliteSelection() {
     // The RF bandwidth box belongs to the user: it starts on None and a satellite choice no longer moves it.
     const auto setBandwidthPreset = [rtlInput](int hz) { (void)rtlInput; (void)hz; };
     if(satelliteId==12) {
-        if(sampleRate_)sampleRate_->setCurrentText(QStringLiteral("6.000 MS/s"));
+        if(sampleRate_)sampleRate_->setCurrentText(nadir::tr_("6.000 MS/s"));
         setBandwidthPreset(5200000);
         // NMSC HRIT Mission Specification, Table 9.1: root-raised cosine, roll-off 0.5.
     }
     if(satelliteId==13) {
         // The signal occupies 3.17 MHz (2.111 Msym/s, roll-off 0.5): 3 MS/s keeps all but the faint outer
         // roll-off and stays clear of FY-2 at 1687.5 MHz.
-        if(sampleRate_)sampleRate_->setCurrentText(QStringLiteral("3.000 MS/s"));
+        if(sampleRate_)sampleRate_->setCurrentText(nadir::tr_("3.000 MS/s"));
         setBandwidthPreset(5200000);
     }
     if (satelliteId == 10 || satelliteId == 11) {
@@ -668,27 +669,27 @@ void MainWindow::applySatelliteSelection() {
     }
     if (satelliteId == 19 || satelliteId == 20) {
         // 4.3 MSym/s x 1.35 = 5.8 MHz, 5.7 MSym/s x 1.35 = 7.7 MHz: 8 MS/s holds either.
-        if (sampleRate_) sampleRate_->setCurrentText(QStringLiteral("8.000 MS/s"));
+        if (sampleRate_) sampleRate_->setCurrentText(nadir::tr_("8.000 MS/s"));
     }
     if (satelliteId == 21) {
         // 6 MSym/s x 1.35 = 8.1 MHz: 10 MS/s.
-        if (sampleRate_) sampleRate_->setCurrentText(QStringLiteral("10.000 MS/s"));
+        if (sampleRate_) sampleRate_->setCurrentText(nadir::tr_("10.000 MS/s"));
     }
     if (satelliteId == 16) {
         // 2.33 Msym/s with roll-off 0.5 occupies 3.5 MHz, and the Doppler moves it +-40 kHz.
-        if (sampleRate_) sampleRate_->setCurrentText(QStringLiteral("6.000 MS/s"));
+        if (sampleRate_) sampleRate_->setCurrentText(nadir::tr_("6.000 MS/s"));
         setBandwidthPreset(5200000);
     }
     if ((satelliteId == 22 || satelliteId == 23) && sampleRate_)
-        sampleRate_->setCurrentText(QStringLiteral("2.000 MS/s"));
+        sampleRate_->setCurrentText(nadir::tr_("2.000 MS/s"));
     if (satelliteId == 17) {
         // Manchester at 665.4 kbit/s puts its energy within about +-1.3 MHz of the carrier.
-        if (sampleRate_) sampleRate_->setCurrentText(QStringLiteral("3.000 MS/s"));
+        if (sampleRate_) sampleRate_->setCurrentText(nadir::tr_("3.000 MS/s"));
         setBandwidthPreset(5200000);
     }
     if (satelliteId == 14 || satelliteId == 15) {
         // LRIT occupies 0.44 MHz, HRIT 1.55 MHz; 3 MS/s holds either with room for the carrier offset.
-        if (sampleRate_) sampleRate_->setCurrentText(QStringLiteral("3.000 MS/s"));
+        if (sampleRate_) sampleRate_->setCurrentText(nadir::tr_("3.000 MS/s"));
         setBandwidthPreset(satelliteId == 15 ? 5200000 : 1000000);
     }
 
@@ -721,7 +722,7 @@ void MainWindow::applySatelliteSelection() {
             pllBandwidth_->setCurrentText(pll);
             pllBandwidth_->setEnabled(!hrit);
             pllBandwidth_->setToolTip(hrit
-                ? QStringLiteral("This service uses its own QPSK / OQPSK demodulator with fixed carrier and timing loops; this setting does not apply.")
+                ? nadir::tr_("This service uses its own QPSK / OQPSK demodulator with fixed carrier and timing loops; this setting does not apply.")
                 : QStringLiteral("Carrier loop bandwidth (normalised, 0.0005–0.25). Type a value or pick one; used from the next Start Decode. "
                                  "Changing the satellite restores its default."));
         }
@@ -730,80 +731,80 @@ void MainWindow::applySatelliteSelection() {
     // The receiver and the service, nothing more: the link parameters are not something to show the operator.
     if (modeNote_ != nullptr) {
         const int source = inputSource_ ? inputSource_->currentIndex() : 0;
-        const QString receiverName = source == 1 ? QStringLiteral("RTL-SDR")
-                                   : source == 2 ? QStringLiteral("File input")
-                                   : source == 3 ? QStringLiteral("HackRF One")
-                                   : source == 5 ? QStringLiteral("SatDump SDR Server")
-                                   : source == 4 ? QStringLiteral("PlutoSDR USB") : QStringLiteral("PlutoSDR");
-        const QString service = satelliteId == 16 ? QStringLiteral("MetOp AHRPT")
-                              : satelliteId == 17 ? QStringLiteral("METEOR HRPT")
-                              : satelliteId == 22 || satelliteId == 23 ? QStringLiteral("METEOR LRPT")
-                              : satelliteId == 15 ? QStringLiteral("ELEKTRO-L HRIT")
-                              : satelliteId == 14 ? QStringLiteral("ELEKTRO-L LRIT")
-                              : satelliteId == 18 ? QStringLiteral("GOES SD")
-                              : satelliteId == 19 ? QStringLiteral("FY-4C HRIT 4.3 MSym/s")
-                              : satelliteId == 20 ? QStringLiteral("FY-4C HRIT 5.7 MSym/s")
-                              : satelliteId == 21 ? QStringLiteral("FY-4B HRIT-II 6.0 MSym/s")
-                              : satelliteId == 13 ? QStringLiteral("GOES GVAR")
-                              : satelliteId == 12 ? QStringLiteral("GK-2A HRIT")
-                              : satelliteId == 11 ? QStringLiteral("ELEKTRO-L GGAK")
-                              : satelliteId == 10 ? QStringLiteral("GK-2A LRIT")
-                              : satelliteId == 8 ? QStringLiteral("FY-2G")
-                              : satelliteId == 9 ? QStringLiteral("FY-2H")
-                              : QStringLiteral("No satellite selected");
+        const QString receiverName = source == 1 ? nadir::tr_("RTL-SDR")
+                                   : source == 2 ? nadir::tr_("File input")
+                                   : source == 3 ? nadir::tr_("HackRF One")
+                                   : source == 5 ? nadir::tr_("SatDump SDR Server")
+                                   : source == 4 ? nadir::tr_("PlutoSDR USB") : nadir::tr_("PlutoSDR");
+        const QString service = satelliteId == 16 ? nadir::tr_("MetOp AHRPT")
+                              : satelliteId == 17 ? nadir::tr_("METEOR HRPT")
+                              : satelliteId == 22 || satelliteId == 23 ? nadir::tr_("METEOR LRPT")
+                              : satelliteId == 15 ? nadir::tr_("ELEKTRO-L HRIT")
+                              : satelliteId == 14 ? nadir::tr_("ELEKTRO-L LRIT")
+                              : satelliteId == 18 ? nadir::tr_("GOES SD")
+                              : satelliteId == 19 ? nadir::tr_("FY-4C HRIT 4.3 MSym/s")
+                              : satelliteId == 20 ? nadir::tr_("FY-4C HRIT 5.7 MSym/s")
+                              : satelliteId == 21 ? nadir::tr_("FY-4B HRIT-II 6.0 MSym/s")
+                              : satelliteId == 13 ? nadir::tr_("GOES GVAR")
+                              : satelliteId == 12 ? nadir::tr_("GK-2A HRIT")
+                              : satelliteId == 11 ? nadir::tr_("ELEKTRO-L GGAK")
+                              : satelliteId == 10 ? nadir::tr_("GK-2A LRIT")
+                              : satelliteId == 8 ? nadir::tr_("FY-2G")
+                              : satelliteId == 9 ? nadir::tr_("FY-2H")
+                              : nadir::tr_("No satellite selected");
         modeNote_->setText(receiverName + QStringLiteral("\n") + service);
     }
     if (constellation_ != nullptr) {
         // Absolute or differential is the difference that matters to a reader: an absolute service
         // needs its polarity resolved and a differential one does not.
         if (satelliteId == 11)
-            constellation_->setAnnotation(QStringLiteral("Constellation · GGAK BPSK (5 kHz subcarrier)"),
-                                          QStringLiteral("Re axis · after carrier PLL and subcarrier shift"));
+            constellation_->setAnnotation(nadir::tr_("Constellation · GGAK BPSK (5 kHz subcarrier)"),
+                                          nadir::tr_("Re axis · after carrier PLL and subcarrier shift"));
         else if (satelliteId == 16)
-            constellation_->setAnnotation(QStringLiteral("Constellation · MetOp AHRPT QPSK"),
-                                          QStringLiteral("Matched-filter symbols · I/Q · four decision points"));
+            constellation_->setAnnotation(nadir::tr_("Constellation · MetOp AHRPT QPSK"),
+                                          nadir::tr_("Matched-filter symbols · I/Q · four decision points"));
         else if (satelliteId == 17)
-            constellation_->setAnnotation(QStringLiteral("Constellation · METEOR HRPT soft bits"),
-                                          QStringLiteral("Manchester matched filter · Re axis · 2 clusters"));
+            constellation_->setAnnotation(nadir::tr_("Constellation · METEOR HRPT soft bits"),
+                                          nadir::tr_("Manchester matched filter · Re axis · 2 clusters"));
         else if (satelliteId == 22 || satelliteId == 23)
-            constellation_->setAnnotation(QStringLiteral("Constellation · METEOR LRPT OQPSK"),
-                                          QStringLiteral("Matched-filter I and Q aligned to the same symbol · four decision points"));
+            constellation_->setAnnotation(nadir::tr_("Constellation · METEOR LRPT OQPSK"),
+                                          nadir::tr_("Matched-filter I and Q aligned to the same symbol · four decision points"));
         else if (satelliteId == 15)
-            constellation_->setAnnotation(QStringLiteral("Constellation · ELEKTRO-L HRIT OQPSK"),
-                                          QStringLiteral("I at the symbol, Q half a symbol later · four points"));
+            constellation_->setAnnotation(nadir::tr_("Constellation · ELEKTRO-L HRIT OQPSK"),
+                                          nadir::tr_("I at the symbol, Q half a symbol later · four points"));
         else if (satelliteId == 14)
-            constellation_->setAnnotation(QStringLiteral("Constellation · ELEKTRO-L LRIT BPSK"),
-                                          QStringLiteral("Re axis · 2 clusters · polarity resolved"));
+            constellation_->setAnnotation(nadir::tr_("Constellation · ELEKTRO-L LRIT BPSK"),
+                                          nadir::tr_("Re axis · 2 clusters · polarity resolved"));
         else if (satelliteId == 21)
-            constellation_->setAnnotation(QStringLiteral("Constellation · FY-4B HRIT-II QPSK (DVB-S2)"),
-                                          QStringLiteral("Payload symbols after PL descrambling · carrier from the PLHEADERs and the 4th power"));
+            constellation_->setAnnotation(nadir::tr_("Constellation · FY-4B HRIT-II QPSK (DVB-S2)"),
+                                          nadir::tr_("Payload symbols after PL descrambling · carrier from the PLHEADERs and the 4th power"));
         else if (satelliteId == 19 || satelliteId == 20)
-            constellation_->setAnnotation(QStringLiteral("Constellation · FY-4C HRIT 8PSK (DVB-S2)"),
-                                          QStringLiteral("Payload symbols after PL descrambling · carrier from the PLHEADERs"));
+            constellation_->setAnnotation(nadir::tr_("Constellation · FY-4C HRIT 8PSK (DVB-S2)"),
+                                          nadir::tr_("Payload symbols after PL descrambling · carrier from the PLHEADERs"));
         else if (satelliteId == 18)
-            constellation_->setAnnotation(QStringLiteral("Constellation · GOES SD imager BPSK (NRZ-M, 2.6208 Mbit/s)"),
-                                          QStringLiteral("Re axis · 2 clusters · near threshold, soft decisions"));
+            constellation_->setAnnotation(nadir::tr_("Constellation · GOES SD imager BPSK (NRZ-M, 2.6208 Mbit/s)"),
+                                          nadir::tr_("Re axis · 2 clusters · near threshold, soft decisions"));
         else if (satelliteId == 13)
-            constellation_->setAnnotation(QStringLiteral("Constellation · GOES GVAR BPSK (differential NRZ-S)"),
-                                          QStringLiteral("Re axis · 2 clusters · polarity free"));
+            constellation_->setAnnotation(nadir::tr_("Constellation · GOES GVAR BPSK (differential NRZ-S)"),
+                                          nadir::tr_("Re axis · 2 clusters · polarity free"));
         else if (satelliteId == 12)
-            constellation_->setAnnotation(QStringLiteral("Constellation · GK-2A HRIT QPSK"),
-                                          QStringLiteral("Matched-filter symbols · I/Q · four decision points"));
+            constellation_->setAnnotation(nadir::tr_("Constellation · GK-2A HRIT QPSK"),
+                                          nadir::tr_("Matched-filter symbols · I/Q · four decision points"));
         else if (satelliteId == 10)
-            constellation_->setAnnotation(QStringLiteral("Constellation · BPSK (absolute, NRZ-L)"),
-                                          QStringLiteral("Re axis · 2 clusters · polarity resolved"));
+            constellation_->setAnnotation(nadir::tr_("Constellation · BPSK (absolute, NRZ-L)"),
+                                          nadir::tr_("Re axis · 2 clusters · polarity resolved"));
         else if (satelliteId == 8 || satelliteId == 9)
-            constellation_->setAnnotation(QStringLiteral("Constellation · DPSK (differential)"),
-                                          QStringLiteral("Re +Im · 1:1 aspect"));
+            constellation_->setAnnotation(nadir::tr_("Constellation · DPSK (differential)"),
+                                          nadir::tr_("Re +Im · 1:1 aspect"));
         else
-            constellation_->setAnnotation(QStringLiteral("Constellation · no satellite selected"),
-                                          QStringLiteral("Re +Im · 1:1 aspect"));
+            constellation_->setAnnotation(nadir::tr_("Constellation · no satellite selected"),
+                                          nadir::tr_("Re +Im · 1:1 aspect"));
     }
     if (chainHint_ != nullptr) {
         chainHint_->setText(satelliteId == 16
-            ? QStringLiteral("IQ → carrier search ±100 kHz → RRC 0.5 → Gardner → QPSK Costas → soft Viterbi → RS → CCSDS packets → AVHRR lines (live)")
+            ? nadir::tr_("IQ → carrier search ±100 kHz → RRC 0.5 → Gardner → QPSK Costas → soft Viterbi → RS → CCSDS packets → AVHRR lines (live)")
             : satelliteId == 17
-            ? QStringLiteral("IQ → residual-carrier PLL → PM detection → Manchester matched filter → M&M clock → soft frame sync → MSU-MR lines (live)")
+            ? nadir::tr_("IQ → residual-carrier PLL → PM detection → Manchester matched filter → M&M clock → soft frame sync → MSU-MR lines (live)")
             : satelliteId == 22 || satelliteId == 23
             ? QStringLiteral("IQ → carrier search and frequency correction → OQPSK carrier and symbol timing → RRC → "
                              "soft Viterbi and differential decoding → Reed–Solomon with erasures → "
@@ -813,19 +814,19 @@ void MainWindow::applySatelliteSelection() {
                              "PM phase → 5 kHz subcarrier → RRC → Costas → M&M → ASM deframe → checksum → "
                              "SKL / SKIF / raw frames")
             : satelliteId == 15
-            ? QStringLiteral("IQ → RRC 0.85 → offset-Q Gardner → QPSK Costas → soft Viterbi → RS → xRIT → JPEG → channels")
+            ? nadir::tr_("IQ → RRC 0.85 → offset-Q Gardner → QPSK Costas → soft Viterbi → RS → xRIT → JPEG → channels")
             : satelliteId == 14
-            ? QStringLiteral("IQ → RRC 0.8 → Gardner → BPSK Costas → soft Viterbi → RS → xRIT → JPEG → channels")
+            ? nadir::tr_("IQ → RRC 0.8 → Gardner → BPSK Costas → soft Viterbi → RS → xRIT → JPEG → channels")
             : satelliteId == 21
-            ? QStringLiteral("IQ → RRC 0.35 → PLHEADER acquisition/tracking → 4th-power carrier → PL descramble → QPSK LLR → LDPC 8/9 (+ structure priors) → BBFRAME → TS → MPE → UDP → CADU → CCSDS packets → HRIT files")
+            ? nadir::tr_("IQ → RRC 0.35 → PLHEADER acquisition/tracking → 4th-power carrier → PL descramble → QPSK LLR → LDPC 8/9 (+ structure priors) → BBFRAME → TS → MPE → UDP → CADU → CCSDS packets → HRIT files")
             : (satelliteId == 19 || satelliteId == 20)
-            ? QStringLiteral("IQ → RRC 0.35 → PLHEADER acquisition/tracking → carrier between headers → PL descramble → 8PSK LLR → LDPC 3/4 (+ fill priors) → BBFRAME → TS → PSI / MPE → pcap")
+            ? nadir::tr_("IQ → RRC 0.35 → PLHEADER acquisition/tracking → carrier between headers → PL descramble → 8PSK LLR → LDPC 3/4 (+ fill priors) → BBFRAME → TS → PSI / MPE → pcap")
             : satelliteId == 18
-            ? QStringLiteral("IQ → RRC → timing → BPSK Costas → soft NRZ-M → PN sync (14 bit) → dewhiten → soft bit-plane vote → scan split / direction → detector images + sounder")
+            ? nadir::tr_("IQ → RRC → timing → BPSK Costas → soft NRZ-M → PN sync (14 bit) → dewhiten → soft bit-plane vote → scan split / direction → detector images + sounder")
             : satelliteId == 13
-            ? QStringLiteral("IQ → RRC → timing → BPSK Costas → soft sync (PN 10032) → soft header → pixel soft recovery → channels + false colour")
+            ? nadir::tr_("IQ → RRC → timing → BPSK Costas → soft sync (PN 10032) → soft header → pixel soft recovery → channels + false colour")
             : satelliteId == 12
-            ? QStringLiteral("IQ → RRC → Gardner → QPSK Costas → soft Viterbi → RS → DES → VIS live")
+            ? nadir::tr_("IQ → RRC → Gardner → QPSK Costas → soft Viterbi → RS → DES → VIS live")
             : satelliteId == 10
             ? QStringLiteral("IQ → RRC → AGC → M&M timing → BPSK Costas PLL → Viterbi → "
                              "CADU sync → RS check → LRIT files → images")
@@ -841,19 +842,19 @@ void MainWindow::applySatelliteSelection() {
 // when they differed the operator was refused a start while looking at a satellite they had chosen.
 // The ids are the ones the selector's entries carry.
 int MainWindow::satelliteIdFromName(const QString& text) {
-    if (text.contains(QStringLiteral("GK-2A HRIT"))) return 12;
-    if (text.contains(QStringLiteral("GOES SD"))) return 18;
-    if (text.contains(QStringLiteral("FY-4B HRIT"))) return 21;
-    if (text.contains(QStringLiteral("FY-4C HRIT"))) return text.contains(QStringLiteral("5.7")) ? 20 : 19;
-    if (text.contains(QStringLiteral("GOES GVAR"))) return 13;
-    if (text.contains(QStringLiteral("ELEKTRO-L LRIT"), Qt::CaseInsensitive)) return 14;
-    if (text.contains(QStringLiteral("ELEKTRO-L HRIT"), Qt::CaseInsensitive)) return 15;
-    if (text.contains(QStringLiteral("MetOp"), Qt::CaseInsensitive)) return 16;
-    if (text.contains(QStringLiteral("METEOR"), Qt::CaseInsensitive)) return 17;
-    if (text.contains(QStringLiteral("GK-2A"))) return 10;
-    if (text.contains(QStringLiteral("ELEKTRO"), Qt::CaseInsensitive)) return 11;
-    if (text.contains(QStringLiteral("FY-2G"))) return 8;
-    if (text.contains(QStringLiteral("FY-2H"))) return 9;
+    if (text.contains(nadir::tr_("GK-2A HRIT"))) return 12;
+    if (text.contains(nadir::tr_("GOES SD"))) return 18;
+    if (text.contains(nadir::tr_("FY-4B HRIT"))) return 21;
+    if (text.contains(nadir::tr_("FY-4C HRIT"))) return text.contains(QStringLiteral("5.7")) ? 20 : 19;
+    if (text.contains(nadir::tr_("GOES GVAR"))) return 13;
+    if (text.contains(nadir::tr_("ELEKTRO-L LRIT"), Qt::CaseInsensitive)) return 14;
+    if (text.contains(nadir::tr_("ELEKTRO-L HRIT"), Qt::CaseInsensitive)) return 15;
+    if (text.contains(nadir::tr_("MetOp"), Qt::CaseInsensitive)) return 16;
+    if (text.contains(nadir::tr_("METEOR"), Qt::CaseInsensitive)) return 17;
+    if (text.contains(nadir::tr_("GK-2A"))) return 10;
+    if (text.contains(nadir::tr_("ELEKTRO"), Qt::CaseInsensitive)) return 11;
+    if (text.contains(nadir::tr_("FY-2G"))) return 8;
+    if (text.contains(nadir::tr_("FY-2H"))) return 9;
     return 0;
 }
 
@@ -920,18 +921,18 @@ void MainWindow::refreshSystemStatus() {
                            (rtlReceiver_ && rtlReceiver_->isRunning()) || (hackrfReceiver_ && hackrfReceiver_->isRunning());
     const bool decoding = decoder_ && decoder_->enabled();
     const int sourceIndex = inputSource_ ? inputSource_->currentIndex() : 0;
-    const QString source = sourceIndex == 2 ? QStringLiteral("WAV playback")
-                         : sourceIndex == 1 ? QStringLiteral("RTL-SDR · USB")
-                         : sourceIndex == 3 ? QStringLiteral("HackRF One · USB")
-                         : sourceIndex == 5 ? QStringLiteral("SatDump SDR Server")
-                         : sourceIndex == 4 ? QStringLiteral("PlutoSDR · USB") : QStringLiteral("PlutoSDR · IP");
+    const QString source = sourceIndex == 2 ? nadir::tr_("WAV playback")
+                         : sourceIndex == 1 ? nadir::tr_("RTL-SDR · USB")
+                         : sourceIndex == 3 ? nadir::tr_("HackRF One · USB")
+                         : sourceIndex == 5 ? nadir::tr_("SatDump SDR Server")
+                         : sourceIndex == 4 ? nadir::tr_("PlutoSDR · USB") : nadir::tr_("PlutoSDR · IP");
     QString state;
-    if (receiving && decoding) state = QStringLiteral("RECEIVING · DECODING");
-    else if (receiving) state = QStringLiteral("RECEIVING · IDLE DECODE");
-    else if (decoding) state = QStringLiteral("RX IDLE · DECODER ARMED");
-    else state = QStringLiteral("IDLE · READY");
+    if (receiving && decoding) state = nadir::tr_("RECEIVING · DECODING");
+    else if (receiving) state = nadir::tr_("RECEIVING · IDLE DECODE");
+    else if (decoding) state = nadir::tr_("RX IDLE · DECODER ARMED");
+    else state = nadir::tr_("IDLE · READY");
     systemPage_->setStationSummary(state, source,
-        sampleRate_ ? QStringLiteral("%1 MS/s").arg(sampleRateHz() / 1e6, 0, 'f', 3) : QStringLiteral("—"),
+        sampleRate_ ? nadir::tr_("%1 MS/s").arg(sampleRateHz() / 1e6, 0, 'f', 3) : QStringLiteral("—"),
         bandwidth_ ? bandwidth_->currentText() : QStringLiteral("—"),
         gain_ ? gain_->value() : 0.0);
 }
@@ -947,17 +948,17 @@ bool MainWindow::requireSatellite(const QString& action) {
     // so both have to say "nothing chosen" before a start is refused: a guard must not be able to
     // refuse a correct action.
     const bool placeholder = satelliteSelector_ == nullptr
-        || satelliteSelector_->currentText().startsWith(QStringLiteral("Select satellite"));
+        || satelliteSelector_->currentText().startsWith(nadir::tr_("Select satellite"));
     const int chosenId = (satelliteSelector_ == nullptr)
         ? 0
         : (satelliteSelector_->currentData().toInt() != 0
                ? satelliteSelector_->currentData().toInt()
                : satelliteIdFromName(satelliteSelector_->currentText()));
     if (!(placeholder && chosenId == 0)) return true;
-    nadirstation::log::write(QStringLiteral("GUI %1 refused: no satellite selected (input %2)")
+    nadirstation::log::write(nadir::tr_("GUI %1 refused: no satellite selected (input %2)")
         .arg(action).arg(inputSource_ ? inputSource_->currentIndex() : -1));
     nadirstation::log::flush();
-    QMessageBox::warning(this, QStringLiteral("Select a satellite"),
+    QMessageBox::warning(this, nadir::tr_("Select a satellite"),
         QStringLiteral("Choose a satellite before starting: the downlink frequency, the symbol rate "
                        "and the decoder chain all come from it, and none of them is set until one "
                        "is chosen.\n\nGK-2A is 1692.140 MHz at 128 kbaud; FY-2G and FY-2H are "
@@ -966,14 +967,14 @@ bool MainWindow::requireSatellite(const QString& action) {
 }
 
 void MainWindow::startRx() {
-    if (activeInput_ != InputSource::None || !requireSatellite(QStringLiteral("startRx"))) return;
+    if (activeInput_ != InputSource::None || !requireSatellite(nadir::tr_("startRx"))) return;
     const bool dcBlocking = dcBlocking_->isChecked();
     receiver_->setDcBlocking(dcBlocking);
     rtlReceiver_->setDcBlocking(dcBlocking);
     hackrfReceiver_->setDcBlocking(dcBlocking);
     wavReceiver_->setDcBlocking(dcBlocking);
     if (!receiver_->readyToStart()) {
-        statusBar()->showMessage(QStringLiteral("Pluto is still stopping. Try again when it disconnects."), 5000);
+        statusBar()->showMessage(nadir::tr_("Pluto is still stopping. Try again when it disconnects."), 5000);
         return;
     }
     updateInputUi();
@@ -1008,7 +1009,7 @@ void MainWindow::startRx() {
         if (decoderThread_ && decoderThread_->isRunning()) {
             QMetaObject::invokeMethod(decoder_.get(), [this, wavSr] {
                 decoder_->setSampleRate(wavSr);
-                nadirstation::log::write(QStringLiteral("WAV decoder sample rate armed before playback: %1").arg(wavSr, 0, 'f', 0));
+                nadirstation::log::write(nadir::tr_("WAV decoder sample rate armed before playback: %1").arg(wavSr, 0, 'f', 0));
             }, Qt::BlockingQueuedConnection);
         } else {
             decoder_->setSampleRate(wavSr);
@@ -1019,14 +1020,14 @@ void MainWindow::startRx() {
             const float alpha = rrcAlpha_ ? rrcAlpha_->currentText().toFloat() : 0.5f;
             const float pll = pllBandwidth_ ? pllBandwidth_->currentText().toFloat() : 0.02f;
             const bool saveFrames = QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"))
-                .value(QStringLiteral("record/decodedFrames"), false).toBool();
+                .value(nadir::tr_("record/decodedFrames"), false).toBool();
             QMetaObject::invokeMethod(decoder_.get(), [this, alpha, pll, saveFrames] {
                 decoder_->setFrameExport(saveFrames);
                 decoder_->setDemodParameters(alpha, pll);
                 decoder_->setEnabled(true);
             },
                                       Qt::BlockingQueuedConnection);
-            decodeBtn_->setText("Stop Decode");
+            decodeBtn_->setText(nadir::tr_("Stop Decode"));
         }
         if (!wavReceiver_->start()) {
             decoder_->setIngressBackpressureEnabled(false);
@@ -1034,32 +1035,32 @@ void MainWindow::startRx() {
             return;
         }
         activeInput_ = InputSource::File;
-        rxBtn_->setText("Stop File Input");
+        rxBtn_->setText(nadir::tr_("Stop File Input"));
         updateInputUi();
-        statusBar()->showMessage(QStringLiteral("File input running · %1 · %2 MS/s (%3)")
+        statusBar()->showMessage(nadir::tr_("File input running · %1 · %2 MS/s (%3)")
             .arg(QString::fromLatin1(nadir::iqfile::formatName(static_cast<nadir::iqfile::Format>(wavReceiver_->fileFormat()))))
             .arg(wavSr / 1e6, 0, 'f', 3).arg(wavReceiver_->rateSource()));
         return;
     }
 
-    if (inputSource_ && inputSource_->currentIndex() == 1 && (selectedSatelliteName_==QStringLiteral("GOES GVAR")||selectedSatelliteName_==QStringLiteral("GOES SD"))) {
-        statusBar()->showMessage(QStringLiteral("GOES GVAR needs wideband IQ of at least 2.75 MS/s (the RTL-SDR tops out at 2.4 MS/s); use a Pluto or file input."),10000);
+    if (inputSource_ && inputSource_->currentIndex() == 1 && (selectedSatelliteName_==nadir::tr_("GOES GVAR")||selectedSatelliteName_==nadir::tr_("GOES SD"))) {
+        statusBar()->showMessage(nadir::tr_("GOES GVAR needs wideband IQ of at least 2.75 MS/s (the RTL-SDR tops out at 2.4 MS/s); use a Pluto or file input."),10000);
         return;
     }
     // GK-2A HRIT from an RTL-SDR is an experiment at 3.2 MS/s, the most it delivers: the signal is 4.5 MHz
     // wide, so the roll-off is cut off (see processHritSamples). Any other rate cannot work.
-    const bool rtlHrit = inputSource_ && inputSource_->currentIndex() == 1 && selectedSatelliteName_==QStringLiteral("GK-2A HRIT");
+    const bool rtlHrit = inputSource_ && inputSource_->currentIndex() == 1 && selectedSatelliteName_==nadir::tr_("GK-2A HRIT");
     if (rtlHrit && sampleRate_ && std::abs(sampleRateHz() - 3200000.0) > 1.0) {
-        statusBar()->showMessage(QStringLiteral("With an RTL-SDR, GK-2A HRIT can only be demodulated experimentally at 3.2 MS/s (the signal is 4.5 MHz wide, costing about 2–3 dB of sensitivity); select 3.200 MS/s, or use a Pluto / file input."),12000);
+        statusBar()->showMessage(nadir::tr_("With an RTL-SDR, GK-2A HRIT can only be demodulated experimentally at 3.2 MS/s (the signal is 4.5 MHz wide, costing about 2–3 dB of sensitivity); select 3.200 MS/s, or use a Pluto / file input."),12000);
         return;
     }
     if (inputSource_ && inputSource_->currentIndex() == 1) {
         if (sampleRateHz() <= 0.0 ||
             (sampleRateHz() > 2400000.0 && !(rtlHrit && sampleRateHz() == 3200000.0)))
-            sampleRate_->setCurrentText(QStringLiteral("2.400 MS/s"));
+            sampleRate_->setCurrentText(nadir::tr_("2.400 MS/s"));
         const double rtlRate = sampleRateHz();
         if (decoder_) decoder_->setIngressBackpressureEnabled(true);
-        const QString sourceName = QStringLiteral("RTL-SDR USB device %1").arg(rtlDeviceIndex_->value());
+        const QString sourceName = nadir::tr_("RTL-SDR USB device %1").arg(rtlDeviceIndex_->value());
         if (decoderThread_ && decoderThread_->isRunning()) {
             QMetaObject::invokeMethod(decoder_.get(), [this, rtlRate, sourceName] {
                 decoder_->setSampleRate(rtlRate);
@@ -1074,7 +1075,7 @@ void MainWindow::startRx() {
         const double bw = rfBandwidthHz();   // None = 0 = automatic
         if (std::abs(frequencyShiftHz()) >= 0.45 * rtlRate) {
             if (decoder_) decoder_->setIngressBackpressureEnabled(false);
-            statusBar()->showMessage(QStringLiteral("The frequency shift must stay within ±%1 kHz at %2 MS/s.")
+            statusBar()->showMessage(nadir::tr_("The frequency shift must stay within ±%1 kHz at %2 MS/s.")
                 .arg(0.45 * rtlRate / 1e3, 0, 'f', 0).arg(rtlRate / 1e6, 0, 'f', 3), 10000);
             return;
         }
@@ -1084,7 +1085,7 @@ void MainWindow::startRx() {
         rtlReceiver_->start();
         activeInput_ = InputSource::Rtl;
         if (recordBtn_ && recordBtn_->isChecked()) startIqRecording(rtlRate, freq_->value() * 1e6, true);
-        rxBtn_->setText("Stop RTL-SDR Receiving");
+        rxBtn_->setText(nadir::tr_("Stop RTL-SDR Receiving"));
         updateInputUi();
         return;
     }
@@ -1093,17 +1094,17 @@ void MainWindow::startRx() {
         // HackRF One (issue #2): 2-20 MS/s; the rates in the box from 2 MS/s up all work.
         const double rate = sampleRateHz();
         if (rate < 2000000.0 || rate > 20000000.0) {
-            statusBar()->showMessage(QStringLiteral("HackRF One runs at 2 to 20 MS/s: choose a rate in Sample Rate first."), 8000);
+            statusBar()->showMessage(nadir::tr_("HackRF One runs at 2 to 20 MS/s: choose a rate in Sample Rate first."), 8000);
             return;
         }
         const double shift = frequencyShiftHz();
         if (std::abs(shift) >= 0.45 * rate) {
-            statusBar()->showMessage(QStringLiteral("The frequency shift must stay within ±%1 kHz at %2 MS/s.")
+            statusBar()->showMessage(nadir::tr_("The frequency shift must stay within ±%1 kHz at %2 MS/s.")
                 .arg(0.45 * rate / 1e3, 0, 'f', 0).arg(rate / 1e6, 0, 'f', 3), 10000);
             return;
         }
         if (decoder_) decoder_->setIngressBackpressureEnabled(true);
-        const QString sourceName = QStringLiteral("HackRF One USB device %1").arg(hackrfDeviceIndex_->value());
+        const QString sourceName = nadir::tr_("HackRF One USB device %1").arg(hackrfDeviceIndex_->value());
         if (decoderThread_ && decoderThread_->isRunning()) {
             QMetaObject::invokeMethod(decoder_.get(), [this, rate, sourceName] {
                 decoder_->setSampleRate(rate);
@@ -1117,12 +1118,12 @@ void MainWindow::startRx() {
                                        static_cast<unsigned>(hackrfDeviceIndex_->value()), hackrfAntennaPower_->isChecked());
         hackrfReceiver_->setGainStages(hackrfAmp_->isChecked(), hackrfLna_->currentData().toUInt(), hackrfVga_->currentData().toUInt());
         hackrfReceiver_->setFrequencyShift(shift);
-        nadirstation::log::write(QStringLiteral("GUI startRx: HackRF starting; freq=%1 Hz, shift=%2 Hz, rate=%3 Hz, gain=%4")
+        nadirstation::log::write(nadir::tr_("GUI startRx: HackRF starting; freq=%1 Hz, shift=%2 Hz, rate=%3 Hz, gain=%4")
             .arg(freq_->value() * 1e6, 0, 'f', 0).arg(shift, 0, 'f', 0).arg(rate, 0, 'f', 0).arg(gain_->value(), 0, 'f', 1));
         hackrfReceiver_->start();
         activeInput_ = InputSource::HackRf;
         if (recordBtn_ && recordBtn_->isChecked()) startIqRecording(rate, freq_->value() * 1e6, false);
-        rxBtn_->setText("Stop HackRF Receiving");
+        rxBtn_->setText(nadir::tr_("Stop HackRF Receiving"));
         updateInputUi();
         return;
     }
@@ -1133,7 +1134,7 @@ void MainWindow::startRx() {
         const double shift = frequencyShiftHz();
         const double frequency = freq_->value() * 1e6;
         if (host.isEmpty() || rate <= 0.0 || std::abs(shift) >= 0.45 * rate) {
-            statusBar()->showMessage(QStringLiteral("Check the SatDump server host, sample rate and frequency shift."), 8000);
+            statusBar()->showMessage(nadir::tr_("Check the SatDump server host, sample rate and frequency shift."), 8000);
             return;
         }
         QSettings remote(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
@@ -1143,13 +1144,13 @@ void MainWindow::startRx() {
         decoder_->setIngressBackpressureEnabled(true);
         QMetaObject::invokeMethod(decoder_.get(), [this, rate] {
             decoder_->setSampleRate(rate);
-            decoder_->setSourceLabel(QStringLiteral("SatDump SDR Server"));
+            decoder_->setSourceLabel(nadir::tr_("SatDump SDR Server"));
         }, Qt::BlockingQueuedConnection);
         activeInput_ = InputSource::SatDump;
         satDumpReceiver_->start(host, quint16(satDumpPort_->value()), satDumpDevice_->value(), rate,
                                 frequency, shift, dcBlocking);
         if (recordBtn_ && recordBtn_->isChecked()) startIqRecording(rate, frequency, false);
-        rxBtn_->setText(QStringLiteral("Stop SatDump Receiving"));
+        rxBtn_->setText(nadir::tr_("Stop SatDump Receiving"));
         updateInputUi();
         return;
     }
@@ -1160,13 +1161,13 @@ void MainWindow::startRx() {
     if (decoder_) decoder_->setIngressBackpressureEnabled(true);
     const bool plutoUsb = inputSource_ && inputSource_->currentIndex() == static_cast<int>(InputSource::PlutoUsb);
     QMetaObject::invokeMethod(decoder_.get(), [this, plutoUsb] {
-        decoder_->setSourceLabel(plutoUsb ? QStringLiteral("PlutoSDR USB") : QStringLiteral("PlutoSDR IP"));
+        decoder_->setSourceLabel(plutoUsb ? nadir::tr_("PlutoSDR USB") : nadir::tr_("PlutoSDR IP"));
     }, Qt::QueuedConnection);
     const double freqHz = freq_->value() * 1e6;
     const double sr = sampleRateHz();
     if (sr <= 0.0) {
         if (decoder_) decoder_->setIngressBackpressureEnabled(false);
-        statusBar()->showMessage(QStringLiteral("Choose a sample rate in Sample Rate first."), 8000);
+        statusBar()->showMessage(nadir::tr_("Choose a sample rate in Sample Rate first."), 8000);
         return;
     }
     const double bw = rfBandwidthHz();   // None = 0 = automatic
@@ -1174,7 +1175,7 @@ void MainWindow::startRx() {
     receiver_->setUsb(plutoUsb);
     if (std::abs(frequencyShiftHz()) >= 0.45 * sr) {
         if (decoder_) decoder_->setIngressBackpressureEnabled(false);
-        statusBar()->showMessage(QStringLiteral("The frequency shift must stay within ±%1 kHz at %2 MS/s.")
+        statusBar()->showMessage(nadir::tr_("The frequency shift must stay within ±%1 kHz at %2 MS/s.")
             .arg(0.45 * sr / 1e3, 0, 'f', 0).arg(sr / 1e6, 0, 'f', 3), 10000);
         return;
     }
@@ -1197,7 +1198,7 @@ void MainWindow::startRx() {
     } else if (decoder_) {
         decoder_->setSampleRate(sr);
     }
-    nadirstation::log::write(QStringLiteral("GUI startRx: receiver starting; freq=%1 Hz, shift=%5 Hz, rate=%2 Hz, bw=%3 Hz, gain=%4")
+    nadirstation::log::write(nadir::tr_("GUI startRx: receiver starting; freq=%1 Hz, shift=%5 Hz, rate=%2 Hz, bw=%3 Hz, gain=%4")
         .arg(freqHz, 0, 'f', 0).arg(sr, 0, 'f', 0).arg(bw, 0, 'f', 0).arg(gain_->value(), 0, 'f', 1).arg(frequencyShiftHz(), 0, 'f', 0));
     nadirstation::log::flush();
     if (!receiver_->start()) {
@@ -1206,7 +1207,7 @@ void MainWindow::startRx() {
     }
     activeInput_ = plutoUsb ? InputSource::PlutoUsb : InputSource::Pluto;
     if (recordBtn_ && recordBtn_->isChecked()) startIqRecording(sr, freqHz, false);
-    rxBtn_->setText("Stop Receiving");
+    rxBtn_->setText(nadir::tr_("Stop Receiving"));
     updateInputUi();
 }
 
@@ -1222,17 +1223,17 @@ void MainWindow::startIqRecording(double sampleRate, double centreHz, bool rtl) 
     else if (choice == QLatin1String("cu8")) format = Fmt::CU8;
     else if (choice == QLatin1String("wav")) format = Fmt::WAV16;
     if (!iqRecorder_->start(dir, sampleRate, centreHz, format, &error)) {
-        nadirstation::log::write(QStringLiteral("IQ recording not started: %1").arg(error));
-        statusBar()->showMessage(QStringLiteral("IQ recording not started: %1").arg(error), 10000);
+        nadirstation::log::write(nadir::tr_("IQ recording not started: %1").arg(error));
+        statusBar()->showMessage(nadir::tr_("IQ recording not started: %1").arg(error), 10000);
         if (recordBtn_) {
             const QSignalBlocker block(recordBtn_);
             recordBtn_->setChecked(false);
         }
     } else {
         recordClock_.start();
-        nadirstation::log::write(QStringLiteral("IQ recording started: %1 (%2 S/s, %3 Hz)")
+        nadirstation::log::write(nadir::tr_("IQ recording started: %1 (%2 S/s, %3 Hz)")
             .arg(iqRecorder_->path()).arg(sampleRate, 0, 'f', 0).arg(centreHz, 0, 'f', 0));
-        statusBar()->showMessage(QStringLiteral("Recording IQ: %1").arg(iqRecorder_->path()), 8000);
+        statusBar()->showMessage(nadir::tr_("Recording IQ: %1").arg(iqRecorder_->path()), 8000);
     }
     refreshRecordButton();
 }
@@ -1249,11 +1250,11 @@ void MainWindow::stopIqRecording() {
     const QString summary = QStringLiteral("%1 · %2 MB%3")
         .arg(iqRecorder_->path()).arg(static_cast<double>(iqRecorder_->bytesWritten()) / 1e6, 0, 'f', 1)
         .arg(iqRecorder_->droppedSamples() > 0
-                 ?QStringLiteral(" · disk too slow, %1 samples not recorded").arg(iqRecorder_->droppedSamples()) : QString());
-    nadirstation::log::write(QStringLiteral("IQ recording %1: %2 %3")
-        .arg(failed ? QStringLiteral("FAILED") : QStringLiteral("stopped"), summary, why));
-    statusBar()->showMessage(failed ? QStringLiteral("IQ recording aborted (%1): %2").arg(why, summary)
-                                    : QStringLiteral("IQ recording saved: %1").arg(summary), 12000);
+                 ?nadir::tr_(" · disk too slow, %1 samples not recorded").arg(iqRecorder_->droppedSamples()) : QString());
+    nadirstation::log::write(nadir::tr_("IQ recording %1: %2 %3")
+        .arg(failed ? nadir::tr_("FAILED") : QStringLiteral("stopped"), summary, why));
+    statusBar()->showMessage(failed ? nadir::tr_("IQ recording aborted (%1): %2").arg(why, summary)
+                                    : nadir::tr_("IQ recording saved: %1").arg(summary), 12000);
     refreshRecordButton();
 }
 
@@ -1265,13 +1266,13 @@ void MainWindow::refreshRecordButton() {
     QString text;
     if (active) {
         const qint64 s = recordClock_.isValid() ? recordClock_.elapsed() / 1000 : 0;
-        text = QStringLiteral("● REC  %1 MB  %2:%3").arg(static_cast<double>(iqRecorder_->bytesWritten()) / 1e6, 0, 'f', 0)
+        text = nadir::tr_("● REC  %1 MB  %2:%3").arg(static_cast<double>(iqRecorder_->bytesWritten()) / 1e6, 0, 'f', 0)
                    .arg(s / 60).arg(s % 60, 2, 10, QLatin1Char('0'));
-        if (iqRecorder_->droppedSamples() > 0) text += QStringLiteral("  · samples lost!");
+        if (iqRecorder_->droppedSamples() > 0) text += nadir::tr_("  · samples lost!");
     } else if (recordBtn_->isChecked()) {
-        text = QStringLiteral("Record IQ: armed (starts with receiving)");
+        text = nadir::tr_("Record IQ: armed (starts with receiving)");
     } else {
-        text = QStringLiteral("Record IQ");
+        text = nadir::tr_("Record IQ");
     }
     if (recordBtn_->text() != text) recordBtn_->setText(text);
 
@@ -1292,33 +1293,33 @@ void MainWindow::finishRx(bool inputFinished) {
     if (source == InputSource::SatDump) satDumpReceiver_->stop();
     if (source == InputSource::Pluto || source == InputSource::PlutoUsb) receiver_->stop();
     stopIqRecording();
-    nadirstation::log::write(QStringLiteral("GUI stopRx: %1 receiver stopped")
-        .arg(source == InputSource::File ? QStringLiteral("WAV") :
-             source == InputSource::Rtl ? QStringLiteral("RTL-SDR") :
-             source == InputSource::HackRf ? QStringLiteral("HackRF") :
-             source == InputSource::SatDump ? QStringLiteral("SatDump SDR") :
-             source == InputSource::PlutoUsb ? QStringLiteral("Pluto USB") : QStringLiteral("Pluto")));
+    nadirstation::log::write(nadir::tr_("GUI stopRx: %1 receiver stopped")
+        .arg(source == InputSource::File ? nadir::tr_("WAV") :
+             source == InputSource::Rtl ? nadir::tr_("RTL-SDR") :
+             source == InputSource::HackRf ? nadir::tr_("HackRF") :
+             source == InputSource::SatDump ? nadir::tr_("SatDump SDR") :
+             source == InputSource::PlutoUsb ? nadir::tr_("Pluto USB") : nadir::tr_("Pluto")));
     nadirstation::log::flush();
 
     const bool quitAfterDecode = source == InputSource::File && inputFinished && diagnosticWavMode_;
     if (decoder_) {
-        if (selectedSatelliteName_ == QStringLiteral("GK-2A HRIT")) hritShowOnFinalize_ = true;
+        if (selectedSatelliteName_ == nadir::tr_("GK-2A HRIT")) hritShowOnFinalize_ = true;
         QMetaObject::invokeMethod(decoder_.get(), [this, quitAfterDecode] {
             decoder_->setEnabled(false);
             if (quitAfterDecode) {
-                nadirstation::log::write(QStringLiteral("Diagnostic WAV decode finalized; closing runner."));
+                nadirstation::log::write(nadir::tr_("Diagnostic WAV decode finalized; closing runner."));
                 QMetaObject::invokeMethod(this, [] { QCoreApplication::quit(); }, Qt::QueuedConnection);
             }
         }, Qt::QueuedConnection);
     } else if (quitAfterDecode) {
         QCoreApplication::quit();
     }
-    decodeBtn_->setText("Start Decode");
-    rxBtn_->setText("Start Receiving");
+    decodeBtn_->setText(nadir::tr_("Start Decode"));
+    rxBtn_->setText(nadir::tr_("Start Receiving"));
     markDecodeBadgeStopped(decodeState_);
     updateInputUi();
     if (source == InputSource::File)
-        setConnState(inputFinished ? QStringLiteral("WAV: finished") : QStringLiteral("WAV: stopped"), QStringLiteral("idle"));
+        setConnState(inputFinished ? nadir::tr_("WAV: finished") : nadir::tr_("WAV: stopped"), QStringLiteral("idle"));
 }
 
 // The satellite a recording belongs to, from the centre frequency in its name (and for ELEKTRO-L,
@@ -1338,10 +1339,10 @@ QString MainWindow::selectSatelliteForFile(const QString& path) {
             const int id = mhz > 137.5 ? 22 : 23;
             const int index = satelliteSelector_->findData(id);
             if (index >= 0) satelliteSelector_->setCurrentIndex(index);
-            return QStringLiteral(" · %1 MHz in the name, satellite set to METEOR LRPT").arg(mhz, 0, 'f', 3);
+            return nadir::tr_(" · %1 MHz in the name, satellite set to METEOR LRPT").arg(mhz, 0, 'f', 3);
         }
         QString sat;
-        if (std::fabs(mhz - 1693.0) < 0.3) sat = QStringLiteral("ELEKTRO-L GGAK");
+        if (std::fabs(mhz - 1693.0) < 0.3) sat = nadir::tr_("ELEKTRO-L GGAK");
         else if (std::fabs(mhz - 1691.0) < 0.3) {
             // LRIT and HRIT share 1691 MHz. The width of the signal itself decides when it can be measured: LRIT occupies
             // about 0.3 MHz and HRIT about 1.15 MHz, whatever rate the recording was made at
@@ -1351,31 +1352,31 @@ QString MainWindow::selectSatelliteForFile(const QString& path) {
             if (rate <= 0.0) rate = nadir::iqfile::rateFromName(path);
             const double width = nadir::iqfile::occupiedBandwidthHz(path, rate);
             if (width > 0.0) {
-                sat = width > 650e3 ? QStringLiteral("ELEKTRO-L HRIT") : QStringLiteral("ELEKTRO-L LRIT");
-                note += QStringLiteral(" · signal %1 kHz wide").arg(width / 1e3, 0, 'f', 0);
-                nadirstation::log::write(QStringLiteral("File %1: signal %2 kHz wide, taken as %3")
+                sat = width > 650e3 ? nadir::tr_("ELEKTRO-L HRIT") : nadir::tr_("ELEKTRO-L LRIT");
+                note += nadir::tr_(" · signal %1 kHz wide").arg(width / 1e3, 0, 'f', 0);
+                nadirstation::log::write(nadir::tr_("File %1: signal %2 kHz wide, taken as %3")
                     .arg(QFileInfo(path).fileName()).arg(width / 1e3, 0, 'f', 0).arg(sat));
-            } else if (rate >= 4.0e6 || current.contains(QStringLiteral("ELEKTRO-L HRIT"))) {
-                sat = QStringLiteral("ELEKTRO-L HRIT");
+            } else if (rate >= 4.0e6 || current.contains(nadir::tr_("ELEKTRO-L HRIT"))) {
+                sat = nadir::tr_("ELEKTRO-L HRIT");
             } else {
-                sat = QStringLiteral("ELEKTRO-L LRIT");
+                sat = nadir::tr_("ELEKTRO-L LRIT");
             }
         }
-        else if (std::fabs(mhz - 1692.14) < 0.3) sat = QStringLiteral("GK-2A");
-        else if (std::fabs(mhz - 1701.3) < 0.15) sat = QStringLiteral("MetOp AHRPT");
-        else if (std::fabs(mhz - 1700.0) < 0.15) sat = QStringLiteral("METEOR HRPT");
-        else if (std::fabs(mhz - 1685.7) < 0.3) sat = QStringLiteral("GOES GVAR");
-        else if (std::fabs(mhz - 1676.0) < 0.3) sat = QStringLiteral("GOES SD");
+        else if (std::fabs(mhz - 1692.14) < 0.3) sat = nadir::tr_("GK-2A");
+        else if (std::fabs(mhz - 1701.3) < 0.15) sat = nadir::tr_("MetOp AHRPT");
+        else if (std::fabs(mhz - 1700.0) < 0.15) sat = nadir::tr_("METEOR HRPT");
+        else if (std::fabs(mhz - 1685.7) < 0.3) sat = nadir::tr_("GOES GVAR");
+        else if (std::fabs(mhz - 1676.0) < 0.3) sat = nadir::tr_("GOES SD");
         else if (std::fabs(mhz - 1679.0) < 0.05) {
             // FY-4C HRIT 4.3 MSym/s and FY-4B HRIT-II 6 MSym/s share 1679 MHz: FY-4B needs more than
             // 8.1 MHz of sampling, so a recording at 9.5 MS/s or more is taken as FY-4B
             static const QRegularExpression spsRx(QStringLiteral("([0-9]{6,9})\\s*SPS"), QRegularExpression::CaseInsensitiveOption);
             const auto sm = spsRx.match(QFileInfo(path).fileName());
-            sat = sm.hasMatch() && sm.captured(1).toDouble() >= 9.5e6 ? QStringLiteral("FY-4B HRIT") : QStringLiteral("FY-4C HRIT · 4.3");
+            sat = sm.hasMatch() && sm.captured(1).toDouble() >= 9.5e6 ? nadir::tr_("FY-4B HRIT") : nadir::tr_("FY-4C HRIT · 4.3");
         }
         if (!sat.isEmpty() && satelliteSelector_ && !satelliteSelector_->currentText().contains(sat, Qt::CaseInsensitive)) {
             selectSatelliteByName(sat);
-            note += QStringLiteral(" · %1 MHz in the name, satellite set to %2").arg(mhz, 0, 'f', 3).arg(sat);
+            note += nadir::tr_(" · %1 MHz in the name, satellite set to %2").arg(mhz, 0, 'f', 3).arg(sat);
         }
     }
     return note;
@@ -1392,14 +1393,14 @@ void MainWindow::browseWav() {
         if (nadir::iqfile::isRawIq(path)) {
             double hz = nadir::iqfile::rateFromSidecar(path);
             QString from = QStringLiteral("sidecar .txt");
-            if (hz <= 0.0) { hz = nadir::iqfile::rateFromName(path); from = QStringLiteral("file name"); }
-            note = hz > 0.0 ? QStringLiteral(" · %1 · %2 MS/s from %3").arg(QString::fromLatin1(nadir::iqfile::formatName(nadir::iqfile::formatForPath(path))))
+            if (hz <= 0.0) { hz = nadir::iqfile::rateFromName(path); from = nadir::tr_("file name"); }
+            note = hz > 0.0 ? nadir::tr_(" · %1 · %2 MS/s from %3").arg(QString::fromLatin1(nadir::iqfile::formatName(nadir::iqfile::formatForPath(path))))
                                   .arg(hz / 1e6, 0, 'f', 3).arg(from)
-                            : QStringLiteral(" · %1 · rate not stated, Sample Rate box will be used")
+                            : nadir::tr_(" · %1 · rate not stated, Sample Rate box will be used")
                                   .arg(QString::fromLatin1(nadir::iqfile::formatName(nadir::iqfile::formatForPath(path))));
         }
         note += selectSatelliteForFile(path);
-        statusBar()->showMessage(QStringLiteral("File selected: %1%2").arg(path, note));
+        statusBar()->showMessage(nadir::tr_("File selected: %1%2").arg(path, note));
         updateInputUi();
     }
 }
@@ -1461,35 +1462,35 @@ void MainWindow::updateInputUi() {
     } else if (plutoUsbInput && !(receiver_ && receiver_->isRunning())) {
         setConnState("Pluto USB: ready", QStringLiteral("warn"));
     } else if (remote && !satDumpReceiver_->isRunning()) {
-        setConnState(QStringLiteral("SatDump SDR: ready"), QStringLiteral("idle"));
+        setConnState(nadir::tr_("SatDump SDR: ready"), QStringLiteral("idle"));
     } else if (!wav && !rtl && !hackrf && !remote && !(receiver_ && receiver_->isRunning())) {
         setConnState("Pluto: offline (simulation)", QStringLiteral("warn"));
     }
 }
 
 void MainWindow::startDecode() {
-    nadirstation::log::write(QStringLiteral("GUI startDecode entered; decoder=%1")
+    nadirstation::log::write(nadir::tr_("GUI startDecode entered; decoder=%1")
         .arg(decoder_ ? QStringLiteral("present") : QStringLiteral("null")));
     nadirstation::log::flush();
     if (!decoder_) return;
-    if (!requireSatellite(QStringLiteral("startDecode"))) return;
+    if (!requireSatellite(nadir::tr_("startDecode"))) return;
     const float alpha = rrcAlpha_ ? rrcAlpha_->currentText().toFloat() : 0.5f;
     const float pll = pllBandwidth_ ? pllBandwidth_->currentText().toFloat() : 0.02f;
     const bool saveFrames = QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"))
-        .value(QStringLiteral("record/decodedFrames"), false).toBool();
+        .value(nadir::tr_("record/decodedFrames"), false).toBool();
     QMetaObject::invokeMethod(decoder_.get(), [this, alpha, pll, saveFrames] {
         decoder_->setFrameExport(saveFrames);
         decoder_->setDemodParameters(alpha, pll);
-        nadirstation::log::write(QStringLiteral("Demod parameters RRC alpha=%1 PLL bandwidth=%2")
+        nadirstation::log::write(nadir::tr_("Demod parameters RRC alpha=%1 PLL bandwidth=%2")
             .arg(alpha, 0, 'f', 3).arg(pll, 0, 'f', 3));
         decoder_->setEnabled(true);
     }, Qt::QueuedConnection);
     resetSnrSmoothing();     // a new acquisition: peak and average start over
     if (snrMeter_) snrMeter_->clear();
-    decodeBtn_->setText("Stop Decode");
+    decodeBtn_->setText(nadir::tr_("Stop Decode"));
 }
 void MainWindow::stopDecode() {
-    nadirstation::log::write(QStringLiteral("GUI stopDecode entered; decoder=%1")
+    nadirstation::log::write(nadir::tr_("GUI stopDecode entered; decoder=%1")
         .arg(decoder_ ? QStringLiteral("present") : QStringLiteral("null")));
     nadirstation::log::flush();
     if (!decoder_) return;
@@ -1497,9 +1498,9 @@ void MainWindow::stopDecode() {
     // blocking queued call here freezes the UI for the entire drain/finalize.
     // HRIT: stopping closes the observation in progress; its JSON is then imported and the image
     // page brought forward (onImageReady).
-    if(selectedSatelliteName_==QStringLiteral("GK-2A HRIT"))hritShowOnFinalize_=true;
+    if(selectedSatelliteName_==nadir::tr_("GK-2A HRIT"))hritShowOnFinalize_=true;
     QMetaObject::invokeMethod(decoder_.get(), [this] { decoder_->setEnabled(false); }, Qt::QueuedConnection);
-    decodeBtn_->setText("Start Decode");
+    decodeBtn_->setText(nadir::tr_("Start Decode"));
 }
 
 void MainWindow::updateMetrics(float snr, float peak, float avg, double sr) {
@@ -1521,11 +1522,11 @@ void MainWindow::updateMetrics(float snr, float peak, float avg, double sr) {
     const QString shown = statusBar()->currentMessage();
     if (!shown.isEmpty() && !shown.startsWith(QStringLiteral("RX "))) return;
     const int sourceIndex = inputSource_ ? inputSource_->currentIndex() : 0;
-    const QString input = sourceIndex == 1 ? QStringLiteral("RTL-SDR USB")
-                        : sourceIndex == 2 ? QStringLiteral("WAV input")
-                        : sourceIndex == 3 ? QStringLiteral("HackRF One USB")
-                        : sourceIndex == 5 ? QStringLiteral("SatDump SDR")
-                        : sourceIndex == 4 ? QStringLiteral("Pluto USB") : QStringLiteral("Pluto IP");
+    const QString input = sourceIndex == 1 ? nadir::tr_("RTL-SDR USB")
+                        : sourceIndex == 2 ? nadir::tr_("WAV input")
+                        : sourceIndex == 3 ? nadir::tr_("HackRF One USB")
+                        : sourceIndex == 5 ? nadir::tr_("SatDump SDR")
+                        : sourceIndex == 4 ? nadir::tr_("Pluto USB") : nadir::tr_("Pluto IP");
     statusBar()->showMessage(QString("RX %1 MS/s · %2")
         .arg(sr / 1e6, 0, 'f', 3).arg(input));
 }
@@ -1539,7 +1540,7 @@ void MainWindow::applySpectrumSettings() {
     if(rtlReceiver_) rtlReceiver_->setSpectrumSettings(points,window);
     if(hackrfReceiver_) hackrfReceiver_->setSpectrumSettings(points,window);
     if(satDumpReceiver_) satDumpReceiver_->setSpectrumSettings(points,window);
-    statusBar()->showMessage(QStringLiteral("Spectrum: %1 points · %2 · AvgNum %3 (display only)")
+    statusBar()->showMessage(nadir::tr_("Spectrum: %1 points · %2 · AvgNum %3 (display only)")
         .arg(points).arg(fftWindow_->currentText()).arg(fftAvgNum_->currentText()),3500);
 }
 void MainWindow::updateStatus(const QString& text) {
@@ -1556,14 +1557,14 @@ void MainWindow::logEvent(const QString& text) {
     for (const char* prefix : periodic)
         if (text.startsWith(QLatin1String(prefix))) return;
     eventLog_->appendPlainText(QStringLiteral("%1  %2")
-        .arg(QDateTime::currentDateTimeUtc().toString(QStringLiteral("HH:mm:ss")), text.simplified()));
+        .arg(QDateTime::currentDateTimeUtc().toString(nadir::tr_("HH:mm:ss")), text.simplified()));
 }
 
 void MainWindow::scheduleCaptureWindow(const QString& startTime, const QString& stopTime) {
-    const QTime startClock = QTime::fromString(startTime, QStringLiteral("HH:mm"));
-    const QTime stopClock = QTime::fromString(stopTime, QStringLiteral("HH:mm"));
+    const QTime startClock = QTime::fromString(startTime, nadir::tr_("HH:mm"));
+    const QTime stopClock = QTime::fromString(stopTime, nadir::tr_("HH:mm"));
     if (!startClock.isValid() || !stopClock.isValid() || startClock == stopClock) {
-        nadirstation::log::write(QStringLiteral("scheduled capture rejected: expected different HH:mm start/stop values"));
+        nadirstation::log::write(nadir::tr_("scheduled capture rejected: expected different HH:mm start/stop values"));
         return;
     }
     const QDateTime now = QDateTime::currentDateTime();
@@ -1584,33 +1585,33 @@ void MainWindow::scheduleCaptureWindow(const QString& startTime, const QString& 
     scheduledStart_ = new QTimer(this);
     scheduledStart_->setSingleShot(true);
     connect(scheduledStart_, &QTimer::timeout, this, [this, stopAt] {
-        nadirstation::log::write(QStringLiteral("scheduled Pluto capture starting"));
+        nadirstation::log::write(nadir::tr_("scheduled Pluto capture starting"));
         if (decoder_ && !decoder_->enabled()) startDecode();
         if ((receiver_ && !receiver_->isRunning()) &&
             (!rtlReceiver_ || !rtlReceiver_->isRunning()) &&
             (!hackrfReceiver_ || !hackrfReceiver_->isRunning()) &&
             (!wavReceiver_ || !wavReceiver_->isRunning())) startRx();
-        statusBar()->showMessage(QStringLiteral("Scheduled reception in progress; ends automatically at %1").arg(stopAt.toString(QStringLiteral("HH:mm"))));
+        statusBar()->showMessage(nadir::tr_("Scheduled reception in progress; ends automatically at %1").arg(stopAt.toString(nadir::tr_("HH:mm"))));
     });
 
     scheduledStop_ = new QTimer(this);
     scheduledStop_->setSingleShot(true);
     connect(scheduledStop_, &QTimer::timeout, this, [this] {
-        nadirstation::log::write(QStringLiteral("scheduled Pluto capture stopping and finalizing"));
+        nadirstation::log::write(nadir::tr_("scheduled Pluto capture stopping and finalizing"));
         if ((receiver_ && receiver_->isRunning()) || (rtlReceiver_ && rtlReceiver_->isRunning()) ||
             (hackrfReceiver_ && hackrfReceiver_->isRunning()) ||
             (wavReceiver_ && wavReceiver_->isRunning())) stopRx();
-        statusBar()->showMessage(QStringLiteral("Scheduled reception finished; the image is saved and loaded, the current page is unchanged"), 12000);
+        statusBar()->showMessage(nadir::tr_("Scheduled reception finished; the image is saved and loaded, the current page is unchanged"), 12000);
     });
 
     const qint64 startDelay = std::max<qint64>(0, now.msecsTo(startAt));
     const qint64 stopDelay = now.msecsTo(stopAt);
     scheduledStart_->start(static_cast<int>(std::min<qint64>(startDelay, std::numeric_limits<int>::max())));
     scheduledStop_->start(static_cast<int>(std::min<qint64>(stopDelay, std::numeric_limits<int>::max())));
-    nadirstation::log::write(QStringLiteral("scheduled Pluto capture armed start=%1 stop=%2")
+    nadirstation::log::write(nadir::tr_("scheduled Pluto capture armed start=%1 stop=%2")
         .arg(startAt.toString(Qt::ISODate)).arg(stopAt.toString(Qt::ISODate)));
-    statusBar()->showMessage(QStringLiteral("Pluto reception scheduled: %1–%2")
-        .arg(startAt.toString(QStringLiteral("HH:mm")), stopAt.toString(QStringLiteral("HH:mm"))));
+    statusBar()->showMessage(nadir::tr_("Pluto reception scheduled: %1–%2")
+        .arg(startAt.toString(nadir::tr_("HH:mm")), stopAt.toString(nadir::tr_("HH:mm"))));
 }
 
 void MainWindow::regenerateGk2aRegionalProducts() {
@@ -1618,33 +1619,33 @@ void MainWindow::regenerateGk2aRegionalProducts() {
     for (const QString& path : currentPaths_) {
         const QFileInfo info(path);
         const QString candidate = info.absolutePath();
-        if (info.fileName().startsWith(QStringLiteral("GK2A"), Qt::CaseInsensitive)
+        if (info.fileName().startsWith(nadir::tr_("GK2A"), Qt::CaseInsensitive)
             && QFileInfo::exists(QDir(candidate).filePath(QStringLiteral("GK2A_IR_raw.png")))) {
             observationDir = candidate;
             break;
         }
     }
     if (observationDir.isEmpty()) {
-        statusBar()->showMessage(QStringLiteral("Load an observation that contains the GK-2A IR image first."), 7000);
+        statusBar()->showMessage(nadir::tr_("Load an observation that contains the GK-2A IR image first."), 7000);
         return;
     }
     const QString rawPath = QDir(observationDir).filePath(QStringLiteral("GK2A_IR_raw.png"));
     const QString tbbPath = QDir(observationDir).filePath(QStringLiteral("GK2A_IR_0p01K.png"));
     if (!QFileInfo::exists(tbbPath)) {
-        statusBar()->showMessage(QStringLiteral("This observation has no brightness-temperature grid; receive a complete image again with the current version, then regenerate."), 9000);
+        statusBar()->showMessage(nadir::tr_("This observation has no brightness-temperature grid; receive a complete image again with the current version, then regenerate."), 9000);
         return;
     }
     QImageReader::setAllocationLimit(512);
     QImage disk(rawPath);
     QImage tbb(tbbPath);
     if (disk.isNull() || tbb.isNull() || disk.size() != tbb.size()) {
-        statusBar()->showMessage(QStringLiteral("The IR image or brightness-temperature grid could not be read, or their sizes differ."), 8000);
+        statusBar()->showMessage(nadir::tr_("The IR image or brightness-temperature grid could not be read, or their sizes differ."), 8000);
         return;
     }
     tbb = tbb.convertToFormat(QImage::Format_Grayscale16);
     const nadirstation::gk2a::DiskGeometry geometry = nadirstation::gk2a::measureDisk(disk, 128.2);
     if (!geometry.measured) {
-        statusBar()->showMessage(QStringLiteral("Cannot measure the GK-2A Earth disc in the image, so it cannot be reprojected."), 8000);
+        statusBar()->showMessage(nadir::tr_("Cannot measure the GK-2A Earth disc in the image, so it cannot be reprojected."), 8000);
         return;
     }
     nadirstation::gk2a::Region region;
@@ -1652,9 +1653,9 @@ void MainWindow::regenerateGk2aRegionalProducts() {
     region.centreLon = projLon_->value();
     region.spanDeg = projSpan_->value();
     const QStringList generated = nadirstation::gk2a::renderRegionalProductsFromTbb(
-        disk, tbb, geometry, observationDir, QStringLiteral("GK2A"), region);
+        disk, tbb, geometry, observationDir, nadir::tr_("GK2A"), region);
     if (generated.isEmpty()) {
-        statusBar()->showMessage(QStringLiteral("Regional product generation failed; check the log and the input data."), 8000);
+        statusBar()->showMessage(nadir::tr_("Regional product generation failed; check the log and the input data."), 8000);
         return;
     }
 
@@ -1667,7 +1668,7 @@ void MainWindow::regenerateGk2aRegionalProducts() {
     const QString preferred = QDir(observationDir).filePath(QStringLiteral("GK2A_IR_Region_enhanced.png"));
     const int index = paths.indexOf(preferred);
     if (index >= 0) product_->setCurrentIndex(index);
-    statusBar()->showMessage(QStringLiteral("MCIR and enhanced IR images regenerated for %1°N, %2°E / %3°.")
+    statusBar()->showMessage(nadir::tr_("MCIR and enhanced IR images regenerated for %1°N, %2°E / %3°.")
         .arg(projLat_->value(), 0, 'f', 3).arg(projLon_->value(), 0, 'f', 3)
         .arg(projSpan_->value(), 0, 'f', 1), 9000);
 }
@@ -1689,13 +1690,13 @@ void MainWindow::runStopStress(const QString& wavPath, int cycles, const QString
     st->wav = wavPath;
     auto rng = std::make_shared<std::mt19937>(12345u);
     auto ms = [rng](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(*rng); };
-    auto log = [](const QString& s) { nadirstation::log::write(QStringLiteral("STRESS ") + s); nadirstation::log::flush(); };
+    auto log = [](const QString& s) { nadirstation::log::write(nadir::tr_("STRESS ") + s); nadirstation::log::flush(); };
     auto receiving = [this] { return activeInput_ != InputSource::None; };
 
     auto next = std::make_shared<std::function<void()>>();
     *next = [this, st, rng, ms, log, receiving, next]() {
         if (st->cycle >= st->cycles) {
-            log(QStringLiteral("done: %1 cycles").arg(st->cycles));
+            log(nadir::tr_("done: %1 cycles").arg(st->cycles));
             if (receiving()) rxBtn_->click();
             QTimer::singleShot(3000, this, [] { QCoreApplication::quit(); });
             return;
@@ -1713,48 +1714,48 @@ void MainWindow::runStopStress(const QString& wavPath, int cycles, const QString
             inputSource_->setCurrentIndex(0);
         }
         const int scenario = ms(0, 3);
-        log(QStringLiteral("cycle %1/%2 source=%3 scenario=%4: start receiving")
+        log(nadir::tr_("cycle %1/%2 source=%3 scenario=%4: start receiving")
             .arg(k + 1).arg(st->cycles).arg(src).arg(scenario));
         rxBtn_->click();
         if (src != QStringLiteral("wav") && !decoder_->enabled()) {
-            log(QStringLiteral("cycle %1: start decode").arg(k + 1));
+            log(nadir::tr_("cycle %1: start decode").arg(k + 1));
             decodeBtn_->click();
         }
         const int t1 = ms(800, 6000);
         QTimer::singleShot(t1, this, [this, k, scenario, ms, log, receiving, next] {
             switch (scenario) {
             case 0:   // stop decode, restart it, then stop receiving
-                log(QStringLiteral("cycle %1: stop decode").arg(k + 1));
+                log(nadir::tr_("cycle %1: stop decode").arg(k + 1));
                 if (decoder_->enabled()) decodeBtn_->click();
                 QTimer::singleShot(ms(200, 3000), this, [this, k, ms, log, receiving, next] {
-                    log(QStringLiteral("cycle %1: start decode again").arg(k + 1));
+                    log(nadir::tr_("cycle %1: start decode again").arg(k + 1));
                     if (!decoder_->enabled()) decodeBtn_->click();
                     QTimer::singleShot(ms(500, 3000), this, [this, k, log, receiving, next] {
-                        log(QStringLiteral("cycle %1: stop receiving").arg(k + 1));
+                        log(nadir::tr_("cycle %1: stop receiving").arg(k + 1));
                         if (receiving()) rxBtn_->click();
                         QTimer::singleShot(1500, this, [next] { (*next)(); });
                     });
                 });
                 break;
             case 1:   // stop receiving while decoding
-                log(QStringLiteral("cycle %1: stop receiving while decoding").arg(k + 1));
+                log(nadir::tr_("cycle %1: stop receiving while decoding").arg(k + 1));
                 if (receiving()) rxBtn_->click();
                 QTimer::singleShot(ms(300, 2000), this, [next] { (*next)(); });
                 break;
             case 2:   // stop decode then stop receiving at once
-                log(QStringLiteral("cycle %1: stop decode, then stop receiving immediately").arg(k + 1));
+                log(nadir::tr_("cycle %1: stop decode, then stop receiving immediately").arg(k + 1));
                 if (decoder_->enabled()) decodeBtn_->click();
                 if (receiving()) rxBtn_->click();
                 QTimer::singleShot(ms(300, 2000), this, [next] { (*next)(); });
                 break;
             default:  // stop receiving, then press start again quickly (restart race)
-                log(QStringLiteral("cycle %1: stop receiving and restart quickly").arg(k + 1));
+                log(nadir::tr_("cycle %1: stop receiving and restart quickly").arg(k + 1));
                 if (receiving()) rxBtn_->click();
                 QTimer::singleShot(ms(50, 400), this, [this, k, ms, log, receiving, next] {
-                    log(QStringLiteral("cycle %1: quick restart").arg(k + 1));
+                    log(nadir::tr_("cycle %1: quick restart").arg(k + 1));
                     rxBtn_->click();
                     QTimer::singleShot(ms(500, 2500), this, [this, k, log, receiving, next] {
-                        log(QStringLiteral("cycle %1: stop receiving after quick restart").arg(k + 1));
+                        log(nadir::tr_("cycle %1: stop receiving after quick restart").arg(k + 1));
                         if (receiving()) rxBtn_->click();
                         QTimer::singleShot(1500, this, [next] { (*next)(); });
                     });
@@ -1763,7 +1764,7 @@ void MainWindow::runStopStress(const QString& wavPath, int cycles, const QString
             }
         });
     };
-    log(QStringLiteral("begin: %1 cycles, sources %2, wav %3").arg(st->cycles).arg(st->sources.join(','), wavPath));
+    log(nadir::tr_("begin: %1 cycles, sources %2, wav %3").arg(st->cycles).arg(st->sources.join(','), wavPath));
     QTimer::singleShot(1500, this, [next] { (*next)(); });
 }
 

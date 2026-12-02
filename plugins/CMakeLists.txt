@@ -17,5 +17,5 @@ function(nadir_add_plugin target)
 endfunction()
 
 add_subdirectory(sdr)
-add_subdirectory(algorithms)
+add_subdirectory(dsp)
 add_subdirectory(pipelines)

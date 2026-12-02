@@ -188,7 +188,12 @@ set(HEADERS
 )
 
 add_executable(NadirStation ${SOURCES} ${HEADERS})
-add_dependencies(NadirStation nadir_lang)
+# The JSON chains are data too: copied beside the executable so a new chain is a file, not a build.
+add_custom_target(nadir_pipelines ALL
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${PROJECT_SOURCE_DIR}/pipelines" "${CMAKE_BINARY_DIR}/bin/pipelines"
+    COMMENT "Copying JSON pipeline chains")
+add_dependencies(NadirStation nadir_lang nadir_pipelines)
 
 # Pass prediction on the command line (no Qt): the same code as the Passes page, for checking
 # against Orbitron.  NadirStation_PassPredict <tle file> <lat> <lon> [alt_m] [days] [min_peak_deg]

@@ -1,17 +1,25 @@
 # Interface languages
 
-Every string the operator can see is looked up in `lang/<code>.json`. The key is the English text
-itself, so a source file stays readable and a missing entry simply falls back to English — a
-half-translated language is usable, not broken.
+Every string the operator can see is translated where it is built, and the translations live in
+`lang/<code>.json`. There is no reflection and no walk over the widget tree: a label that should be
+translated says so at the line that creates it.
+
+```cpp
+auto* title = new QLabel(nadir::tr_("Settings"));
+statusBar()->showMessage(nadir::tr_("Pluto IP saved."), 7000);
+```
+
+`tr_()` takes the UTF-8 literal, looks it up in the current language file and returns the
+translation, or the source text when there is no entry. The English text is the key, so a source
+file stays readable and a half-finished translation degrades to English instead of breaking.
 
 ## Files
 
 | File | Purpose |
 |---|---|
-| `lang/en.json` | Base layer. Normally empty: add an entry only to reword the English (a shorter menu label, for instance). |
+| `lang/en.json` | The list of strings, generated from the source. Values stay empty unless the English itself is being reworded. |
 | `lang/zh_CN.json` | Simplified Chinese. |
-
-A language file:
+| `lang/*.json` | One file per language; `$meta.name` is what the selector shows, written in that language. |
 
 ```json
 {
@@ -23,57 +31,35 @@ A language file:
 }
 ```
 
-`name` is what the language selector shows, written in that language. Keep it out of `strings` —
-language names are never translated.
-
-Keys must match the interface text exactly, including punctuation, `&` mnemonics and `…`. An entry
-that matches nothing is harmless but dead; check with the command below.
-
-## Adding a language
-
-1. Copy `zh_CN.json` to `lang/<code>.json` and change `$meta`.
-2. Translate the values. The file is next to the executable (`bin/lang/` in a build tree,
-   `resources/lang` in a package), so no rebuild is needed: put the file there and pick the
-   language in Settings.
-3. `nadir_add_lang` copies `lang/` into the build tree, so a rebuild is only needed for a new file
-   to appear in the source tree's list.
-
-## Finding the strings
-
-The list comes from the running interface, not from a regular expression over the sources:
+Keys must match the source text exactly, including punctuation and `…`. The extractor keeps
+`en.json` in step and drops entries whose string no longer exists:
 
 ```sh
-NADIR_Station --dump-ui-strings /tmp/ui.json
+python3 tools/extract_strings.py           # rewrite lang/en.json from the source
+python3 tools/extract_strings.py --check   # list strings with no entry
 ```
 
-That builds every page, walks the widgets and writes a skeleton with the exact keys. Merge the new
-keys into the language file; the command also shows which entries of a language file no longer
-match anything.
+## Which strings are wrapped
 
-## What is not covered by the widget walk
+Interface text only: labels, buttons, tabs, menu items, window titles, table headers, tooltips,
+placeholders and the dialogs the operator reads.
 
-Text created at run time — status lines, log entries, message boxes composed with `.arg()` — never
-sits in a widget long enough for the walk to see it. Those strings go through `nadir::tr_()`:
+Not wrapped, on purpose: log lines and diagnostics (they stay English so a bug report is
+searchable), object names, settings keys, file names, regular expressions, and anything a page
+composes from numbers at run time. A string that is data — a frequency, a path, `"1 min"` in a
+countdown — is left alone; translating it would produce a key nobody can maintain.
 
-```cpp
-statusBar()->showMessage(nadir::tr_("Enter a valid IPv4 or IPv6 address."), 8000);
-```
+## Changing the language
 
-`tr_()` takes UTF-8 and returns the translation for the current language, or the source text when
-there is none. The same JSON covers both: a key is a key whether it came from a widget or a call.
+Settings → Interface language. Text is fixed when a page is built, which is what keeps it in the
+source and out of a reflection pass, so the change takes effect when NADIR Station restarts; the
+dialog offers to restart immediately. The choice is stored under `ui/language`.
 
-## Layout and widgets
+Adding a language: copy `zh_CN.json`, change `$meta`, drop the file into `lang/`, and it appears in
+the selector — no rebuild, because the folder is read at start-up.
 
-Static text is translated after the window is built (`I18n::translate`) and again on every language
-change (`I18n::retranslate`). Each widget remembers its English source and the text that was
-applied, so switching `en → zh_CN → en` round-trips exactly and a label the application updates
-later (an SNR readout, for instance) is not overwritten with a stale translation.
+## Layout
 
-Dialogs are created after that pass, so translate them where they are shown:
-
-```cpp
-QMessageBox box(this);
-box.setText(nadir::tr_("Delete the observation?"));
-nadir::I18n::instance().translateDialog(&box);
-box.exec();
-```
+German and Chinese are wider than English. The pages use layouts rather than fixed geometry, so a
+longer label reflows; the two places worth checking after a translation are the top bar, whose
+selectors have a fixed height, and the cards that put a label and a value side by side.

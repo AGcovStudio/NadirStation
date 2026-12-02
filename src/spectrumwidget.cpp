@@ -1,3 +1,4 @@
+#include <nadir/core/I18n.h>
 #include "spectrumwidget.h"
 #include <QLinearGradient>
 #include <QMouseEvent>
@@ -67,18 +68,18 @@ SpectrumWidget::SpectrumWidget(QWidget* parent) : QWidget(parent) {
     connect(&animation_, &QTimer::timeout, this, &SpectrumWidget::animate);
     lastFrame_.start();
 
-    peakAction_ = new QAction(QStringLiteral("Peak hold"), this);
+    peakAction_ = new QAction(nadir::tr_("Peak hold"), this);
     peakAction_->setCheckable(true);
-    peakAction_->setToolTip(QStringLiteral("Keep the maximum of every bin as a second trace"));
+    peakAction_->setToolTip(nadir::tr_("Keep the maximum of every bin as a second trace"));
     connect(peakAction_, &QAction::toggled, this, [this](bool on) { if (!on) peakDb_.clear(); update(); });
-    freezeAction_ = new QAction(QStringLiteral("Freeze spectrum"), this);
+    freezeAction_ = new QAction(nadir::tr_("Freeze spectrum"), this);
     freezeAction_->setCheckable(true);
     connect(freezeAction_, &QAction::toggled, this, [this] { update(); });
-    clearMarkersAction_ = new QAction(QStringLiteral("Clear markers"), this);
+    clearMarkersAction_ = new QAction(nadir::tr_("Clear markers"), this);
     connect(clearMarkersAction_, &QAction::triggered, this, [this] { markerHz_.clear(); update(); });
-    autoRangeAction_ = new QAction(QStringLiteral("Automatic range"), this);
+    autoRangeAction_ = new QAction(nadir::tr_("Automatic range"), this);
     connect(autoRangeAction_, &QAction::triggered, this, [this] { autoRange_ = true; update(); });
-    saveAction_ = new QAction(QStringLiteral("Save spectrum image"), this);
+    saveAction_ = new QAction(nadir::tr_("Save spectrum image"), this);
     connect(saveAction_, &QAction::triggered, this, [this] { saveSnapshot(); });
 }
 
@@ -462,8 +463,8 @@ void SpectrumWidget::paintEvent(QPaintEvent*) {
     p.setPen(kAxisText);
     {
         QString right;
-        if (std::isfinite(cnDb_)) right = QStringLiteral("C/N %1 dB").arg(cnDb_, 0, 'f', 1);
-        if (freezeAction_->isChecked()) right = QStringLiteral("FROZEN") + (right.isEmpty() ? QString() : QStringLiteral("   ") + right);
+        if (std::isfinite(cnDb_)) right = nadir::tr_("C/N %1 dB").arg(cnDb_, 0, 'f', 1);
+        if (freezeAction_->isChecked()) right = nadir::tr_("FROZEN") + (right.isEmpty() ? QString() : QStringLiteral("   ") + right);
         const QFontMetrics fm(small);
         const QRectF info(r.left(), 0, r.width(), kInfoHeight - 4);
         const double rightW = right.isEmpty() ? 0.0 : fm.horizontalAdvance(right) + 12.0;
@@ -473,7 +474,7 @@ void SpectrumWidget::paintEvent(QPaintEvent*) {
             p.drawText(info, Qt::AlignRight | Qt::AlignVCenter, right);
             p.restore();
         }
-        const QString left = QStringLiteral("%1 MS/s  ·  avg %2  ·  %3 … %4 dB%5")
+        const QString left = nadir::tr_("%1 MS/s  ·  avg %2  ·  %3 … %4 dB%5")
             .arg(sampleRate_ / 1e6, 0, 'f', 3).arg(averageCount_)
             .arg(bottomDb, 0, 'f', 0).arg(topDb, 0, 'f', 0)
             .arg(autoRange_ ? QStringLiteral(" (auto)") : QString());
@@ -517,7 +518,7 @@ void SpectrumWidget::paintEvent(QPaintEvent*) {
         }
         p.setPen(QColor(110, 115, 122));
         p.drawText(QRectF(2, r.bottom() + 2, kLeftAxis - 6, kFreqHeight - 4), Qt::AlignRight | Qt::AlignVCenter,
-                   QStringLiteral("MHz"));
+                   nadir::tr_("MHz"));
     }
 
     // Waterfall: two unscaled blits of the screen-resolution ring.
@@ -575,8 +576,8 @@ void SpectrumWidget::paintEvent(QPaintEvent*) {
 
     if (!haveSpectrum_) {
         p.setPen(QColor(110, 115, 122));
-        p.drawText(r, Qt::AlignCenter, QStringLiteral("Waiting for IQ samples…"));
-        p.drawText(l.wf, Qt::AlignCenter, QStringLiteral("Waterfall starts with the receiver"));
+        p.drawText(r, Qt::AlignCenter, nadir::tr_("Waiting for IQ samples…"));
+        p.drawText(l.wf, Qt::AlignCenter, nadir::tr_("Waterfall starts with the receiver"));
         return;
     }
 
@@ -645,16 +646,16 @@ void SpectrumWidget::paintEvent(QPaintEvent*) {
             p.fillRect(QRectF(x - 3, yy - 3, 6, 6), c);
             p.setPen(c);
             p.drawText(QRectF(x + 3, r.top() + 2, 30, 14), Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("M%1").arg(i + 1));
-            lines << QStringLiteral("M%1  %2 MHz  %3 dB").arg(i + 1)
+            lines << nadir::tr_("M%1  %2 MHz  %3 dB").arg(i + 1)
                          .arg((centerHz_ > 0.0 ? markerHz_[i] : markerHz_[i] - centerHz_) / 1e6, 0, 'f', 4)
                          .arg(lv, 0, 'f', 1);
         }
         if (markerHz_.size() == 2) {
             const double df = markerHz_[1] - markerHz_[0];
             const float dl = levelAt(markerHz_[1]) - levelAt(markerHz_[0]);
-            const QString dfText = std::abs(df) >= 1e6 ? QStringLiteral("%1 MHz").arg(df / 1e6, 0, 'f', 4)
-                                                       : QStringLiteral("%1 kHz").arg(df / 1e3, 0, 'f', 2);
-            lines << QStringLiteral("Δ   %1  %2 dB").arg(dfText).arg(dl, 0, 'f', 1);
+            const QString dfText = std::abs(df) >= 1e6 ? nadir::tr_("%1 MHz").arg(df / 1e6, 0, 'f', 4)
+                                                       : nadir::tr_("%1 kHz").arg(df / 1e3, 0, 'f', 2);
+            lines << nadir::tr_("Δ   %1  %2 dB").arg(dfText).arg(dl, 0, 'f', 1);
         }
         if (!lines.isEmpty()) {
             const QFontMetrics fm(small);
@@ -686,7 +687,7 @@ void SpectrumWidget::paintEvent(QPaintEvent*) {
         p.drawLine(QPointF(x, l.wf.top()), QPointF(x, l.wf.bottom()));
         const double hz = frequencyAt(x, r);
         const std::size_t bin = std::min(n - 1, static_cast<std::size_t>(std::max(0.0, (x - r.left()) / r.width() * n)));
-        const QString text = QStringLiteral("%1 MHz   %2 dB")
+        const QString text = nadir::tr_("%1 MHz   %2 dB")
             .arg(centerHz_ > 0.0 ? hz / 1e6 : (hz - centerHz_) / 1e6, 0, 'f', 4)
             .arg(trace[bin], 0, 'f', 1);
         const QFontMetrics fm(small);

@@ -1,3 +1,4 @@
+// Part of NADIR Station, distributed under the GNU AGPL v3.0. See LICENSE.
 // ELEKTRO-L GGAK space-weather telemetry, as a pipeline plugin.
 //
 // Moved out of NadirStationDecoder::processGgakSamples and its state members, unchanged in what it

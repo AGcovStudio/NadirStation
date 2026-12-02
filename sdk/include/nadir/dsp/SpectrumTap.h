@@ -1,3 +1,4 @@
+// Part of NADIR Station, distributed under the GNU AGPL v3.0. See LICENSE.
 #pragma once
 // Spectrum frames for the display at a fixed cadence in stream time.
 //

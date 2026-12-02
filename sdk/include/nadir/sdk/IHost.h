@@ -1,3 +1,4 @@
+// Part of NADIR Station, distributed under the GNU AGPL v3.0. See LICENSE.
 #pragma once
 // The services a plugin may use. The host (the application) implements this and hands it to the
 // pipeline at configure() time; a plugin never links against the application, so this interface is

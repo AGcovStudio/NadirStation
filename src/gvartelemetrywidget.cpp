@@ -1,3 +1,4 @@
+#include <nadir/core/I18n.h>
 #include "gvartelemetrywidget.h"
 #include "gvardoc.h"
 
@@ -35,13 +36,13 @@ QLabel* makeChip(const QString& title, QWidget* parent) {
     label->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     label->setTextFormat(Qt::PlainText);
     label->setWordWrap(true);
-    label->setStyleSheet(QStringLiteral("QLabel{background:#232427;border:1px solid #35373c;border-radius:2px;padding:6px 10px;color:#eceef0;font-size:12px;font-weight:600;}"));
+    label->setStyleSheet(nadir::tr_("QLabel{background:#232427;border:1px solid #35373c;border-radius:2px;padding:6px 10px;color:#eceef0;font-size:12px;font-weight:600;}"));
     label->setParent(parent);
     return label;
 }
 
 QFont monoFont() {
-    QFont f(QStringLiteral("Consolas"));
+    QFont f(nadir::tr_("Consolas"));
     f.setStyleHint(QFont::Monospace);
     f.setPointSize(9);
     return f;
@@ -112,17 +113,17 @@ protected:
         p.fillRect(rect(), QColor("#232427"));
         p.setPen(QColor("#eceef0"));
         p.setFont(QFont(QStringLiteral("Bahnschrift"), 10, QFont::DemiBold));
-        p.drawText(QRect(16, 8, width() - 32, 22), QStringLiteral("Imager frame and current scan position (block 0: IWFPX/IEFPX × INFLN/ISFLN, INSLN)"));
+        p.drawText(QRect(16, 8, width() - 32, 22), nadir::tr_("Imager frame and current scan position (block 0: IWFPX/IEFPX × INFLN/ISFLN, INSLN)"));
         // Own rows for the sub-satellite note (second header line), the north/west label (above the frame) and the
         // east/south label (below it), so no text shares a place with the frame, the scan line or another label.
         p.setFont(QFont(QStringLiteral("Bahnschrift"), 8));
         p.setPen(QColor("#9a9ea5"));
         if (d_.valid) p.drawText(QRect(16, 30, width() - 32, 16), Qt::AlignLeft | Qt::AlignVCenter,
-                                 QStringLiteral("Sub-point %1° / %2° (raw)").arg(d_.subLat, 0, 'f', 2).arg(d_.subLon, 0, 'f', 2));
+                                 nadir::tr_("Sub-point %1° / %2° (raw)").arg(d_.subLat, 0, 'f', 2).arg(d_.subLon, 0, 'f', 2));
         const QRectF area(16, 70, width() - 32, height() - 70 - 30);
         if (!d_.valid || d_.east <= d_.west || d_.south <= d_.north) {
             p.setPen(QColor("#9a9ea5"));
-            p.drawText(area, Qt::AlignCenter, QStringLiteral("Waiting for the frame fields of block 0"));
+            p.drawText(area, Qt::AlignCenter, nadir::tr_("Waiting for the frame fields of block 0"));
             return;
         }
         // Drawing space: the symmetric range around the frame centre that contains the frame, plus a margin.
@@ -169,7 +170,7 @@ protected:
         const double progress = 100.0 * (line - d_.north) / double(d_.south - d_.north);
         p.setPen(QColor("#f2b96f"));
         p.drawText(QRectF(area.left(), area.bottom() + 6, area.width() / 2.0, 16), Qt::AlignLeft | Qt::AlignVCenter,
-                   QStringLiteral("scan line %1 · %2%").arg(d_.currentLine).arg(progress, 0, 'f', 1));
+                   nadir::tr_("scan line %1 · %2%").arg(d_.currentLine).arg(progress, 0, 'f', 1));
     }
 
 private:
@@ -204,7 +205,7 @@ protected:
         }
         if (values_.isEmpty()) {
             p.setPen(QColor("#9a9ea5"));
-            p.drawText(plot, Qt::AlignCenter, QStringLiteral("Waiting for block 0"));
+            p.drawText(plot, Qt::AlignCenter, nadir::tr_("Waiting for block 0"));
             return;
         }
         double lo = *std::min_element(values_.begin(), values_.end());
@@ -245,11 +246,11 @@ GvarTelemetryWidget::GvarTelemetryWidget(QWidget* parent) : QWidget(parent) {
     root->setSpacing(12);
 
     auto* head = new QHBoxLayout;
-    auto* title = new QLabel(QStringLiteral("GOES GVAR telemetry (block 0 documentation and other non-imager blocks)"));
+    auto* title = new QLabel(nadir::tr_("GOES GVAR telemetry (block 0 documentation and other non-imager blocks)"));
     title->setStyleSheet(QStringLiteral("font-size:16px;font-weight:600;color:#eceef0;"));
-    statusLabel_ = new QLabel(QStringLiteral("Waiting for GVAR block 0"));
+    statusLabel_ = new QLabel(nadir::tr_("Waiting for GVAR block 0"));
     statusLabel_->setAlignment(Qt::AlignCenter);
-    statusLabel_->setStyleSheet(QStringLiteral("color:#e9bd62;background:#3a3328;border-radius:2px;padding:8px 14px;font-weight:600;"));
+    statusLabel_->setStyleSheet(nadir::tr_("color:#e9bd62;background:#3a3328;border-radius:2px;padding:8px 14px;font-weight:600;"));
     head->addWidget(title);
     head->addStretch();
     head->addWidget(statusLabel_);
@@ -270,10 +271,10 @@ GvarTelemetryWidget::GvarTelemetryWidget(QWidget* parent) : QWidget(parent) {
     auto* ov = new QVBoxLayout(overview);
     ov->setContentsMargins(10, 12, 10, 10);
     ov->setSpacing(10);
-    const QStringList names = {QStringLiteral("Spacecraft SPCID / SPSID"), QStringLiteral("Imaging mode IMODE"), QStringLiteral("Frame IFRAM · frame start CIFST"),
-                               QStringLiteral("Sub-point SUBLA / SUBLO"), QStringLiteral("Scan count RISCT / AISCT"), QStringLiteral("Current scan line INSLN"),
-                               QStringLiteral("Frame (pixels × lines)"), QStringLiteral("Current time TCURR (latest block)"), QStringLiteral("Block 0 received / parity ok"),
-                               QStringLiteral("Telemetry bit errors (vs consensus)"), QStringLiteral("Scan status ISCAN"), QStringLiteral("GVAR lines × pixels")};
+    const QStringList names = {nadir::tr_("Spacecraft SPCID / SPSID"), nadir::tr_("Imaging mode IMODE"), nadir::tr_("Frame IFRAM · frame start CIFST"),
+                               nadir::tr_("Sub-point SUBLA / SUBLO"), nadir::tr_("Scan count RISCT / AISCT"), nadir::tr_("Current scan line INSLN"),
+                               nadir::tr_("Frame (pixels × lines)"), nadir::tr_("Current time TCURR (latest block)"), nadir::tr_("Block 0 received / parity ok"),
+                               nadir::tr_("Telemetry bit errors (vs consensus)"), nadir::tr_("Scan status ISCAN"), nadir::tr_("GVAR lines × pixels")};
     auto* grid = new QGridLayout;
     grid->setSpacing(8);
     for (int i = 0; i < 12; ++i) {
@@ -285,8 +286,8 @@ GvarTelemetryWidget::GvarTelemetryWidget(QWidget* parent) : QWidget(parent) {
     ov->addWidget(geometry_, 1);
     auto* charts = new QHBoxLayout;
     charts->setSpacing(10);
-    errorTrend_ = new GvarTrendView(QStringLiteral("Block 0 stable-field bits differing from consensus · last 120 blocks"), QStringLiteral("bit"), QColor("#f08f7f"));
-    lineTrend_ = new GvarTrendView(QStringLiteral("Current scan line INSLN · last 120 blocks"), QStringLiteral("line"), QColor("#7cc6bb"));
+    errorTrend_ = new GvarTrendView(nadir::tr_("Block 0 stable-field bits differing from consensus · last 120 blocks"), QStringLiteral("bit"), QColor("#f08f7f"));
+    lineTrend_ = new GvarTrendView(nadir::tr_("Current scan line INSLN · last 120 blocks"), QStringLiteral("line"), QColor("#7cc6bb"));
     charts->addWidget(errorTrend_);
     charts->addWidget(lineTrend_);
     ov->addLayout(charts);
@@ -297,8 +298,8 @@ GvarTelemetryWidget::GvarTelemetryWidget(QWidget* parent) : QWidget(parent) {
     overviewScroll->setFrameShape(QFrame::NoFrame);
     overviewScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     overviewScroll->setWidget(overview);
-    overview->setStyleSheet(QStringLiteral("QWidget#gvarOverview{background:transparent;}"));
-    tabs_->addTab(overviewScroll, QStringLiteral("Overview"));
+    overview->setStyleSheet(nadir::tr_("QWidget#gvarOverview{background:transparent;}"));
+    tabs_->addTab(overviewScroll, nadir::tr_("Overview"));
 
     // --- all block 0 fields
     auto* fieldsPage = new QWidget;
@@ -306,8 +307,8 @@ GvarTelemetryWidget::GvarTelemetryWidget(QWidget* parent) : QWidget(parent) {
     fl->setContentsMargins(10, 12, 10, 10);
     const auto& defs = docFieldDefs();
     fieldTable_ = new QTableWidget(int(defs.size()), 7);
-    fieldTable_->setHorizontalHeaderLabels({QStringLiteral("Field"), QStringLiteral("Meaning"), QStringLiteral("Raw bytes"), QStringLiteral("Latest"),
-                                            QStringLiteral("Consensus"), QStringLiteral("Votes"), QStringLiteral("From TCURR")});
+    fieldTable_->setHorizontalHeaderLabels({nadir::tr_("Field"), nadir::tr_("Meaning"), nadir::tr_("Raw bytes"), nadir::tr_("Latest"),
+                                            nadir::tr_("Consensus"), nadir::tr_("Votes"), nadir::tr_("From TCURR")});
     fieldTable_->verticalHeader()->hide();
     fieldTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     fieldTable_->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -321,7 +322,7 @@ GvarTelemetryWidget::GvarTelemetryWidget(QWidget* parent) : QWidget(parent) {
     for (int c = 0; c < 6; ++c) fieldTable_->horizontalHeader()->setSectionResizeMode(c, QHeaderView::ResizeToContents);
     fieldTable_->horizontalHeader()->setSectionResizeMode(6, QHeaderView::Stretch);
     fl->addWidget(fieldTable_);
-    tabs_->addTab(fieldsPage, QStringLiteral("All block 0 fields"));
+    tabs_->addTab(fieldsPage, nadir::tr_("All block 0 fields"));
 
     // --- other blocks
     auto* prodPage = new QWidget;
@@ -333,8 +334,8 @@ GvarTelemetryWidget::GvarTelemetryWidget(QWidget* parent) : QWidget(parent) {
     pnote->setStyleSheet(QStringLiteral("color:#9a9ea5;font-size:12px;"));
     pl->addWidget(pnote);
     productTable_ = new QTableWidget(0, 6);
-    productTable_->setHorizontalHeaderLabels({QStringLiteral("Block"), QStringLiteral("Product"), QStringLiteral("Word (bit)"), QStringLiteral("Words"),
-                                              QStringLiteral("Received"), QStringLiteral("Content")});
+    productTable_->setHorizontalHeaderLabels({nadir::tr_("Block"), nadir::tr_("Product"), nadir::tr_("Word (bit)"), nadir::tr_("Words"),
+                                              nadir::tr_("Received"), nadir::tr_("Content")});
     productTable_->verticalHeader()->hide();
     productTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     productTable_->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -346,9 +347,9 @@ GvarTelemetryWidget::GvarTelemetryWidget(QWidget* parent) : QWidget(parent) {
     productDump_->setReadOnly(true);
     productDump_->setLineWrapMode(QPlainTextEdit::NoWrap);
     productDump_->setFont(monoFont());
-    productDump_->setPlaceholderText(QStringLiteral("Select a row above to see the latest copy of that block in hexadecimal"));
+    productDump_->setPlaceholderText(nadir::tr_("Select a row above to see the latest copy of that block in hexadecimal"));
     pl->addWidget(productDump_, 1);
-    tabs_->addTab(prodPage, QStringLiteral("Other blocks"));
+    tabs_->addTab(prodPage, nadir::tr_("Other blocks"));
     QObject::connect(productTable_, &QTableWidget::itemSelectionChanged, productTable_, [this] { refreshProductDump(); });
 
     // --- raw
@@ -356,8 +357,8 @@ GvarTelemetryWidget::GvarTelemetryWidget(QWidget* parent) : QWidget(parent) {
     rawDump_->setReadOnly(true);
     rawDump_->setLineWrapMode(QPlainTextEdit::NoWrap);
     rawDump_->setFont(monoFont());
-    rawDump_->setPlaceholderText(QStringLiteral("Waiting for block 0"));
-    tabs_->addTab(rawDump_, QStringLiteral("Block 0 raw data"));
+    rawDump_->setPlaceholderText(nadir::tr_("Waiting for block 0"));
+    tabs_->addTab(rawDump_, nadir::tr_("Block 0 raw data"));
 }
 
 void GvarTelemetryWidget::clear() {
@@ -367,8 +368,8 @@ void GvarTelemetryWidget::clear() {
     lineHistory_.clear();
     payloads_.clear();
     productInfo_.clear();
-    statusLabel_->setText(QStringLiteral("Waiting for GVAR block 0"));
-    statusLabel_->setStyleSheet(QStringLiteral("color:#e9bd62;background:#3a3328;border-radius:2px;padding:8px 14px;font-weight:600;"));
+    statusLabel_->setText(nadir::tr_("Waiting for GVAR block 0"));
+    statusLabel_->setStyleSheet(nadir::tr_("color:#e9bd62;background:#3a3328;border-radius:2px;padding:8px 14px;font-weight:600;"));
     for (auto* c : chips_) {
         const QString t = c->text().section(QLatin1Char('\n'), 0, 0);
         c->setText(t + QStringLiteral("\n—"));
@@ -419,8 +420,8 @@ void GvarTelemetryWidget::setTelemetry(const QByteArray& block0, const QByteArra
 
     // --- status
     const bool parityNow = docParityOk(latest);
-    statusLabel_->setText(QStringLiteral("%1 blocks 0 received · current block parity %2").arg(blocks0).arg(parityNow ? QStringLiteral("ok") : QStringLiteral("failed (bit errors)")));
-    statusLabel_->setStyleSheet(QStringLiteral("color:#9fd6a8;background:#26382b;border-radius:2px;padding:8px 14px;font-weight:600;"));
+    statusLabel_->setText(nadir::tr_("%1 blocks 0 received · current block parity %2").arg(blocks0).arg(parityNow ? QStringLiteral("ok") : nadir::tr_("failed (bit errors)")));
+    statusLabel_->setStyleSheet(nadir::tr_("color:#9fd6a8;background:#26382b;border-radius:2px;padding:8px 14px;font-weight:600;"));
 
     // --- chips
     const uint8_t* b;
@@ -430,7 +431,7 @@ void GvarTelemetryWidget::setTelemetry(const QByteArray& block0, const QByteArra
     chips_[1]->setText(QStringLiteral("Imaging mode IMODE\n%1 · %2").arg(uval("IMODE", b)).arg(QString::fromUtf8(imodeName(int(uval("IMODE", b))))));
     {
         const DocTime cf = tval("CIFST", best("CIFST"));
-        chips_[2]->setText(QStringLiteral("Frame IFRAM · frame start CIFST\n%1 · %2").arg(uval("IFRAM", best("IFRAM"))).arg(cf.valid ? fromStd(formatTimeIso(cf)).left(19) + QStringLiteral(" UTC") : QStringLiteral("—")));
+        chips_[2]->setText(QStringLiteral("Frame IFRAM · frame start CIFST\n%1 · %2").arg(uval("IFRAM", best("IFRAM"))).arg(cf.valid ? fromStd(formatTimeIso(cf)).left(19) + nadir::tr_(" UTC") : QStringLiteral("—")));
     }
     chips_[3]->setText(QStringLiteral("Sub-point SUBLA / SUBLO\n%1° / %2°").arg(fval("SUBLA", best("SUBLA")), 0, 'f', 3).arg(fval("SUBLO", best("SUBLO")), 0, 'f', 3));
     chips_[4]->setText(QStringLiteral("Scan count RISCT / AISCT\n%1 / %2").arg(uval("RISCT", latest)).arg(uval("AISCT", latest)));
@@ -444,7 +445,7 @@ void GvarTelemetryWidget::setTelemetry(const QByteArray& block0, const QByteArra
     chips_[6]->setText(QStringLiteral("Frame type · size (pixels × lines)\n%1 · %2 × %3").arg(QString::fromUtf8(frameKindName(west, east, north, south))).arg(east - west + 1).arg(south - north + 1));
     {
         const DocTime tc = tval("TCURR", latest);
-        chips_[7]->setText(QStringLiteral("Current time TCURR (latest block)\n%1").arg(tc.valid ? fromStd(formatTimeIso(tc)).left(23) : QStringLiteral("invalid BCD")));
+        chips_[7]->setText(QStringLiteral("Current time TCURR (latest block)\n%1").arg(tc.valid ? fromStd(formatTimeIso(tc)).left(23) : nadir::tr_("invalid BCD")));
     }
     chips_[8]->setText(QStringLiteral("Block 0 received / parity ok\n%1 / %2").arg(blocks0).arg(parityOk));
     if (compared > 0)
@@ -494,7 +495,7 @@ void GvarTelemetryWidget::setTelemetry(const QByteArray& block0, const QByteArra
                 consText = fromStd(formatField(d, cons));
                 differs = std::memcmp(latest + d.off, cons + d.off, size_t(d.len)) != 0;
             } else {
-                consText = QStringLiteral("changes every scan");
+                consText = nadir::tr_("changes every scan");
             }
         }
         fieldTable_->item(r, 4)->setText(consText);
@@ -526,7 +527,7 @@ void GvarTelemetryWidget::setTelemetry(const QByteArray& block0, const QByteArra
     for (int r = 0; r < n; ++r) {
         const int* p = productInfo.constData() + r * 5;
         const double ratio = printableRatio(productPayloads[r]);
-        const QString kind = ratio > 0.6 ? QStringLiteral("text (%1% printable)").arg(ratio * 100.0, 0, 'f', 0) : QStringLiteral("binary");
+        const QString kind = ratio > 0.6 ? nadir::tr_("text (%1% printable)").arg(ratio * 100.0, 0, 'f', 0) : QStringLiteral("binary");
         const QStringList cells = {QString::number(p[0]), QString::number(p[1]), QString::number(p[2]), QString::number(p[3]), QString::number(p[4]), kind};
         for (int c = 0; c < 6; ++c) {
             if (!productTable_->item(r, c)) productTable_->setItem(r, c, new QTableWidgetItem);

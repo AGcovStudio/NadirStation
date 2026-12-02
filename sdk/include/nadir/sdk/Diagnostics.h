@@ -1,3 +1,4 @@
+// Part of NADIR Station, distributed under the GNU AGPL v3.0. See LICENSE.
 #pragma once
 // What the Decoder page shows: one snapshot of a receive chain, stage by stage.
 //

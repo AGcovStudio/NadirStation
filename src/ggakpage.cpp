@@ -1,3 +1,4 @@
+#include <nadir/core/I18n.h>
 #include "ggakpage.h"
 #include "datapaths.h"
 
@@ -45,7 +46,7 @@ using namespace nadirstation::ggak;
 namespace {
 QString utc(double t) {
     if (t <= 0) return QStringLiteral("—");
-    return QDateTime::fromSecsSinceEpoch(static_cast<qint64>(t), QTimeZone::utc()).toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"));
+    return QDateTime::fromSecsSinceEpoch(static_cast<qint64>(t), QTimeZone::utc()).toString(nadir::tr_("yyyy-MM-dd HH:mm:ss"));
 }
 // Plots get everything kept (up to 6 h, or the trend window if longer) so they can be dragged
 // back; the trend window only sets how much is on screen at once.
@@ -102,7 +103,7 @@ std::vector<GgakTrendPlot*>& trendPlots() {
 GgakTrendPlot::GgakTrendPlot(QWidget* parent) : QWidget(parent) {
     setMinimumHeight(180);
     setCursor(Qt::OpenHandCursor);
-    setToolTip(QStringLiteral("Drag: look back / forward; Ctrl + wheel: zoom the time axis; double-click: back to the latest"));
+    setToolTip(nadir::tr_("Drag: look back / forward; Ctrl + wheel: zoom the time axis; double-click: back to the latest"));
     trendPlots().push_back(this);
 }
 
@@ -221,7 +222,7 @@ void GgakTrendPlot::paintEvent(QPaintEvent*) {
     p.restore();
     if (tMax <= 0) {
         p.setPen(QColor(110, 115, 122));
-        p.drawText(r, Qt::AlignCenter, QStringLiteral("No data yet"));
+        p.drawText(r, Qt::AlignCenter, nadir::tr_("No data yet"));
         return;
     }
     const double span = currentSpan(tFirst, tMax);
@@ -256,7 +257,7 @@ void GgakTrendPlot::paintEvent(QPaintEvent*) {
         const double t = tMin + span * i / 4.0;
         const double x = r.left() + r.width() * i / 4.0;
         p.drawText(QRectF(x - 50, r.bottom() + 4, 100, 16), Qt::AlignHCenter,
-                   QDateTime::fromSecsSinceEpoch(static_cast<qint64>(t), QTimeZone::utc()).toString(QStringLiteral("HH:mm:ss")));
+                   QDateTime::fromSecsSinceEpoch(static_cast<qint64>(t), QTimeZone::utc()).toString(nadir::tr_("HH:mm:ss")));
     }
     p.setClipRect(r);
     for (const auto& s : series_) {
@@ -298,9 +299,9 @@ void GgakTrendPlot::paintEvent(QPaintEvent*) {
     if (viewEnd_ > 0.0 && tEnd < tMax - 0.5) {
         p.setPen(QColor(233, 189, 98));
         p.drawText(r.adjusted(0, 4, -6, 0), Qt::AlignRight | Qt::AlignTop,
-                   QStringLiteral("Looking back · %1 before the latest · double-click to return")
+                   nadir::tr_("Looking back · %1 before the latest · double-click to return")
                        .arg(tMax - tEnd >= 3600.0 ? QStringLiteral("%1 h").arg((tMax - tEnd) / 3600.0, 0, 'f', 1)
-                                                  : QStringLiteral("%1 min").arg((tMax - tEnd) / 60.0, 0, 'f', 0)));
+                                                  : nadir::tr_("%1 min").arg((tMax - tEnd) / 60.0, 0, 'f', 0)));
     }
 }
 
@@ -360,7 +361,7 @@ void GgakSpectrumPlot::paintEvent(QPaintEvent*) {
             }
     if (n == 0 || vMin > vMax) {
         p.setPen(QColor(110, 115, 122));
-        p.drawText(r, Qt::AlignCenter, QStringLiteral("No data yet"));
+        p.drawText(r, Qt::AlignCenter, nadir::tr_("No data yet"));
         return;
     }
     if (vMax - vMin < 1e-9) { vMin -= 0.5; vMax += 0.5; }
@@ -409,7 +410,7 @@ void GgakSpectrumPlot::paintEvent(QPaintEvent*) {
         p.drawText(QRectF(X(i) - 30, r.bottom() + 4, 60, 14), Qt::AlignHCenter, labels_.at(i));
     p.setPen(QColor(110, 115, 122));
     p.drawText(QRectF(r.left(), r.bottom() + 18, r.width(), 14), Qt::AlignLeft,
-               QStringLiteral("line: latest · bar: session min..max"));
+               nadir::tr_("line: latest · bar: session min..max"));
 }
 
 GgakSpectrogram::GgakSpectrogram(QWidget* parent) : QWidget(parent) { setMinimumHeight(200); }
@@ -466,7 +467,7 @@ void GgakSpectrogram::paintEvent(QPaintEvent*) {
     const int nRows = static_cast<int>(cells_.size());
     if (nRows == 0 || tMax_ <= 0) {
         p.setPen(QColor(110, 115, 122));
-        p.drawText(r, Qt::AlignCenter, QStringLiteral("No data yet"));
+        p.drawText(r, Qt::AlignCenter, nadir::tr_("No data yet"));
         return;
     }
     const int cols = static_cast<int>(cells_.front().size());
@@ -489,7 +490,7 @@ void GgakSpectrogram::paintEvent(QPaintEvent*) {
         const double t = tMin_ + (tMax_ - tMin_) * i / 4.0;
         const double x = r.left() + r.width() * i / 4.0;
         p.drawText(QRectF(x - 50, r.bottom() + 4, 100, 16), Qt::AlignHCenter,
-                   QDateTime::fromSecsSinceEpoch(static_cast<qint64>(t), QTimeZone::utc()).toString(QStringLiteral("HH:mm:ss")));
+                   QDateTime::fromSecsSinceEpoch(static_cast<qint64>(t), QTimeZone::utc()).toString(nadir::tr_("HH:mm:ss")));
     }
     // Colour scale.
     const QRectF bar(r.right() + 8, r.top(), 10, r.height());
@@ -512,28 +513,28 @@ GgakPage::GgakPage(QWidget* parent) : QWidget(parent) {
     auto* hl = new QHBoxLayout(header);
     hl->setContentsMargins(10, 6, 10, 6);
     hl->setSpacing(18);
-    state_ = new QLabel(QStringLiteral("GGAK · not receiving"));
-    state_->setStyleSheet(QStringLiteral("font-weight:600; color:#eceef0;"));
-    counts_ = new QLabel(QStringLiteral("frames 0 · checksum errors 0"));
-    carrier_ = new QLabel(QStringLiteral("carrier —"));
-    lastFrame_ = new QLabel(QStringLiteral("last frame —"));
+    state_ = new QLabel(nadir::tr_("GGAK · not receiving"));
+    state_->setStyleSheet(nadir::tr_("font-weight:600; color:#eceef0;"));
+    counts_ = new QLabel(nadir::tr_("frames 0 · checksum errors 0"));
+    carrier_ = new QLabel(nadir::tr_("carrier —"));
+    lastFrame_ = new QLabel(nadir::tr_("last frame —"));
     folder_ = new QLabel(QString());
     folder_->setStyleSheet(QStringLiteral("color:#6e737a;"));
     folder_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     load_ = new QPushButton(QStringLiteral("Open .cadu…"));
-    clear_ = new QPushButton(QStringLiteral("Clear"));
+    clear_ = new QPushButton(nadir::tr_("Clear"));
     hl->addWidget(state_);
     hl->addWidget(counts_);
     hl->addWidget(carrier_);
     hl->addWidget(lastFrame_);
-    hl->addWidget(new QLabel(QStringLiteral("GGAK set")));
+    hl->addWidget(new QLabel(nadir::tr_("GGAK set")));
     levelSelect_ = new QComboBox;
-    levelSelect_->addItem(QStringLiteral("L3 · IDs 32/48"), 3);
-    levelSelect_->addItem(QStringLiteral("L4 · IDs 12/28/44/60/64/80/112"), 4);
+    levelSelect_->addItem(nadir::tr_("L3 · IDs 32/48"), 3);
+    levelSelect_->addItem(nadir::tr_("L4 · IDs 12/28/44/60/64/80/112"), 4);
     levelSelect_->setCurrentIndex(1);
-    levelSelect_->setToolTip(QStringLiteral("Select the GGAK instrument set. The ID column shows each frame's decoded instrument mapping."));
+    levelSelect_->setToolTip(nadir::tr_("Select the GGAK instrument set. The ID column shows each frame's decoded instrument mapping."));
     hl->addWidget(levelSelect_);
-    unitLabel_ = new QLabel(QStringLiteral("unit: identifying"));
+    unitLabel_ = new QLabel(nadir::tr_("unit: identifying"));
     unitLabel_->setStyleSheet(QStringLiteral("color:#9a9ea5;"));
     hl->addWidget(unitLabel_);
     hl->addWidget(folder_, 1);
@@ -542,9 +543,9 @@ GgakPage::GgakPage(QWidget* parent) : QWidget(parent) {
     root->addWidget(header);
 
     auto* split = new QSplitter(Qt::Horizontal);
-    ids_ = makeTable({QStringLiteral("ID"), QStringLiteral("Instrument"), QStringLiteral("Frames"),
-                      QStringLiteral("Checksum err"), QStringLiteral("Master ctr"), QStringLiteral("Ch ctr"),
-                      QStringLiteral("Last frame (UTC)")});
+    ids_ = makeTable({QStringLiteral("ID"), nadir::tr_("Instrument"), nadir::tr_("Frames"),
+                      nadir::tr_("Checksum err"), nadir::tr_("Master ctr"), nadir::tr_("Ch ctr"),
+                      nadir::tr_("Last frame (UTC)")});
     ids_->setSelectionMode(QAbstractItemView::SingleSelection);
     ids_->setMinimumWidth(290);
     split->addWidget(ids_);
@@ -560,27 +561,27 @@ GgakPage::GgakPage(QWidget* parent) : QWidget(parent) {
         w->setStretchFactor(1, 2);
         return w;
     };
-    tabs_->addTab(makeInstrumentTab(skl_, sklPlot_, {QStringLiteral("SKL-E channel"), QStringLiteral("Latest · reverse-engineered scale (unit unspecified)"),
-                                                     QStringLiteral("Raw"), QStringLiteral("Session min"),
-                                                     QStringLiteral("Session max"), QStringLiteral("Samples")}),
-                  QStringLiteral("SKL-E · ID 48"));
-    tabs_->addTab(makeInstrumentTab(skif_, skifPlot_, {QStringLiteral("SKIF-6 channel"), QStringLiteral("Latest · reverse-engineered scale (unit unspecified)"),
-                                                       QStringLiteral("Raw"), QStringLiteral("Session min"),
-                                                       QStringLiteral("Session max"), QStringLiteral("Scaling")}),
-                  QStringLiteral("SKIF-6 · ID 32"));
+    tabs_->addTab(makeInstrumentTab(skl_, sklPlot_, {nadir::tr_("SKL-E channel"), nadir::tr_("Latest · reverse-engineered scale (unit unspecified)"),
+                                                     nadir::tr_("Raw"), nadir::tr_("Session min"),
+                                                     nadir::tr_("Session max"), nadir::tr_("Samples")}),
+                  nadir::tr_("SKL-E · ID 48"));
+    tabs_->addTab(makeInstrumentTab(skif_, skifPlot_, {nadir::tr_("SKIF-6 channel"), nadir::tr_("Latest · reverse-engineered scale (unit unspecified)"),
+                                                       nadir::tr_("Raw"), nadir::tr_("Session min"),
+                                                       nadir::tr_("Session max"), nadir::tr_("Scaling")}),
+                  nadir::tr_("SKIF-6 · ID 32"));
     {
         auto* w = new QSplitter(Qt::Vertical);
         raw_ = new QPlainTextEdit;
         raw_->setReadOnly(true);
-        raw_->setFont(QFont(QStringLiteral("Consolas"), 10));
-        raw_->setPlaceholderText(QStringLiteral("Select a frame type on the left to see its latest frame."));
+        raw_->setFont(QFont(nadir::tr_("Consolas"), 10));
+        raw_->setPlaceholderText(nadir::tr_("Select a frame type on the left to see its latest frame."));
         log_ = new QPlainTextEdit;
         log_->setReadOnly(true);
-        log_->setFont(QFont(QStringLiteral("Consolas"), 9));
+        log_->setFont(QFont(nadir::tr_("Consolas"), 9));
         log_->setMaximumBlockCount(800);
         w->addWidget(raw_);
         w->addWidget(log_);
-        tabs_->addTab(w, QStringLiteral("Raw frames"));
+        tabs_->addTab(w, nadir::tr_("Raw frames"));
     }
     {
         // Live link: Eb/N0, carrier frequency and frame rate, one point a second.
@@ -592,7 +593,7 @@ GgakPage::GgakPage(QWidget* parent) : QWidget(parent) {
             plot->setLogScale(false);
             w->addWidget(plot);
         }
-        tabs_->addTab(w, QStringLiteral("Link (live)"));
+        tabs_->addTab(w, nadir::tr_("Link (live)"));
     }
     {
         // Physical data: every decoded channel in its own chart, grouped by instrument.
@@ -604,24 +605,24 @@ GgakPage::GgakPage(QWidget* parent) : QWidget(parent) {
         grid->setSpacing(6);
         int row = 0;
         auto* physicalBar = new QHBoxLayout;
-        auto* physicalTitle = new QLabel(QStringLiteral("GGAK / PHYSICAL DATA / INDIVIDUAL CHANNELS"));
+        auto* physicalTitle = new QLabel(nadir::tr_("GGAK / PHYSICAL DATA / INDIVIDUAL CHANNELS"));
         physicalTitle->setStyleSheet(QStringLiteral("color:#b9bdc1;font-size:10pt;font-weight:600;letter-spacing:1px;"));
         physicalBar->addWidget(physicalTitle, 1);
-        physicalExport_ = new QPushButton(QStringLiteral("Export PNG"));
-        physicalExport_->setToolTip(QStringLiteral("Export every physical-data chart of the current instrument group"));
+        physicalExport_ = new QPushButton(nadir::tr_("Export PNG"));
+        physicalExport_->setToolTip(nadir::tr_("Export every physical-data chart of the current instrument group"));
         physicalBar->addWidget(physicalExport_);
         grid->addLayout(physicalBar, row++, 0, 1, 3);
         connect(physicalExport_, &QPushButton::clicked, this, [this] {
             const QString path = QFileDialog::getSaveFileName(
-                this, QStringLiteral("Export Physical Data PNG"),
-                exportStartPath(outputDir_, QStringLiteral("GGAK_physical_L%1").arg(selectedLevel_)),
+                this, nadir::tr_("Export Physical Data PNG"),
+                exportStartPath(outputDir_, nadir::tr_("GGAK_physical_L%1").arg(selectedLevel_)),
                 QStringLiteral("PNG image (*.png)"));
-            if (!path.isEmpty() && !saveTabPng(QStringLiteral("Physical data"), path))
-                QMessageBox::warning(this, QStringLiteral("Export failed"), QStringLiteral("Cannot write the PNG file: %1").arg(path));
+            if (!path.isEmpty() && !saveTabPng(nadir::tr_("Physical data"), path))
+                QMessageBox::warning(this, nadir::tr_("Export failed"), nadir::tr_("Cannot write the PNG file: %1").arg(path));
         });
         auto heading = [&](const QString& text, bool l4) {
             auto* l = new QLabel(text);
-            l->setStyleSheet(QStringLiteral("font-weight:600; color:#d6d8db; padding-top:6px;"));
+            l->setStyleSheet(nadir::tr_("font-weight:600; color:#d6d8db; padding-top:6px;"));
             grid->addWidget(l, row++, 0, 1, 3);
             (l4 ? l4PhysicalWidgets_ : l3PhysicalWidgets_).push_back(l);
         };
@@ -632,10 +633,10 @@ GgakPage::GgakPage(QWidget* parent) : QWidget(parent) {
             list.push_back(plot);
             l3PhysicalWidgets_.push_back(plot);
         };
-        summary_ = new QLabel(QStringLiteral("Waiting for instrument frames."));
+        summary_ = new QLabel(nadir::tr_("Waiting for instrument frames."));
         summary_->setTextFormat(Qt::RichText);
         summary_->setWordWrap(true);
-        summary_->setStyleSheet(QStringLiteral("background:#1f2023; border:1px solid #313338; border-radius:4px; padding:6px; color:#d6d8db;"));
+        summary_->setStyleSheet(nadir::tr_("background:#1f2023; border:1px solid #313338; border-radius:4px; padding:6px; color:#d6d8db;"));
         grid->addWidget(summary_, row++, 0, 1, 3);
         // ELEKTRO-L N4 (the unit received here). Instrument names from the frame-ID assignment
         // inferred from the record structure; values are raw counts, no published calibration.
@@ -660,10 +661,10 @@ GgakPage::GgakPage(QWidget* parent) : QWidget(parent) {
                 row += (n + 2) / 3;
             }
         }
-        heading(QStringLiteral("Legacy SKL-E layout · frame ID 48; reverse-engineered scaling"), false);
+        heading(nadir::tr_("Legacy SKL-E layout · frame ID 48; reverse-engineered scaling"), false);
         for (int c = 0; c < kSklChannels; ++c) small(sklSmall_, c);
         row += (kSklChannels + 2) / 3;
-        heading(QStringLiteral("Legacy SKIF-6 layout · frame ID 32: electrons E1-E10, protons P1-P10"), false);
+        heading(nadir::tr_("Legacy SKIF-6 layout · frame ID 32: electrons E1-E10, protons P1-P10"), false);
         for (int c = 0; c < SkifChannelCount; ++c) small(skifSmall_, c);
         row += (SkifChannelCount + 2) / 3;
         auto* note = new QLabel(QStringLiteral(
@@ -678,7 +679,7 @@ GgakPage::GgakPage(QWidget* parent) : QWidget(parent) {
         l3PhysicalWidgets_.push_back(note);
         grid->setRowStretch(row + 1, 1);
         scroll->setWidget(physicalPage_);
-        tabs_->insertTab(0, scroll, QStringLiteral("Physical data"));
+        tabs_->insertTab(0, scroll, nadir::tr_("Physical data"));
     }
     {
         // Spectra: each instrument's spectrum now (with its session range) and over time.
@@ -698,7 +699,7 @@ GgakPage::GgakPage(QWidget* parent) : QWidget(parent) {
         g->addWidget(sklGram_, 1, 0);
         g->addWidget(electronGram_, 1, 1);
         g->addWidget(protonGram_, 1, 2);
-        tabs_->insertTab(1, spectraPage_, QStringLiteral("Spectra"));
+        tabs_->insertTab(1, spectraPage_, nadir::tr_("Spectra"));
     }
     {
         // ELEKTRO-L N4 instruments: the record layouts measured from received frames. Which
@@ -710,24 +711,24 @@ GgakPage::GgakPage(QWidget* parent) : QWidget(parent) {
         v->setContentsMargins(4, 4, 4, 4);
         v->setSpacing(6);
         auto* l4Bar = new QHBoxLayout;
-        auto* l4Title = new QLabel(QStringLiteral("ELEKTRO-L N4 / GGAK / L4 INSTRUMENTS"));
+        auto* l4Title = new QLabel(nadir::tr_("ELEKTRO-L N4 / GGAK / L4 INSTRUMENTS"));
         l4Title->setStyleSheet(QStringLiteral("color:#b9bdc1;font-size:10pt;font-weight:600;letter-spacing:1px;"));
         l4Bar->addWidget(l4Title, 1);
-        l4Export_ = new QPushButton(QStringLiteral("Export PNG"));
-        l4Export_->setToolTip(QStringLiteral("Export every N4 instrument chart of the current time window"));
+        l4Export_ = new QPushButton(nadir::tr_("Export PNG"));
+        l4Export_->setToolTip(nadir::tr_("Export every N4 instrument chart of the current time window"));
         l4Bar->addWidget(l4Export_);
         v->addLayout(l4Bar);
         connect(l4Export_, &QPushButton::clicked, this, [this] {
             const QString path = QFileDialog::getSaveFileName(
-                this, QStringLiteral("Export N4 Instruments PNG"),
+                this, nadir::tr_("Export N4 Instruments PNG"),
                 exportStartPath(outputDir_, QStringLiteral("N4_GGAK_instruments")),
                 QStringLiteral("PNG image (*.png)"));
-            if (!path.isEmpty() && !saveTabPng(QStringLiteral("L4 instruments"), path))
-                QMessageBox::warning(this, QStringLiteral("Export failed"), QStringLiteral("Cannot write the PNG file: %1").arg(path));
+            if (!path.isEmpty() && !saveTabPng(nadir::tr_("L4 instruments"), path))
+                QMessageBox::warning(this, nadir::tr_("Export failed"), nadir::tr_("Cannot write the PNG file: %1").arg(path));
         });
-        l4Unit_ = new QLabel(QStringLiteral("Unit: identifying"));
+        l4Unit_ = new QLabel(nadir::tr_("Unit: identifying"));
         l4Unit_->setWordWrap(true);
-        l4Unit_->setStyleSheet(QStringLiteral("background:#1f2023; border:1px solid #313338; border-radius:4px; padding:6px; color:#d6d8db;"));
+        l4Unit_->setStyleSheet(nadir::tr_("background:#1f2023; border:1px solid #313338; border-radius:4px; padding:6px; color:#d6d8db;"));
         v->addWidget(l4Unit_);
         for (int i = 0; i < 5; ++i) {
             auto* plot = new GgakTrendPlot;
@@ -745,7 +746,7 @@ GgakPage::GgakPage(QWidget* parent) : QWidget(parent) {
         v->addWidget(note);
         v->addStretch(1);
         scroll->setWidget(l4Page_);
-        tabs_->insertTab(2, scroll, QStringLiteral("L4 instruments"));
+        tabs_->insertTab(2, scroll, nadir::tr_("L4 instruments"));
     }
     {
         // Compact live products. The underlying bins are updated on every accepted N4 record;
@@ -757,30 +758,30 @@ GgakPage::GgakPage(QWidget* parent) : QWidget(parent) {
         v->setContentsMargins(12, 10, 12, 14);
         v->setSpacing(9);
         auto* title = new QFrame;
-        title->setStyleSheet(QStringLiteral("QFrame{background:#1f2023;border:0;border-bottom:1px solid #44474b;}"));
+        title->setStyleSheet(nadir::tr_("QFrame{background:#1f2023;border:0;border-bottom:1px solid #44474b;}"));
         auto* titleLayout = new QVBoxLayout(title);
         titleLayout->setContentsMargins(6, 8, 6, 11);
-        auto* kicker = new QLabel(QStringLiteral("GGAK-E  /  TELEMETRY PRODUCTS"));
+        auto* kicker = new QLabel(nadir::tr_("GGAK-E  /  TELEMETRY PRODUCTS"));
         kicker->setStyleSheet(QStringLiteral("color:#a7aaad;font-size:9pt;font-weight:700;letter-spacing:1px;border:none;"));
         auto* kickerRow = new QHBoxLayout;
         kickerRow->addWidget(kicker, 1);
-        productsExport_ = new QPushButton(QStringLiteral("Export PNG"));
-        productsExport_->setToolTip(QStringLiteral("Export every GGAK live product of the current time window"));
+        productsExport_ = new QPushButton(nadir::tr_("Export PNG"));
+        productsExport_->setToolTip(nadir::tr_("Export every GGAK live product of the current time window"));
         kickerRow->addWidget(productsExport_);
         titleLayout->addLayout(kickerRow);
         connect(productsExport_, &QPushButton::clicked, this, [this] {
             const QString path = QFileDialog::getSaveFileName(
-                this, QStringLiteral("Export Products PNG"),
+                this, nadir::tr_("Export Products PNG"),
                 exportStartPath(outputDir_, QStringLiteral("N4_GGAK_products")),
                 QStringLiteral("PNG image (*.png)"));
-            if (!path.isEmpty() && !saveTabPng(QStringLiteral("Products"), path))
-                QMessageBox::warning(this, QStringLiteral("Export failed"), QStringLiteral("Cannot write the PNG file: %1").arg(path));
+            if (!path.isEmpty() && !saveTabPng(nadir::tr_("Products"), path))
+                QMessageBox::warning(this, nadir::tr_("Export failed"), nadir::tr_("Cannot write the PNG file: %1").arg(path));
         });
-        auto* headline = new QLabel(QStringLiteral("Space environment · live products"));
+        auto* headline = new QLabel(nadir::tr_("Space environment · live products"));
         headline->setWordWrap(true);
         headline->setStyleSheet(QStringLiteral("color:#eceef0;font-size:15pt;font-weight:600;border:none;"));
         titleLayout->addWidget(headline);
-        productMode_ = new QLabel(QStringLiteral("Awaiting N4 frames"));
+        productMode_ = new QLabel(nadir::tr_("Awaiting N4 frames"));
         productMode_->setWordWrap(true);
         productMode_->setStyleSheet(QStringLiteral("color:#a9adb1;font-size:9pt;border:none;"));
         titleLayout->addWidget(productMode_);
@@ -797,7 +798,7 @@ GgakPage::GgakPage(QWidget* parent) : QWidget(parent) {
                                       "Valid N4 frames in current minute"};
         for (int i = 0; i < 4; ++i) {
             auto* card = new QFrame;
-            card->setStyleSheet(QStringLiteral("QFrame{background:#232427;border:1px solid #414448;border-radius:3px;}"));
+            card->setStyleSheet(nadir::tr_("QFrame{background:#232427;border:1px solid #414448;border-radius:3px;}"));
             auto* inner = new QVBoxLayout(card);
             inner->setContentsMargins(11, 8, 11, 8);
             auto* t = new QLabel(QString::fromUtf8(titles[i]));
@@ -814,12 +815,12 @@ GgakPage::GgakPage(QWidget* parent) : QWidget(parent) {
             grid->addWidget(card, i / 2, i % 2);
         }
         v->addLayout(grid);
-        productEvent_ = new QLabel(QStringLiteral("X-ray response: baseline accumulating"));
+        productEvent_ = new QLabel(nadir::tr_("X-ray response: baseline accumulating"));
         productEvent_->setWordWrap(true);
         productEvent_->setStyleSheet(QStringLiteral("background:#232427;border:1px solid #414448;border-left:3px solid #777c80;"
                                                      "padding:8px;color:#c9cccf;"));
         v->addWidget(productEvent_);
-        productQuality_ = new QLabel(QStringLiteral("Waiting for instrument coverage"));
+        productQuality_ = new QLabel(nadir::tr_("Waiting for instrument coverage"));
         productQuality_->setWordWrap(true);
         productQuality_->setStyleSheet(QStringLiteral("color:#a2a6aa;font-size:9pt;"));
         v->addWidget(productQuality_);
@@ -839,12 +840,12 @@ GgakPage::GgakPage(QWidget* parent) : QWidget(parent) {
             "Values are one-minute means of raw telemetry. The GALS half-word count and FM vector change are proxies, "
             "not calibrated flux or nT. Open the L4 instruments tab for individual fields."));
         caveat->setWordWrap(true);
-        caveat->setStyleSheet(QStringLiteral("color:#93989c;padding:7px 2px;"));
+        caveat->setStyleSheet(nadir::tr_("color:#93989c;padding:7px 2px;"));
         v->addWidget(caveat);
         v->addStretch(1);
         scroll->setWidget(productsPage_);
         scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-        tabs_->insertTab(0, scroll, QStringLiteral("Products · live"));
+        tabs_->insertTab(0, scroll, nadir::tr_("Products · live"));
     }
     tabs_->setCurrentIndex(0);
     connect(levelSelect_, &QComboBox::currentIndexChanged, this, [this] { updateLevelSelection(); });
@@ -856,15 +857,15 @@ GgakPage::GgakPage(QWidget* parent) : QWidget(parent) {
     root->addWidget(split, 1);
 
     auto* foot = new QHBoxLayout;
-    foot->addWidget(new QLabel(QStringLiteral("Trend window")));
+    foot->addWidget(new QLabel(nadir::tr_("Trend window")));
     window_ = new QComboBox;
-    window_->addItem(QStringLiteral("10 min"), 600.0);
+    window_->addItem(nadir::tr_("10 min"), 600.0);
     window_->addItem(QStringLiteral("1 h"), 3600.0);
     window_->addItem(QStringLiteral("6 h"), 21600.0);
     window_->addItem(QStringLiteral("24 h"), 86400.0);
     window_->setCurrentIndex(1);
     foot->addWidget(window_);
-    logScale_ = new QCheckBox(QStringLiteral("Logarithmic"));
+    logScale_ = new QCheckBox(nadir::tr_("Logarithmic"));
     logScale_->setChecked(true);
     foot->addWidget(logScale_);
     auto* note = new QLabel(QStringLiteral(
@@ -882,7 +883,7 @@ GgakPage::GgakPage(QWidget* parent) : QWidget(parent) {
     skif_->setRowCount(SkifChannelCount);
     for (int c = 0; c < SkifChannelCount; ++c) {
         skif_->setItem(c, 0, item(QString::fromLatin1(skifChannelName(c))));
-        skif_->setItem(c, 5, item(skifScalingUncertain(c) ? QStringLiteral("uncertain (linear guess)") : QStringLiteral("reference")));
+        skif_->setItem(c, 5, item(skifScalingUncertain(c) ? nadir::tr_("uncertain (linear guess)") : QStringLiteral("reference")));
     }
     skl_->selectRow(0);
     skif_->selectRow(0);
@@ -980,9 +981,9 @@ void GgakPage::addFrames(const QByteArray& frames) {
         }
         if (!f.checksumOk) ++s.badChecksum;
         if (n - i <= 300)   // a whole file opened at once only logs its last frames
-            log_->appendPlainText(QStringLiteral("%1  id %2  master %3  channel %4  %5")
+            log_->appendPlainText(nadir::tr_("%1  id %2  master %3  channel %4  %5")
             .arg(utc(f.unixTime)).arg(f.id, 3).arg(f.masterCounter, 5).arg(f.channelCounter, 5)
-            .arg(f.checksumOk ? QStringLiteral("ok") : QStringLiteral("CHECKSUM ERROR")));
+            .arg(f.checksumOk ? QStringLiteral("ok") : nadir::tr_("CHECKSUM ERROR")));
         if (!f.checksumOk) continue;
         s.lastMaster = f.masterCounter;
         s.lastChannel = f.channelCounter;
@@ -1062,9 +1063,9 @@ void GgakPage::setStatus(int syncState, double carrierOffsetHz, double carrierTo
                          double snrDb, qulonglong goodFrames, qulonglong badFrames, const QString& outputDir) {
     static const char* names[] = {"NOSYNC", "SYNCING", "SYNCED"};
     const QString colour = syncState == 2 ? QStringLiteral("#6fd5a1") : (syncState == 1 ? QStringLiteral("#e9bd62") : QStringLiteral("#f08f7f"));
-    state_->setText(QStringLiteral("GGAK · %1").arg(QString::fromLatin1(names[std::clamp(syncState, 0, 2)])));
-    state_->setStyleSheet(QStringLiteral("font-weight:600; color:%1;").arg(colour));
-    counts_->setText(QStringLiteral("frames %1 · checksum errors %2 · lost %3 (%4%) · Eb/N0 %5 dB")
+    state_->setText(nadir::tr_("GGAK · %1").arg(QString::fromLatin1(names[std::clamp(syncState, 0, 2)])));
+    state_->setStyleSheet(nadir::tr_("font-weight:600; color:%1;").arg(colour));
+    counts_->setText(nadir::tr_("frames %1 · checksum errors %2 · lost %3 (%4%) · Eb/N0 %5 dB")
         .arg(goodFrames).arg(badFrames).arg(lostFrames_)
         .arg(expectedFrames_ ? 100.0 * static_cast<double>(lostFrames_) / static_cast<double>(expectedFrames_) : 0.0, 0, 'f', 1)
         .arg(snrDb, 0, 'f', 1));
@@ -1072,8 +1073,8 @@ void GgakPage::setStatus(int syncState, double carrierOffsetHz, double carrierTo
                                        "between sessions, are not counted)"));
     updateUnitLabel();
     carrier_->setText(carrierFound
-        ? QStringLiteral("carrier %1 kHz · signal %2 dB above noise").arg(carrierOffsetHz / 1000.0, 0, 'f', 3).arg(carrierToNoiseDb, 0, 'f', 1)
-        : QStringLiteral("searching for carrier (strongest %1 dB above noise)").arg(carrierToNoiseDb, 0, 'f', 1));
+        ? nadir::tr_("carrier %1 kHz · signal %2 dB above noise").arg(carrierOffsetHz / 1000.0, 0, 'f', 3).arg(carrierToNoiseDb, 0, 'f', 1)
+        : nadir::tr_("searching for carrier (strongest %1 dB above noise)").arg(carrierToNoiseDb, 0, 'f', 1));
     // One point a second for the live link plots: Eb/N0 and carrier averaged over the second, frame
     // rates from the counters.
     if (carrierFound) {
@@ -1110,17 +1111,17 @@ void GgakPage::setStatus(int syncState, double carrierOffsetHz, double carrierTo
     double latest = 0;
     for (auto it = idStats_.cbegin(); it != idStats_.cend(); ++it)
         if (it.key() != kIdFiller) latest = std::max(latest, it->lastTime);
-    lastFrame_->setText(QStringLiteral("last frame %1 UTC").arg(utc(latest)));
+    lastFrame_->setText(nadir::tr_("last frame %1 UTC").arg(utc(latest)));
     if (!outputDir.isEmpty() && outputDir != outputDir_) {
         outputDir_ = outputDir;
-        folder_->setText(QStringLiteral("saving to %1").arg(outputDir));
+        folder_->setText(nadir::tr_("saving to %1").arg(outputDir));
     }
 }
 
 void GgakPage::updateUnitLabel() {
     const int level = levelSelect_ ? levelSelect_->currentData().toInt() : 3;
-    unitLabel_->setText(QStringLiteral("selected L%1 · detected %2").arg(level).arg(QString::fromStdString(unit_.label())));
-    unitLabel_->setToolTip(QStringLiteral("Instrument set is selected manually. Detection is only a frame-ID fingerprint; %1")
+    unitLabel_->setText(nadir::tr_("selected L%1 · detected %2").arg(level).arg(QString::fromStdString(unit_.label())));
+    unitLabel_->setToolTip(nadir::tr_("Instrument set is selected manually. Detection is only a frame-ID fingerprint; %1")
                                .arg(QString::fromStdString(unit_.reason())));
 }
 
@@ -1129,10 +1130,10 @@ void GgakPage::updateLevelSelection() {
     const bool l3 = selectedLevel_ == 3;
     for (int i = 0; i < tabs_->count(); ++i) {
         const QString title = tabs_->tabText(i);
-        const bool l3Only = title.startsWith(QStringLiteral("SKL")) || title.startsWith(QStringLiteral("SKIF"))
-            || title == QStringLiteral("Spectra");
-        const bool l4Only = title.startsWith(QStringLiteral("L4 instruments"))
-            || title.startsWith(QStringLiteral("Products"));
+        const bool l3Only = title.startsWith(nadir::tr_("SKL")) || title.startsWith(nadir::tr_("SKIF"))
+            || title == nadir::tr_("Spectra");
+        const bool l4Only = title.startsWith(nadir::tr_("L4 instruments"))
+            || title.startsWith(nadir::tr_("Products"));
         if (l3Only) tabs_->setTabVisible(i, l3);
         if (l4Only) tabs_->setTabVisible(i, !l3);
     }
@@ -1209,14 +1210,14 @@ void GgakPage::refreshPlots() {
         plot->setLogScale(logScale_->isChecked());
         plot->setSeries(series);
     };
-    build(skl_, sklHistory_, [](int c) { return QStringLiteral("SKL %1 · %2").arg(c + 1).arg(QString::fromLatin1(sklChannelName(c))); }, sklPlot_);
+    build(skl_, sklHistory_, [](int c) { return nadir::tr_("SKL %1 · %2").arg(c + 1).arg(QString::fromLatin1(sklChannelName(c))); }, sklPlot_);
     build(skif_, skifHistory_, [](int c) { return QString::fromLatin1(skifChannelName(c)); }, skifPlot_);
 }
 
 void GgakPage::showRawFor(int id) {
     const auto it = idStats_.constFind(id);
     if (it == idStats_.cend() || it->lastFrame.isEmpty()) {
-        raw_->setPlainText(QStringLiteral("No valid frame with ID %1 yet.").arg(id));
+        raw_->setPlainText(nadir::tr_("No valid frame with ID %1 yet.").arg(id));
         return;
     }
     const Frame f = parseFrame(reinterpret_cast<const std::uint8_t*>(it->lastFrame.constData()));
@@ -1236,7 +1237,7 @@ void GgakPage::showRawFor(int id) {
 }
 
 void GgakPage::loadCaduFile() {
-    const QString path = QFileDialog::getOpenFileName(this, QStringLiteral("Open GGAK frames"), outputDir_,
+    const QString path = QFileDialog::getOpenFileName(this, nadir::tr_("Open GGAK frames"), outputDir_,
                                                       QStringLiteral("GGAK frames (*.cadu);;All files (*.*)"));
     if (path.isEmpty()) return;
     QFile f(path);
@@ -1245,7 +1246,7 @@ void GgakPage::loadCaduFile() {
     const QByteArray frames = all.left(all.size() - all.size() % kFrameBytes);
     addFrames(frames);
     emit framesImported(frames);
-    state_->setText(QStringLiteral("GGAK · file %1 (%2 frames)").arg(path).arg(all.size() / kFrameBytes));
+    state_->setText(nadir::tr_("GGAK · file %1 (%2 frames)").arg(path).arg(all.size() / kFrameBytes));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1263,10 +1264,10 @@ void GgakPage::refreshLinkPlots() {
         return out;
     };
     for (auto* plot : {snrPlot_, carrierPlot_, ratePlot_}) plot->setWindowSeconds(window);
-    snrPlot_->setSeries({{QStringLiteral("Eb/N0 (dB)"), seriesColour(2), tail(snrHistory_)}});
-    carrierPlot_->setSeries({{QStringLiteral("Carrier offset (Hz)"), seriesColour(0), tail(carrierHistory_)}});
-    ratePlot_->setSeries({{QStringLiteral("Good frames per minute"), seriesColour(2), tail(goodRateHistory_)},
-                          {QStringLiteral("Checksum errors per minute"), seriesColour(3), tail(badRateHistory_)}});
+    snrPlot_->setSeries({{nadir::tr_("Eb/N0 (dB)"), seriesColour(2), tail(snrHistory_)}});
+    carrierPlot_->setSeries({{nadir::tr_("Carrier offset (Hz)"), seriesColour(0), tail(carrierHistory_)}});
+    ratePlot_->setSeries({{nadir::tr_("Good frames per minute"), seriesColour(2), tail(goodRateHistory_)},
+                          {nadir::tr_("Checksum errors per minute"), seriesColour(3), tail(badRateHistory_)}});
 }
 
 void GgakPage::refreshProducts(bool force) {
@@ -1275,9 +1276,9 @@ void GgakPage::refreshProducts(bool force) {
     if (!force && nowMs - productLastRefreshMs_ < 1000) return;
     productLastRefreshMs_ = nowMs;
     if (productMinutes_.isEmpty()) {
-        productMode_->setText(QStringLiteral("Awaiting N4 instrument frames · values update as telemetry arrives"));
-        productQuality_->setText(QStringLiteral("No instrument coverage yet"));
-        productEvent_->setText(QStringLiteral("X-ray response: baseline accumulating"));
+        productMode_->setText(nadir::tr_("Awaiting N4 instrument frames · values update as telemetry arrives"));
+        productQuality_->setText(nadir::tr_("No instrument coverage yet"));
+        productEvent_->setText(nadir::tr_("X-ray response: baseline accumulating"));
         for (QLabel* label : productValues_) label->setText(QStringLiteral("—"));
         for (auto* plot : productPlots_) plot->setSeries({});
         return;
@@ -1286,8 +1287,8 @@ void GgakPage::refreshProducts(bool force) {
     const double window = window_->currentData().toDouble();
     const qint64 firstShown = latestMinute - static_cast<qint64>(keepSeconds(window) / 60.0);
     const qint64 ageSec = nowMs / 1000 - latestMinute * 60;
-    const QString mode = ageSec >= -120 && ageSec <= 120 ? QStringLiteral("LIVE") : QStringLiteral("RECORDING / REPLAY");
-    productMode_->setText(QStringLiteral("%1  ·  latest %2 UTC  ·  one-minute bins, updating every second")
+    const QString mode = ageSec >= -120 && ageSec <= 120 ? nadir::tr_("LIVE") : nadir::tr_("RECORDING / REPLAY");
+    productMode_->setText(nadir::tr_("%1  ·  latest %2 UTC  ·  one-minute bins, updating every second")
                               .arg(mode, utc(latestMinute * 60)));
     auto at = [&](const ProductMinute& bin, int slot) {
         return bin.samples[slot] > 0 ? bin.sum[slot] / bin.samples[slot] : std::nan("");
@@ -1308,16 +1309,16 @@ void GgakPage::refreshProducts(bool force) {
     if (std::isfinite(xrayLatest)) {
         productValues_[0]->setText(fmt(xrayLatest));
         productDetails_[0]->setText(std::isfinite(xrayBase)
-            ? QStringLiteral("raw byte 2 · capture median %1 · %2 samples/min")
+            ? nadir::tr_("raw byte 2 · capture median %1 · %2 samples/min")
                   .arg(fmt(xrayBase)).arg(productMinutes_.last().samples[1])
-            : QStringLiteral("raw byte 2 · uncalibrated"));
+            : nadir::tr_("raw byte 2 · uncalibrated"));
     } else {
         productValues_[0]->setText(QStringLiteral("—"));
-        productDetails_[0]->setText(QStringLiteral("No ID 28 records in latest minute"));
+        productDetails_[0]->setText(nadir::tr_("No ID 28 records in latest minute"));
     }
     const double galsLatest = at(productMinutes_.last(), 4);
     productValues_[1]->setText(std::isfinite(galsLatest) ? fmt(galsLatest) : QStringLiteral("—"));
-    productDetails_[1]->setText(QStringLiteral("three even words / 2 · estimated count proxy"));
+    productDetails_[1]->setText(nadir::tr_("three even words / 2 · estimated count proxy"));
 
     std::array<double, 3> fieldBase{};
     for (int axis = 0; axis < 3; ++axis) {
@@ -1335,20 +1336,20 @@ void GgakPage::refreshProducts(bool force) {
     };
     const double deltaLatest = fieldDelta(productMinutes_.last());
     productValues_[2]->setText(std::isfinite(deltaLatest) ? fmt(deltaLatest) : QStringLiteral("—"));
-    productDetails_[2]->setText(QStringLiteral("Δvector from first 30 min · raw counts, not nT"));
+    productDetails_[2]->setText(nadir::tr_("Δvector from first 30 min · raw counts, not nT"));
     const ProductMinute& last = productMinutes_.last();
     int frames = 0, activeIds = 0;
     for (int n : last.frames) { frames += n; if (n > 0) ++activeIds; }
     productValues_[3]->setText(QString::number(frames));
-    productDetails_[3]->setText(QStringLiteral("valid frames · %1/7 N4 streams in latest minute").arg(activeIds));
-    productQuality_->setText(QStringLiteral("DATA QUALITY  ·  %1 valid instrument frames at %2 UTC  ·  %3 of 7 streams present  ·  raw bytes retained")
+    productDetails_[3]->setText(nadir::tr_("valid frames · %1/7 N4 streams in latest minute").arg(activeIds));
+    productQuality_->setText(nadir::tr_("DATA QUALITY  ·  %1 valid instrument frames at %2 UTC  ·  %3 of 7 streams present  ·  raw bytes retained")
                                  .arg(frames)
-                                 .arg(QDateTime::fromSecsSinceEpoch(latestMinute * 60, QTimeZone::utc()).toString(QStringLiteral("HH:mm")))
+                                 .arg(QDateTime::fromSecsSinceEpoch(latestMinute * 60, QTimeZone::utc()).toString(nadir::tr_("HH:mm")))
                                  .arg(activeIds));
 
     if (history[1].size() < 30 || !std::isfinite(xrayLatest)) {
-        productEvent_->setText(QStringLiteral("X-ray response · accumulating a local baseline (30 minutes required for event candidates)"));
-        productEvent_->setStyleSheet(QStringLiteral("background:#232427;border:1px solid #414448;border-left:3px solid #777c80;padding:8px;color:#c9cccf;"));
+        productEvent_->setText(nadir::tr_("X-ray response · accumulating a local baseline (30 minutes required for event candidates)"));
+        productEvent_->setStyleSheet(nadir::tr_("background:#232427;border:1px solid #414448;border-left:3px solid #777c80;padding:8px;color:#c9cccf;"));
     } else {
         std::vector<double> deviations;
         deviations.reserve(history[1].size());
@@ -1357,13 +1358,13 @@ void GgakPage::refreshProducts(bool force) {
         const double threshold = xrayBase + std::max(12.0, 4.0 * mad);
         const bool elevated = xrayLatest >= threshold;
         productEvent_->setText(elevated
-            ? QStringLiteral("X-ray response elevated · raw %1 versus local threshold %2 · candidate only; no GOES flare class")
+            ? nadir::tr_("X-ray response elevated · raw %1 versus local threshold %2 · candidate only; no GOES flare class")
                   .arg(fmt(xrayLatest), fmt(threshold))
-            : QStringLiteral("X-ray response near local baseline · raw %1 / baseline %2 · threshold %3")
+            : nadir::tr_("X-ray response near local baseline · raw %1 / baseline %2 · threshold %3")
                   .arg(fmt(xrayLatest), fmt(xrayBase), fmt(threshold)));
         productEvent_->setStyleSheet(elevated
-            ? QStringLiteral("background:#302a22;border:1px solid #5a4b35;border-left:3px solid #c7a46c;padding:8px;color:#ead0a9;")
-            : QStringLiteral("background:#232427;border:1px solid #414448;border-left:3px solid #777c80;padding:8px;color:#c9cccf;"));
+            ? nadir::tr_("background:#302a22;border:1px solid #5a4b35;border-left:3px solid #c7a46c;padding:8px;color:#ead0a9;")
+            : nadir::tr_("background:#232427;border:1px solid #414448;border-left:3px solid #777c80;padding:8px;color:#c9cccf;"));
     }
 
     auto points = [&](auto get) {
@@ -1376,11 +1377,11 @@ void GgakPage::refreshProducts(bool force) {
         return out;
     };
     for (auto* plot : productPlots_) { plot->setWindowSeconds(window); plot->setLogScale(false); }
-    productPlots_[0]->setSeries({{QStringLiteral("DIR-E X-ray · raw byte 2, 1-min mean"), QColor(214, 171, 102),
+    productPlots_[0]->setSeries({{nadir::tr_("DIR-E X-ray · raw byte 2, 1-min mean"), QColor(214, 171, 102),
                                   points([&](const ProductMinute& bin) { return at(bin, 1); })}});
-    productPlots_[1]->setSeries({{QStringLiteral("GALS-E? · sum of three half-word count proxies"), QColor(151, 176, 142),
+    productPlots_[1]->setSeries({{nadir::tr_("GALS-E? · sum of three half-word count proxies"), QColor(151, 176, 142),
                                   points([&](const ProductMinute& bin) { return at(bin, 4); })}});
-    productPlots_[2]->setSeries({{QStringLiteral("FM-E? · raw vector departure from first 30 min"), QColor(193, 195, 192),
+    productPlots_[2]->setSeries({{nadir::tr_("FM-E? · raw vector departure from first 30 min"), QColor(193, 195, 192),
                                   points(fieldDelta)}});
     std::vector<GgakTrendPlot::Series> other;
     const int productSlots[] = {0, 2, 3, 8};
@@ -1390,7 +1391,7 @@ void GgakPage::refreshProducts(bool force) {
     for (int i = 0; i < 4; ++i) {
         const double base = median(history[productSlots[i]]);
         if (!std::isfinite(base)) continue;
-        other.push_back({QStringLiteral("%1 · Δ raw from median").arg(QString::fromLatin1(names[i])),
+        other.push_back({nadir::tr_("%1 · Δ raw from median").arg(QString::fromLatin1(names[i])),
                          muted[i], points([&, slot = productSlots[i], base](const ProductMinute& bin) {
                              const double x = at(bin, slot);
                              return std::isfinite(x) ? x - base : x;
@@ -1417,7 +1418,7 @@ void GgakPage::refreshPhysicalPlots() {
     };
     for (int c = 0; c < kSklChannels && c < static_cast<int>(sklSmall_.size()); ++c)
         draw(sklSmall_[static_cast<std::size_t>(c)],
-             QStringLiteral("SKL %1 · %2").arg(c + 1).arg(QString::fromLatin1(sklChannelName(c))),
+             nadir::tr_("SKL %1 · %2").arg(c + 1).arg(QString::fromLatin1(sklChannelName(c))),
              sklHistory_[static_cast<std::size_t>(c)], 0);
     for (int c = 0; c < SkifChannelCount && c < static_cast<int>(skifSmall_.size()); ++c)
         draw(skifSmall_[static_cast<std::size_t>(c)],
@@ -1426,7 +1427,7 @@ void GgakPage::refreshPhysicalPlots() {
 
     const QString n4Summary = refreshN4Physical(window);
     if (selectedLevel_ == 4) {
-        summary_->setText(n4Summary.isEmpty() ? QStringLiteral("Waiting for L4 instrument frames.") : n4Summary);
+        summary_->setText(n4Summary.isEmpty() ? nadir::tr_("Waiting for L4 instrument frames.") : n4Summary);
         return;
     }
 
@@ -1450,16 +1451,16 @@ void GgakPage::refreshPhysicalPlots() {
         }
         parts << QStringLiteral("<b>%1</b> %2%3").arg(name.toHtmlEscaped(), fmt(v), arrow);
     };
-    add(QStringLiteral("SKL 1 e>0.15 / p>1.5 MeV"), sklHistory_[0]);
-    add(QStringLiteral("SKL 2 e>3 / p>7 MeV"), sklHistory_[1]);
-    add(QStringLiteral("SKL 9 p 110-300 MeV"), sklHistory_[8]);
-    add(QStringLiteral("SKL 12 p>100 MeV"), sklHistory_[11]);
-    add(QStringLiteral("SKIF E1"), skifHistory_[SkifE1]);
-    add(QStringLiteral("SKIF P1"), skifHistory_[SkifP1]);
+    add(nadir::tr_("SKL 1 e>0.15 / p>1.5 MeV"), sklHistory_[0]);
+    add(nadir::tr_("SKL 2 e>3 / p>7 MeV"), sklHistory_[1]);
+    add(nadir::tr_("SKL 9 p 110-300 MeV"), sklHistory_[8]);
+    add(nadir::tr_("SKL 12 p>100 MeV"), sklHistory_[11]);
+    add(nadir::tr_("SKIF E1"), skifHistory_[SkifE1]);
+    add(nadir::tr_("SKIF P1"), skifHistory_[SkifP1]);
     summary_->setText(newest > 0
-        ? QStringLiteral("Latest at %1 UTC &nbsp;·&nbsp; %2 &nbsp;<span style='color:#6e737a'>(arrow: vs 10 min earlier, x1.5)</span>")
+        ? nadir::tr_("Latest at %1 UTC &nbsp;·&nbsp; %2 &nbsp;<span style='color:#6e737a'>(arrow: vs 10 min earlier, x1.5)</span>")
               .arg(utc(newest), parts.join(QStringLiteral(" &nbsp;·&nbsp; ")))
-        : (n4Summary.isEmpty() ? QStringLiteral("Waiting for instrument frames.") : n4Summary));
+        : (n4Summary.isEmpty() ? nadir::tr_("Waiting for instrument frames.") : n4Summary));
 }
 
 void GgakPage::refreshSpectra() {
@@ -1479,10 +1480,10 @@ void GgakPage::refreshSpectra() {
         collect(sklRange_, 0, kSklChannels, last, lo, hi);
         QStringList labels;
         for (int c = 0; c < kSklChannels; ++c) labels << QString::number(c + 1);
-        sklSpectrum_->setData(QStringLiteral("SKL channels 1-12"), labels, last, lo, hi, logScale, seriesColour(0));
+        sklSpectrum_->setData(nadir::tr_("SKL channels 1-12"), labels, last, lo, hi, logScale, seriesColour(0));
         std::vector<const std::deque<std::pair<double, double>>*> h;
         for (int c = 0; c < kSklChannels; ++c) h.push_back(&sklHistory_[static_cast<std::size_t>(c)]);
-        sklGram_->setData(QStringLiteral("SKL over time"), labels, h, window, logScale);
+        sklGram_->setData(nadir::tr_("SKL over time"), labels, h, window, logScale);
     }
     auto skif = [&](int from, const QString& prefix, GgakSpectrumPlot* plot, GgakSpectrogram* gram, const QString& title, int colour) {
         std::vector<double> last, lo, hi;
@@ -1494,10 +1495,10 @@ void GgakPage::refreshSpectra() {
             h.push_back(&skifHistory_[static_cast<std::size_t>(from + i)]);
         }
         plot->setData(title, labels, last, lo, hi, logScale, seriesColour(colour));
-        gram->setData(title + QStringLiteral(" over time"), labels, h, window, logScale);
+        gram->setData(title + nadir::tr_(" over time"), labels, h, window, logScale);
     };
-    skif(SkifE1, QStringLiteral("E"), electronSpectrum_, electronGram_, QStringLiteral("SKIF electrons E1-E10"), 2);
-    skif(SkifP1, QStringLiteral("P"), protonSpectrum_, protonGram_, QStringLiteral("SKIF protons P1-P10"), 3);
+    skif(SkifE1, QStringLiteral("E"), electronSpectrum_, electronGram_, nadir::tr_("SKIF electrons E1-E10"), 2);
+    skif(SkifP1, QStringLiteral("P"), protonSpectrum_, protonGram_, nadir::tr_("SKIF protons P1-P10"), 3);
 }
 
 void GgakPage::addFrontTab(QWidget* page, const QString& title) {
@@ -1512,8 +1513,8 @@ void GgakPage::showTab(const QString& title) {
 
 bool GgakPage::saveTabPng(const QString& tab, const QString& path) {
     if (path.isEmpty()) return false;
-    const bool products = tab.startsWith(QStringLiteral("Products"), Qt::CaseInsensitive);
-    const bool physical = tab.startsWith(QStringLiteral("Physical"), Qt::CaseInsensitive);
+    const bool products = tab.startsWith(nadir::tr_("Products"), Qt::CaseInsensitive);
+    const bool physical = tab.startsWith(nadir::tr_("Physical"), Qt::CaseInsensitive);
     const bool l4 = tab.startsWith(QStringLiteral("L4"), Qt::CaseInsensitive)
         || tab.startsWith(QStringLiteral("N4"), Qt::CaseInsensitive);
     if (!products && !physical && !l4) return false;
@@ -1521,7 +1522,7 @@ bool GgakPage::saveTabPng(const QString& tab, const QString& path) {
     QWidget* page = products ? productsPage_ : l4 ? l4Page_ : physicalPage_;
     QPushButton* exportButton = products ? productsExport_ : l4 ? l4Export_ : physicalExport_;
     if (!page || !exportButton) return false;
-    showTab(products ? QStringLiteral("Products") : l4 ? QStringLiteral("L4 instruments") : QStringLiteral("Physical data"));
+    showTab(products ? nadir::tr_("Products") : l4 ? nadir::tr_("L4 instruments") : nadir::tr_("Physical data"));
     QCoreApplication::processEvents();
     if (products) refreshProducts(true);
     else if (l4) refreshL4();
@@ -1554,21 +1555,21 @@ bool GgakPage::saveTabPng(const QString& tab, const QString& path) {
     titleFont.setBold(true);
     painter.setFont(titleFont);
     painter.drawText(QRect(margin, margin, pageSize.width(), 27), Qt::AlignLeft | Qt::AlignVCenter,
-                     products ? QStringLiteral("ELEKTRO-L N4  /  GGAK  /  PRODUCTS · LIVE")
-                              : l4 ? QStringLiteral("ELEKTRO-L N4  /  GGAK  /  L4 INSTRUMENTS")
-                                   : QStringLiteral("GGAK  /  PHYSICAL DATA  /  L%1").arg(selectedLevel_));
+                     products ? nadir::tr_("ELEKTRO-L N4  /  GGAK  /  PRODUCTS · LIVE")
+                              : l4 ? nadir::tr_("ELEKTRO-L N4  /  GGAK  /  L4 INSTRUMENTS")
+                                   : nadir::tr_("GGAK  /  PHYSICAL DATA  /  L%1").arg(selectedLevel_));
     titleFont.setPointSizeF(9);
     titleFont.setBold(false);
     painter.setFont(titleFont);
     painter.setPen(QColor(178, 184, 190));
     painter.drawText(QRect(margin, margin + 31, pageSize.width(), 22), Qt::AlignLeft | Qt::AlignVCenter,
-                     QStringLiteral("Trend window  %1  ·  UTC  ·  telemetry received at this station") .arg(window_->currentText()));
+                     nadir::tr_("Trend window  %1  ·  UTC  ·  telemetry received at this station") .arg(window_->currentText()));
     page->render(&painter, QPoint(margin, margin + header), QRegion(), QWidget::DrawChildren);
     painter.setPen(QColor(160, 166, 172));
     painter.drawText(QRect(margin, margin + header + pageSize.height() + 7, pageSize.width(), 24),
                      Qt::AlignLeft | Qt::AlignVCenter,
-                     QStringLiteral("Raw / inferred telemetry products · not calibrated fluxes     exported %1 UTC")
-                         .arg(QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"))));
+                     nadir::tr_("Raw / inferred telemetry products · not calibrated fluxes     exported %1 UTC")
+                         .arg(QDateTime::currentDateTimeUtc().toString(nadir::tr_("yyyy-MM-dd HH:mm:ss"))));
     painter.end();
     if (restoreButton) exportButton->show();
     const QString pngPath = path.endsWith(QStringLiteral(".png"), Qt::CaseInsensitive)
@@ -1652,7 +1653,7 @@ double medianOf(const std::vector<std::pair<double, double>>& pts) {
 
 void GgakPage::refreshL4() {
     if (!l4Page_ || !l4Page_->isVisible()) return;
-    l4Unit_->setText(QStringLiteral("<b>Unit: %1</b> &nbsp;(confidence %2%)<br><span style='color:#9a9ea5'>%3</span>")
+    l4Unit_->setText(nadir::tr_("<b>Unit: %1</b> &nbsp;(confidence %2%)<br><span style='color:#9a9ea5'>%3</span>")
                          .arg(QString::fromStdString(unit_.label()).toHtmlEscaped())
                          .arg(unit_.confidence())
                          .arg(QString::fromStdString(unit_.reason()).toHtmlEscaped()));
@@ -1698,7 +1699,7 @@ void GgakPage::refreshL4() {
             auto pts = fieldSeries(recs, 80, n);
             const double med = medianOf(pts);
             for (auto& p : pts) p.second -= med;
-            series.push_back({QStringLiteral("ID 80 %1 - median %2 · %3").arg(QString::fromLatin1(n)).arg(med, 0, 'f', 0)
+            series.push_back({nadir::tr_("ID 80 %1 - median %2 · %3").arg(QString::fromLatin1(n)).arg(med, 0, 'f', 0)
                                   .arg(k == 0 ? layoutName(80) : QString()), seriesColour(k), pts});
             ++k;
         }
@@ -1711,7 +1712,7 @@ void GgakPage::refreshL4() {
         for (const char* n : {"count 1", "count 2", "count 3"}) {
             auto pts = fieldSeries(recs, 64, n);
             runningMean(pts, 60.0);
-            series.push_back({QStringLiteral("ID 64 %1 (1-min mean)%2").arg(QString::fromLatin1(n))
+            series.push_back({nadir::tr_("ID 64 %1 (1-min mean)%2").arg(QString::fromLatin1(n))
                                   .arg(k == 0 ? QStringLiteral(" · ") + layoutName(64) : QString()), seriesColour(k), pts});
             ++k;
         }
@@ -1724,7 +1725,7 @@ void GgakPage::refreshL4() {
         auto add = [&](const std::vector<L4Record>& recs, int id, const char* n, int colour) {
             auto pts = fieldSeries(recs, id, n);
             runningMean(pts, 60.0);
-            series.push_back({QStringLiteral("ID %1 %2 (1-min mean)").arg(id).arg(QString::fromLatin1(n)), seriesColour(colour), pts});
+            series.push_back({nadir::tr_("ID %1 %2 (1-min mean)").arg(id).arg(QString::fromLatin1(n)), seriesColour(colour), pts});
         };
         add(r44, 44, "byte 11", 0);
         add(r44, 44, "byte 5", 1);
@@ -1737,8 +1738,8 @@ void GgakPage::refreshL4() {
         std::vector<GgakTrendPlot::Series> series;
         auto r28 = recordsOf(28);
         auto r12 = recordsOf(12);
-        series.push_back({QStringLiteral("ID 28 byte 2 · ") + layoutName(28), seriesColour(0), fieldSeries(r28, 28, "byte 2")});
-        series.push_back({QStringLiteral("ID 12 byte 3"), seriesColour(1), fieldSeries(r12, 12, "byte 3")});
+        series.push_back({nadir::tr_("ID 28 byte 2 · ") + layoutName(28), seriesColour(0), fieldSeries(r28, 28, "byte 2")});
+        series.push_back({nadir::tr_("ID 12 byte 3"), seriesColour(1), fieldSeries(r12, 12, "byte 3")});
         set(3, series);
     }
     {   // ID 112: stable 12-bit words about their medians.
@@ -1749,7 +1750,7 @@ void GgakPage::refreshL4() {
             auto pts = fieldSeries(recs, 112, n);
             const double med = medianOf(pts);
             for (auto& p : pts) p.second -= med;
-            series.push_back({QStringLiteral("ID 112 %1 - median %2%3").arg(QString::fromLatin1(n)).arg(med, 0, 'f', 0)
+            series.push_back({nadir::tr_("ID 112 %1 - median %2%3").arg(QString::fromLatin1(n)).arg(med, 0, 'f', 0)
                                   .arg(k == 0 ? QStringLiteral(" · ") + layoutName(112) : QString()), seriesColour(k), pts});
             ++k;
         }
@@ -1810,7 +1811,7 @@ QString GgakPage::refreshN4Physical(double window) {
             const double med = medianOf(pts);
             for (auto& p : pts) p.second = (p.second - med) * ch.scale;
             // Raw magnetometer axes include the spacecraft field, so show departures from a local median.
-            name += ch.scale != 1.0 ? QStringLiteral(" from median") : QStringLiteral(" (median %1)").arg(med, 0, 'f', 0);
+            name += ch.scale != 1.0 ? nadir::tr_(" from median") : QStringLiteral(" (median %1)").arg(med, 0, 'f', 0);
         } else if (ch.mode == 2) {
             runningMean(pts, 60.0);
             if (ch.scale != 1.0) for (auto& p : pts) p.second *= ch.scale;
@@ -1829,6 +1830,6 @@ QString GgakPage::refreshN4Physical(double window) {
         ++k;
     }
     if (newest <= 0.0) return {};
-    return QStringLiteral("ELEKTRO-L N4 · latest at %1 UTC &nbsp;·&nbsp; %2 &nbsp;<span style='color:#6e737a'>(raw / estimated proxies, 60-s mean)</span>")
+    return nadir::tr_("ELEKTRO-L N4 · latest at %1 UTC &nbsp;·&nbsp; %2 &nbsp;<span style='color:#6e737a'>(raw / estimated proxies, 60-s mean)</span>")
         .arg(utc(newest), parts.join(QStringLiteral(" &nbsp;·&nbsp; ")));
 }

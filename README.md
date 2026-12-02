@@ -97,9 +97,10 @@ Use your own `EncryptionKeyMessage.bin` for encrypted GK-2A LRIT products. The W
 
 ## Plugins
 
-Inputs, algorithms and downlinks are modules loaded at run time from `plugins/` beside the
-executable; the application itself contains the receive loop, the queue and the windows. A missing
-plugin is reported in the log and the rest still runs. The interface, the porting status of each
+Inputs and downlinks are modules loaded at run time from `plugins/` beside the executable; a chain
+that is only a sequence of known stages is a JSON file in `pipelines/` instead of code. The
+application itself contains the receive loop, the queue and the windows. A missing plugin is
+reported in the log and the rest still runs. The interface, the porting status of each
 downlink and the recipe for moving one are in [Plugin architecture](docs/ARCHITECTURE.md), and the
 interface text is described in [Interface languages](docs/LANGUAGES.md).
 

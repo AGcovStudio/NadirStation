@@ -1,3 +1,4 @@
+// Part of NADIR Station, distributed under the GNU AGPL v3.0. See LICENSE.
 #include <nadir/core/PluginRegistry.h>
 
 #include <QCoreApplication>
@@ -92,9 +93,9 @@ bool PluginRegistry::adopt(QPluginLoader* loader, const QString& path) {
         addReceiverHooks(receivers, loader);
         adopted = true;
     }
-    if (auto* algorithms = qobject_cast<sdk::IAlgorithmPlugin*>(instance)) {
-        if (!checkAbi(algorithms->abiVersion(), "algorithm")) return false;
-        addAlgorithmHooks(algorithms, loader);
+    if (auto* stages = qobject_cast<sdk::IStagePlugin*>(instance)) {
+        if (!checkAbi(stages->abiVersion(), "stage")) return false;
+        addStageHooks(stages, loader);
         adopted = true;
     }
     return adopted;
@@ -122,16 +123,17 @@ void PluginRegistry::addReceiverHooks(sdk::IReceiverPlugin* plugin, QPluginLoade
     }
 }
 
-void PluginRegistry::addAlgorithmHooks(sdk::IAlgorithmPlugin* plugin, QPluginLoader*) {
-    for (const auto& info : plugin->algorithms()) {
-        // Last one wins on purpose: a separate algorithm plugin is how a replacement for a stage the
+void PluginRegistry::addStageHooks(sdk::IStagePlugin* plugin, QPluginLoader*) {
+    for (const auto& info : plugin->stages()) {
+        // Last one wins on purpose: a separate stage plugin is how a replacement for a stage the
         // DSP library already provides gets loaded.
-        algorithmHooks_.insert(info.id, AlgorithmHook{plugin, info.id});
+        stageHooks_.insert(info.id, StageHook{plugin, info.id});
+        stageDetails_.insert(info.id, info);
         bool replaced = false;
-        for (auto& existing : algorithmInfo_) {
+        for (auto& existing : stageInfo_) {
             if (existing.id == info.id) { existing = info; replaced = true; break; }
         }
-        if (!replaced) algorithmInfo_.append(info);
+        if (!replaced) stageInfo_.append(info);
     }
 }
 
@@ -151,12 +153,12 @@ PluginRegistry::ReceiverHandle PluginRegistry::createReceiver(const QString& id)
     return ReceiverHandle(hook->plugin, receiver);
 }
 
-PluginRegistry::AlgorithmHandle PluginRegistry::createAlgorithm(const QString& id) const {
-    const auto hook = algorithmHooks_.constFind(id);
-    if (hook == algorithmHooks_.constEnd()) return {};
-    auto* algorithm = hook->plugin->createAlgorithm(hook->id);
-    if (!algorithm) return {};
-    return AlgorithmHandle(hook->plugin, algorithm);
+PluginRegistry::StageHandle PluginRegistry::createStage(const QString& id) const {
+    const auto hook = stageHooks_.constFind(id);
+    if (hook == stageHooks_.constEnd()) return {};
+    auto* stage = hook->plugin->createStage(hook->id);
+    if (!stage) return {};
+    return StageHandle(hook->plugin, stage);
 }
 
 }  // namespace nadir

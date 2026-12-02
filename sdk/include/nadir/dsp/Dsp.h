@@ -1,3 +1,4 @@
+// Part of NADIR Station, distributed under the GNU AGPL v3.0. See LICENSE.
 #pragma once
 // The DSP primitives live in the sdk because a receiver or pipeline plugin is where they are used.
 // Moved from src/dsp.h; namespace nadirstation::dsp is kept as an alias (see src/dsp.h).

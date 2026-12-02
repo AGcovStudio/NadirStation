@@ -8,8 +8,9 @@ sdk/include/nadir/sdk/     the contract (IPipeline, IReceiver, IDspAlgorithm, IH
 core/                      nadir_core: PluginRegistry, ReceiverBridge, I18n, IqFile
 core/dsp/                  nadir_dsp: the DSP primitives (Qt-free)
 plugins/sdr/               one module per input, each with its driver in drivers/
-plugins/algorithms/        demodulators and FEC, addressed by id
-plugins/pipelines/         one module per downlink
+plugins/dsp/               the default DSP module: one entry per stage
+plugins/pipelines/         one module per downlink that needs its own code
+pipelines/                 chains that are just wiring, as JSON
 lang/                      interface text (see docs/LANGUAGES.md)
 tests/                     what can be decided without a device or a recording
 ```
@@ -28,22 +29,79 @@ application distributed as one package that is already true; `build_windows.bat`
 Objects are created and destroyed through the plugin (`createReceiver`/`destroyReceiver`), not with
 `delete` across the boundary, so a plugin built with a static runtime still frees its own memory.
 
-## The interfaces
+## Two levels: stages and pipelines
+
+A **stage** is one step of signal processing: a filter, a carrier loop, a timing loop, an
+interleaver, a convolutional or BCJR decoder. A **pipeline** is a chain of stages for one downlink.
+
+```
+bits -> conv encoder -> interleave -> map -> [ channel ] -> fir -> agc -> timing -> costas -> slicer
+```
+
+When the chain is a plain sequence of known stages, it is **data**: a JSON file names the stages in
+order, with their parameters (`pipelines/*.json`). When the downlink needs bookkeeping of its own —
+frame sync behind a scrambler, calibration, product assembly, a rescue decoder — it is a **plugin**,
+because writing that as "just wiring" would produce a worse copy of the same code.
 
 | Interface | One per | The host calls |
 |---|---|---|
 | `IReceiver` | input device | `open`, `start`, `stop`, `setGainLive`, callbacks |
-| `IPipeline` | downlink | `matches`, `configure(host, config)`, `start`, `process`, `flush`, `stop` |
-| `IDspAlgorithm` | one processing stage | `configure(json)`, `process(Buffer in, Buffer out)`, `metrics` |
+| `IDspStage` | one processing step | `configure(json)`, `process(Buffer in, Buffer out)`, `metrics` |
+| `IPipeline` | a downlink (DLL or JSON) | `matches`, `configure(host, config)`, `start`, `process`, `flush`, `stop` |
 | `IHost` | the application | implemented by `NadirStationDecoder`; the only way out of a plugin |
 
-`Buffer` is the unit between algorithm stages: `Iq` (complex samples), `Soft` (LLRs / soft symbols),
-`Bits` (one bit per byte) or `Bytes`. Keeping four kinds instead of one packed format means a stage
-never has to guess, and the cost is a `std::vector` per stage.
+`Buffer` carries one of four kinds between stages: `Iq` (complex samples), `Soft` (soft symbols or
+LLRs), `Bits` (one bit per byte) or `Bytes`. Each stage declares what it accepts and produces, and
+the chain runner checks the declared kinds before the first sample, so a mis-wired file names the
+stage that does not fit instead of failing silently later.
 
 A pipeline reports page payloads with `IHost::event(topic, QVariant)` — `topic::kGgakStatus`,
 `kDiagnostics`, and so on. Adding a page means adding a topic and a payload type, never a virtual
 function.
+
+## The default DSP module
+
+`plugins/dsp` is the "big DSP DLL": every stage a chain is built from, addressed by id.
+
+| Stage | What it is |
+|---|---|
+| `fir.rrc` | root-raised cosine matched filter, tap spacing from the sample and symbol rates |
+| `agc.power` | power normalisation |
+| `mixer.nco` | fixed frequency shift, for a known tuning offset |
+| `timing.mm` | Mueller & Muller symbol clock, from the decisions |
+| `costas.bpsk` | decision-directed BPSK carrier loop, second order |
+| `slicer.soft`, `slicer.bits` | symbols to soft values or hard bits |
+| `demod.psk`, `demod.qpsk` | the measured composite demodulators, kept whole |
+| `fec.viterbi.r12`, `fec.bcjr.k7` | the CCSDS rate-1/2 K=7 decoders |
+| `map.bpsk`, `conv.k7.enc`, `interleave.block`, `deinterleave.block` | transmitter side, for loopback tests |
+
+`demod.psk` and `demod.qpsk` stay whole on purpose: their carrier and timing loops share state, and
+splitting one object into two stages that each own half a loop would be a worse design than the one
+already measured against the recordings.
+
+A separate plugin may register the same id; the registry takes the last one, so a new decoder can be
+tried without rebuilding this module.
+
+## Adding a JSON chain
+
+```json
+{
+  "id": "lrit-bpsk",
+  "name": "LRIT BPSK chain",
+  "match": { "satellite": "GK-2A", "symbolRate": 128000 },
+  "stages": [
+    { "id": "fir.rrc", "params": { "alpha": 0.5, "span": 8, "symbolRate": 128000, "sampleRate": 512000 } },
+    { "id": "agc.power", "params": {} },
+    { "id": "timing.mm", "params": { "samplesPerSymbol": 4 } },
+    { "id": "costas.bpsk", "params": { "loopBandwidth": 0.02 } },
+    { "id": "fec.viterbi.r12", "params": {} }
+  ]
+}
+```
+
+Drop the file in `pipelines/`; it is copied beside the executable and offered to the decoder when a
+satellite is chosen. `match` decides when it applies — omit both keys and the chain is never
+selected, which is what the bench chain does.
 
 ## Adding a pipeline
 

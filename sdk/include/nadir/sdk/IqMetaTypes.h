@@ -1,3 +1,4 @@
+// Part of NADIR Station, distributed under the GNU AGPL v3.0. See LICENSE.
 #pragma once
 // Moved into the plugin SDK: a receiver plugin declares the same signals.
 // Qt meta-types for the IQ blocks and spectra the receivers pass across threads. In one header so

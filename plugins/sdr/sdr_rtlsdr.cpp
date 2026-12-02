@@ -1,3 +1,4 @@
+// Part of NADIR Station, distributed under the GNU AGPL v3.0. See LICENSE.
 // The RTL-SDR input, as a plugin.
 //
 // The driver itself is unchanged: this file only reports what it is and wraps it in the adapter.

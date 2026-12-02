@@ -1,3 +1,4 @@
+// Part of NADIR Station, distributed under the GNU AGPL v3.0. See LICENSE.
 #include <nadir/core/ReceiverBridge.h>
 
 #include <utility>

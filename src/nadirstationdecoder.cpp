@@ -1,4 +1,7 @@
 #include "nadirstationdecoder.h"
+
+#include <nadir/core/JsonPipeline.h>
+#include <QCoreApplication>
 #include <future>
 #include <QImageWriter>
 #include <cstring>
@@ -614,6 +617,10 @@ void NadirStationDecoder::resetDecoderState() {
         pipeline_->stop();
         pipeline_->reset();
     }
+    if (jsonPipeline_) {
+        jsonPipeline_->stop();
+        jsonPipeline_->reset();
+    }
     pipelineDirty_ = true;
     if (isMeteorLrpt()) {
         meteorLrptImages_ = {};
@@ -744,7 +751,10 @@ void NadirStationDecoder::setEnabled(bool enabled) {
 
 void NadirStationDecoder::setEnabledImpl(bool enabled) {
     // A ported chain flushes its observation on stop, so it is told before the queue drains.
-    if (!enabled && pipeline_) pipeline_->stop();
+    if (!enabled) {
+        if (pipeline_) pipeline_->stop();
+        if (jsonPipeline_) jsonPipeline_->stop();
+    }
     if (enabled) {
         stopping_ = false;
         nadirstation::log::setArmed(1, true);
@@ -896,8 +906,8 @@ void NadirStationDecoder::processSamplesCore(const std::shared_ptr<std::vector<s
 
     // A ported downlink runs entirely inside its plugin; the chains below are the ones still here.
     if (pipelineDirty_.load(std::memory_order_relaxed)) selectPipeline();
-    if (pipeline_) {
-        pipeline_->process(samples);
+    if (auto* active = activePipeline()) {
+        active->process(samples);
         return;
     }
 

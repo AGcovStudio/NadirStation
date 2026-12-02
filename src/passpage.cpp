@@ -1,3 +1,4 @@
+#include <nadir/core/I18n.h>
 #include "passpage.h"
 
 #include "globecore.h"
@@ -213,9 +214,9 @@ void PassSkyPlot::paintEvent(QPaintEvent*) {
             p.setBrush(QColor(0xe0, 0x5d, 0x5d));
             p.drawEllipse(b, 4, 4);
             p.setPen(QColor(0x3d, 0xc4, 0x7e));
-            p.drawText(a + QPointF(6, -4), QStringLiteral("AOS"));
+            p.drawText(a + QPointF(6, -4), nadir::tr_("AOS"));
             p.setPen(QColor(0xe0, 0x5d, 0x5d));
-            p.drawText(b + QPointF(6, -4), QStringLiteral("LOS"));
+            p.drawText(b + QPointF(6, -4), nadir::tr_("LOS"));
         }
         const QPointF t = toScreen(pass_.tcaAzDeg, pass_.maxElDeg, c, r);
         p.setPen(QColor(0xd6, 0xd8, 0xdb));
@@ -393,10 +394,10 @@ struct PassPage::Job {
 
 PassPage::PassPage(QWidget* parent) : QWidget(parent) {
     QSettings s = appSettings();
-    station_.latDeg = s.value(QStringLiteral("station/latDeg"), 0.0).toDouble();
-    station_.lonDeg = s.value(QStringLiteral("station/lonDeg"), 0.0).toDouble();
-    station_.altM = s.value(QStringLiteral("station/altM"), 0.0).toDouble();
-    horizonDeg_ = s.value(QStringLiteral("station/horizonDeg"), 0.0).toDouble();
+    station_.latDeg = s.value(nadir::tr_("station/latDeg"), 0.0).toDouble();
+    station_.lonDeg = s.value(nadir::tr_("station/lonDeg"), 0.0).toDouble();
+    station_.altM = s.value(nadir::tr_("station/altM"), 0.0).toDouble();
+    horizonDeg_ = s.value(nadir::tr_("station/horizonDeg"), 0.0).toDouble();
     stationSet_ = s.value(QStringLiteral("station/set"), false).toBool();
     for (const QString& n : s.value(QStringLiteral("passes/selected")).toStringList()) {
         bool ok = false;
@@ -404,7 +405,7 @@ PassPage::PassPage(QWidget* parent) : QWidget(parent) {
         if (ok && !checked_.contains(id)) checked_ << id;
     }
     followedNorad_ = s.value(QStringLiteral("passes/followed"), 0).toInt();
-    tleFiles_ = s.value(QStringLiteral("passes/tleFiles")).toStringList();
+    tleFiles_ = s.value(nadir::tr_("passes/tleFiles")).toStringList();
 
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(10, 8, 10, 8);
@@ -412,43 +413,43 @@ PassPage::PassPage(QWidget* parent) : QWidget(parent) {
 
     // --- Top bar: station and TLE sources
     auto* top = new QHBoxLayout;
-    auto* heading = new QLabel(QStringLiteral("Pass prediction"));
+    auto* heading = new QLabel(nadir::tr_("Pass prediction"));
     heading->setStyleSheet(QStringLiteral("font-size:15px;font-weight:600;color:#eceef0;"));
     top->addWidget(heading);
     top->addSpacing(16);
     stationLabel_ = new QLabel;
     stationLabel_->setStyleSheet(QStringLiteral("color:#d6d8db;"));
     top->addWidget(stationLabel_);
-    auto* settingsBtn = new QPushButton(QStringLiteral("Settings…"));
-    settingsBtn->setToolTip(QStringLiteral("Enter the station's latitude, longitude, altitude and horizon on the Settings page"));
+    auto* settingsBtn = new QPushButton(nadir::tr_("Settings…"));
+    settingsBtn->setToolTip(nadir::tr_("Enter the station's latitude, longitude, altitude and horizon on the Settings page"));
     connect(settingsBtn, &QPushButton::clicked, this, &PassPage::settingsRequested);
     top->addWidget(settingsBtn);
     top->addStretch(1);
     tleLabel_ = new QLabel;
     tleLabel_->setStyleSheet(QStringLiteral("color:#9a9ea5;"));
     top->addWidget(tleLabel_);
-    auto* addTle = new QPushButton(QStringLiteral("Add TLE…"));
+    auto* addTle = new QPushButton(nadir::tr_("Add TLE…"));
     addTle->setToolTip(QStringLiteral("Add a TLE file in 2-line or 3-line format (Celestrak / Space-Track / Orbitron .txt files all work).\n"
                                       "fy2.tle is always included."));
     connect(addTle, &QPushButton::clicked, this, &PassPage::addTleFiles);
     top->addWidget(addTle);
-    auto* clearTle = new QPushButton(QStringLiteral("Remove added"));
+    auto* clearTle = new QPushButton(nadir::tr_("Remove added"));
     connect(clearTle, &QPushButton::clicked, this, &PassPage::clearTleFiles);
     top->addWidget(clearTle);
-    auto* reloadBtn = new QPushButton(QStringLiteral("Reload"));
-    reloadBtn->setToolTip(QStringLiteral("Read the TLE files again after they have been updated"));
+    auto* reloadBtn = new QPushButton(nadir::tr_("Reload"));
+    reloadBtn->setToolTip(nadir::tr_("Read the TLE files again after they have been updated"));
     connect(reloadBtn, &QPushButton::clicked, this, &PassPage::reloadTle);
     top->addWidget(reloadBtn);
-    updateBtn_ = new QPushButton(QStringLiteral("Update online"));
-    updateBtn_->setToolTip(QStringLiteral("Download the latest TLEs from Celestrak (%1 and FY-2G/2H). Nothing is downloaded again within two hours.")
+    updateBtn_ = new QPushButton(nadir::tr_("Update online"));
+    updateBtn_->setToolTip(nadir::tr_("Download the latest TLEs from Celestrak (%1 and FY-2G/2H). Nothing is downloaded again within two hours.")
                                .arg(kDefaultGroups.join(QStringLiteral("、"))));
     connect(updateBtn_, &QPushButton::clicked, this, [this] { updateTleOnline(false); });
     top->addWidget(updateBtn_);
-    autoUpdate_ = new QCheckBox(QStringLiteral("Update at start-up"));
-    autoUpdate_->setToolTip(QStringLiteral("Download the latest TLEs in the background at every start; without a network it is skipped and the local files are used"));
-    autoUpdate_->setChecked(s.value(QStringLiteral("passes/autoUpdate"), true).toBool());
+    autoUpdate_ = new QCheckBox(nadir::tr_("Update at start-up"));
+    autoUpdate_->setToolTip(nadir::tr_("Download the latest TLEs in the background at every start; without a network it is skipped and the local files are used"));
+    autoUpdate_->setChecked(s.value(nadir::tr_("passes/autoUpdate"), true).toBool());
     connect(autoUpdate_, &QCheckBox::toggled, this, [](bool on) {
-        appSettings().setValue(QStringLiteral("passes/autoUpdate"), on);
+        appSettings().setValue(nadir::tr_("passes/autoUpdate"), on);
     });
     top->addWidget(autoUpdate_);
     root->addLayout(top);
@@ -462,7 +463,7 @@ PassPage::PassPage(QWidget* parent) : QWidget(parent) {
     auto* ll = new QVBoxLayout(left);
     ll->setContentsMargins(0, 0, 0, 0);
     filter_ = new QLineEdit;
-    filter_->setPlaceholderText(QStringLiteral("Search name or NORAD number"));
+    filter_->setPlaceholderText(nadir::tr_("Search name or NORAD number"));
     filter_->setClearButtonEnabled(true);
     connect(filter_, &QLineEdit::textChanged, this, [this] { applyFilter(); });
     ll->addWidget(filter_);
@@ -477,11 +478,11 @@ PassPage::PassPage(QWidget* parent) : QWidget(parent) {
         lastTrackAt_ = 0;
         liveTick();
     });
-    satList_->setToolTip(QStringLiteral("Tick the satellites to predict; double-click one to track it"));
+    satList_->setToolTip(nadir::tr_("Tick the satellites to predict; double-click one to track it"));
     ll->addWidget(satList_, 1);
     auto* selRow = new QHBoxLayout;
-    auto* allBtn = new QPushButton(QStringLiteral("Tick shown"));
-    auto* noneBtn = new QPushButton(QStringLiteral("Untick all"));
+    auto* allBtn = new QPushButton(nadir::tr_("Tick shown"));
+    auto* noneBtn = new QPushButton(nadir::tr_("Untick all"));
     connect(allBtn, &QPushButton::clicked, this, [this] { setAllVisibleChecked(true); });
     connect(noneBtn, &QPushButton::clicked, this, [this] { setAllVisibleChecked(false); });
     selRow->addWidget(allBtn);
@@ -489,30 +490,30 @@ PassPage::PassPage(QWidget* parent) : QWidget(parent) {
     ll->addLayout(selRow);
 
     auto* opts = new QGridLayout;
-    opts->addWidget(new QLabel(QStringLiteral("Days ahead")), 0, 0);
+    opts->addWidget(new QLabel(nadir::tr_("Days ahead")), 0, 0);
     days_ = new QSpinBox;
     days_->setRange(1, 14);
     days_->setValue(s.value(QStringLiteral("passes/days"), 3).toInt());
     opts->addWidget(days_, 0, 1);
-    opts->addWidget(new QLabel(QStringLiteral("Minimum peak elevation")), 1, 0);
+    opts->addWidget(new QLabel(nadir::tr_("Minimum peak elevation")), 1, 0);
     minPeak_ = new QDoubleSpinBox;
     minPeak_->setRange(0, 89);
     minPeak_->setDecimals(0);
     minPeak_->setSuffix(QStringLiteral("°"));
-    minPeak_->setValue(s.value(QStringLiteral("passes/minPeak"), 5.0).toDouble());
-    minPeak_->setToolTip(QStringLiteral("Passes whose highest elevation is below this are not listed"));
+    minPeak_->setValue(s.value(nadir::tr_("passes/minPeak"), 5.0).toDouble());
+    minPeak_->setToolTip(nadir::tr_("Passes whose highest elevation is below this are not listed"));
     opts->addWidget(minPeak_, 1, 1);
-    onlyVisible_ = new QCheckBox(QStringLiteral("Visual passes only"));
-    onlyVisible_->setToolTip(QStringLiteral("The satellite is sunlit while the station is in darkness (Sun below −6°)"));
-    onlyVisible_->setChecked(s.value(QStringLiteral("passes/onlyVisible"), false).toBool());
+    onlyVisible_ = new QCheckBox(nadir::tr_("Visual passes only"));
+    onlyVisible_->setToolTip(nadir::tr_("The satellite is sunlit while the station is in darkness (Sun below −6°)"));
+    onlyVisible_->setChecked(s.value(nadir::tr_("passes/onlyVisible"), false).toBool());
     opts->addWidget(onlyVisible_, 2, 0, 1, 2);
-    utc_ = new QCheckBox(QStringLiteral("Times in UTC"));
+    utc_ = new QCheckBox(nadir::tr_("Times in UTC"));
     utc_->setChecked(s.value(QStringLiteral("passes/utc"), false).toBool());
     opts->addWidget(utc_, 3, 0, 1, 2);
     ll->addLayout(opts);
     auto* runRow = new QHBoxLayout;
-    computeBtn_ = new QPushButton(QStringLiteral("Compute passes"));
-    cancelBtn_ = new QPushButton(QStringLiteral("Cancel"));
+    computeBtn_ = new QPushButton(nadir::tr_("Compute passes"));
+    cancelBtn_ = new QPushButton(nadir::tr_("Cancel"));
     cancelBtn_->setEnabled(false);
     connect(computeBtn_, &QPushButton::clicked, this, &PassPage::compute);
     connect(cancelBtn_, &QPushButton::clicked, this, [this] {
@@ -533,11 +534,11 @@ PassPage::PassPage(QWidget* parent) : QWidget(parent) {
         scheduleCompute();
     });
     connect(minPeak_, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this](double v) {
-        appSettings().setValue(QStringLiteral("passes/minPeak"), v);
+        appSettings().setValue(nadir::tr_("passes/minPeak"), v);
         scheduleCompute();
     });
     connect(onlyVisible_, &QCheckBox::toggled, this, [this](bool on) {
-        appSettings().setValue(QStringLiteral("passes/onlyVisible"), on);
+        appSettings().setValue(nadir::tr_("passes/onlyVisible"), on);
         fillTable();
     });
     connect(utc_, &QCheckBox::toggled, this, [this](bool on) {
@@ -555,10 +556,10 @@ PassPage::PassPage(QWidget* parent) : QWidget(parent) {
     resultLabel_->setStyleSheet(QStringLiteral("color:#9a9ea5;"));
     tl->addWidget(resultLabel_);
     table_ = new QTableWidget(0, 10);
-    table_->setHorizontalHeaderLabels({QStringLiteral("Satellite"), QStringLiteral("AOS"), QStringLiteral("AOS az"),
-                                       QStringLiteral("Max time"), QStringLiteral("Max el"), QStringLiteral("Max az"),
-                                       QStringLiteral("LOS"), QStringLiteral("LOS az"), QStringLiteral("Duration"),
-                                       QStringLiteral("Visible")});
+    table_->setHorizontalHeaderLabels({nadir::tr_("Satellite"), nadir::tr_("AOS"), nadir::tr_("AOS az"),
+                                       nadir::tr_("Max time"), nadir::tr_("Max el"), nadir::tr_("Max az"),
+                                       nadir::tr_("LOS"), nadir::tr_("LOS az"), nadir::tr_("Duration"),
+                                       nadir::tr_("Visible")});
     table_->setSelectionBehavior(QAbstractItemView::SelectRows);
     table_->setSelectionMode(QAbstractItemView::SingleSelection);
     table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -583,28 +584,28 @@ PassPage::PassPage(QWidget* parent) : QWidget(parent) {
     rl->addWidget(sky_, 3);
     auto* live = new QFrame;
     live->setObjectName(QStringLiteral("PassLiveCard"));
-    live->setStyleSheet(QStringLiteral("QFrame#PassLiveCard { background:#232427; border:1px solid #35373c; border-radius:2px; }"));
+    live->setStyleSheet(nadir::tr_("QFrame#PassLiveCard { background:#232427; border:1px solid #35373c; border-radius:2px; }"));
     auto* lv = new QVBoxLayout(live);
     lv->setContentsMargins(12, 10, 12, 10);
-    liveTitle_ = new QLabel(QStringLiteral("Not tracking"));
+    liveTitle_ = new QLabel(nadir::tr_("Not tracking"));
     liveTitle_->setStyleSheet(QStringLiteral("font-weight:600;color:#ff9f1c;font-size:14px;"));
     lv->addWidget(liveTitle_);
     auto* fr = new QHBoxLayout;
-    fr->addWidget(new QLabel(QStringLiteral("Downlink")));
+    fr->addWidget(new QLabel(nadir::tr_("Downlink")));
     freqMHz_ = new QDoubleSpinBox;
     freqMHz_->setRange(1, 100000);
     freqMHz_->setDecimals(4);
-    freqMHz_->setSuffix(QStringLiteral(" MHz"));
-    freqMHz_->setValue(s.value(QStringLiteral("passes/freqMHz"), 137.1).toDouble());
+    freqMHz_->setSuffix(nadir::tr_(" MHz"));
+    freqMHz_->setValue(s.value(nadir::tr_("passes/freqMHz"), 137.1).toDouble());
     connect(freqMHz_, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this](double v) {
-        appSettings().setValue(QStringLiteral("passes/freqMHz"), v);
+        appSettings().setValue(nadir::tr_("passes/freqMHz"), v);
         liveTick();
     });
     fr->addWidget(freqMHz_, 1);
     lv->addLayout(fr);
     liveInfo_ = new QLabel;
     liveInfo_->setTextFormat(Qt::RichText);
-    liveInfo_->setStyleSheet(QStringLiteral("color:#d6d8db;font-family:Consolas,'Cascadia Mono',monospace;"));
+    liveInfo_->setStyleSheet(nadir::tr_("color:#d6d8db;font-family:Consolas,'Cascadia Mono',monospace;"));
     liveInfo_->setTextInteractionFlags(Qt::TextSelectableByMouse);
     lv->addWidget(liveInfo_);
     lv->addStretch(1);
@@ -681,10 +682,10 @@ void PassPage::setActive(bool on) {
 
 void PassPage::updateStationLabel() {
     if (!stationSet_) {
-        stationLabel_->setText(QStringLiteral("<span style='color:#e9bd62'>Station not set: enter its latitude and longitude on the Settings page</span>"));
+        stationLabel_->setText(nadir::tr_("<span style='color:#e9bd62'>Station not set: enter its latitude and longitude on the Settings page</span>"));
         return;
     }
-    stationLabel_->setText(QStringLiteral("Station %1   altitude %2 m   horizon %3°")
+    stationLabel_->setText(nadir::tr_("Station %1   altitude %2 m   horizon %3°")
                                .arg(latLonText(station_.latDeg, station_.lonDeg))
                                .arg(station_.altM, 0, 'f', 0)
                                .arg(horizonDeg_, 0, 'f', 1));
@@ -692,7 +693,7 @@ void PassPage::updateStationLabel() {
 
 QString PassPage::timeText(double t) const {
     const QDateTime local = QDateTime::fromMSecsSinceEpoch(qint64(std::llround(t * 1000.0)));
-    return (utc_ && utc_->isChecked() ? local.toUTC() : local).toString(QStringLiteral("MM-dd HH:mm:ss"));
+    return (utc_ && utc_->isChecked() ? local.toUTC() : local).toString(nadir::tr_("MM-dd HH:mm:ss"));
 }
 
 void PassPage::loadMapInBackground() {
@@ -719,18 +720,18 @@ void PassPage::loadMapInBackground() {
 // TLE
 
 void PassPage::addTleFiles() {
-    const QStringList files = QFileDialog::getOpenFileNames(this, QStringLiteral("Add TLE file"), QString(),
+    const QStringList files = QFileDialog::getOpenFileNames(this, nadir::tr_("Add TLE file"), QString(),
                                                             QStringLiteral("TLE (*.txt *.tle *.3le *.2le);;All files (*)"));
     if (files.isEmpty()) return;
     for (const QString& f : files)
         if (!tleFiles_.contains(f)) tleFiles_ << f;
-    appSettings().setValue(QStringLiteral("passes/tleFiles"), tleFiles_);
+    appSettings().setValue(nadir::tr_("passes/tleFiles"), tleFiles_);
     reloadTle();
 }
 
 void PassPage::clearTleFiles() {
     tleFiles_.clear();
-    appSettings().setValue(QStringLiteral("passes/tleFiles"), tleFiles_);
+    appSettings().setValue(nadir::tr_("passes/tleFiles"), tleFiles_);
     reloadTle();
 }
 
@@ -749,7 +750,7 @@ void PassPage::reloadTle() {
     for (const QFileInfo& fi : cached) files << fi.absoluteFilePath();
     for (const QString& f : tleFiles_)
         if (!files.contains(f)) files << f;
-    tleLabel_->setText(QStringLiteral("Reading TLEs…"));
+    tleLabel_->setText(nadir::tr_("Reading TLEs…"));
     QPointer<PassPage> self(this);
     QThread* t = QThread::create([self, gen, files] {
         auto entries = std::make_shared<std::vector<TleEntry>>();
@@ -758,7 +759,7 @@ void PassPage::reloadTle() {
         for (const QString& f : files) {
             QFile file(f);
             if (!file.open(QIODevice::ReadOnly)) {
-                report << QStringLiteral("%1: cannot open").arg(QFileInfo(f).fileName());
+                report << nadir::tr_("%1: cannot open").arg(QFileInfo(f).fileName());
                 continue;
             }
             int skipped = 0;
@@ -776,7 +777,7 @@ void PassPage::reloadTle() {
                     entries->push_back(e);
                 }
             }
-            report << QStringLiteral("%1: %2 satellites%3").arg(QFileInfo(f).fileName()).arg(list.size())
+            report << nadir::tr_("%1: %2 satellites%3").arg(QFileInfo(f).fileName()).arg(list.size())
                           .arg(skipped ? QStringLiteral(" (%1 sets could not be parsed)").arg(skipped) : QString());
         }
         QMetaObject::invokeMethod(qApp, [self, gen, entries, report] {
@@ -795,7 +796,7 @@ void PassPage::onTleLoaded(int generation, std::shared_ptr<std::vector<TleEntry>
     for (int i = 0; i < int(entries_.size()); ++i) indexByNorad_.insert(entries_[size_t(i)].norad, i);
     trackers_.clear();
     trackers_.resize(entries_.size());
-    tleLabel_->setText(QStringLiteral("TLE: %1 satellites").arg(entries_.size()));
+    tleLabel_->setText(nadir::tr_("TLE: %1 satellites").arg(entries_.size()));
     tleLabel_->setToolTip(report.join(QLatin1Char('\n')));
     rebuildSatelliteList();
     if (followedNorad_ && !indexByNorad_.contains(followedNorad_)) followedNorad_ = 0;
@@ -895,7 +896,7 @@ void PassPage::scheduleCompute() {
 void PassPage::compute() {
     computeDebounce_->stop();
     if (!stationSet_) {
-        resultLabel_->setText(QStringLiteral("Enter the station's latitude and longitude on the Settings page to compute passes."));
+        resultLabel_->setText(nadir::tr_("Enter the station's latitude and longitude on the Settings page to compute passes."));
         return;
     }
     std::vector<TleEntry> sats = checkedEntries();
@@ -904,7 +905,7 @@ void PassPage::compute() {
         running_.reset();
         passes_.clear();
         fillTable();
-        resultLabel_->setText(QStringLiteral("Tick satellites on the left and the passes are computed automatically."));
+        resultLabel_->setText(nadir::tr_("Tick satellites on the left and the passes are computed automatically."));
         computeBtn_->setEnabled(true);
         cancelBtn_->setEnabled(false);
         progress_->setRange(0, 1);
@@ -926,10 +927,10 @@ void PassPage::compute() {
 
     progress_->setRange(0, int(job->sats.size()));
     progress_->setValue(0);
-    progress_->setFormat(QStringLiteral("%v / %m satellites"));
+    progress_->setFormat(nadir::tr_("%v / %m satellites"));
     computeBtn_->setEnabled(false);
     cancelBtn_->setEnabled(true);
-    resultLabel_->setText(QStringLiteral("Computing passes of %1 satellites over %2 days…").arg(job->sats.size()).arg(job->opt.days));
+    resultLabel_->setText(nadir::tr_("Computing passes of %1 satellites over %2 days…").arg(job->sats.size()).arg(job->opt.days));
     progressTimer_->start();
 
     // Leave one core to the decoder when it is running. The worker holds its own reference to the
@@ -955,7 +956,7 @@ void PassPage::onComputeFinished(std::shared_ptr<Job> job) {
     cancelBtn_->setEnabled(false);
     progress_->setValue(progress_->maximum());
     if (job->cancel) {
-        resultLabel_->setText(QStringLiteral("Cancelled"));
+        resultLabel_->setText(nadir::tr_("Cancelled"));
         return;
     }
     passes_ = std::move(job->result);
@@ -999,9 +1000,9 @@ void PassPage::fillTable() {
         };
         QTableWidgetItem* nameItem = cell(0, QString::fromStdString(p.name), false);
         nameItem->setData(Qt::UserRole, i);
-        nameItem->setToolTip(QStringLiteral("NORAD %1").arg(p.norad));
+        nameItem->setToolTip(nadir::tr_("NORAD %1").arg(p.norad));
         if (p.alwaysUp) {
-            cell(1, QStringLiteral("Always up"));
+            cell(1, nadir::tr_("Always up"));
             cell(2, QString());
         } else {
             cell(1, p.startsBeforeWindow ? QStringLiteral("(already up)") : timeText(p.aos));
@@ -1020,18 +1021,18 @@ void PassPage::fillTable() {
             cell(7, QStringLiteral("%1° %2").arg(p.losAzDeg, 0, 'f', 0).arg(compass(p.losAzDeg)));
         }
         cell(8, p.alwaysUp ? QStringLiteral("—") : durationText(p.los - p.aos));
-        cell(9, p.visible ? QStringLiteral("Visual") : QString(), false);
+        cell(9, p.visible ? nadir::tr_("Visual") : QString(), false);
         if (p.norad == keepNorad && std::fabs(p.aos - keepAos) < 1.0) selectRow = rows;
         if (nextRow < 0 && p.norad == followedNorad_ && p.los >= now) nextRow = rows;
         ++rows;
     }
     if (passes_.empty())
-        resultLabel_->setText(running_ ? resultLabel_->text() : QStringLiteral("No passes (or not computed yet)"));
+        resultLabel_->setText(running_ ? resultLabel_->text() : nadir::tr_("No passes (or not computed yet)"));
     else
-        resultLabel_->setText(QStringLiteral("%1 passes%2   times in %3   window %4 → %5")
+        resultLabel_->setText(nadir::tr_("%1 passes%2   times in %3   window %4 → %5")
                                   .arg(total)
                                   .arg(total > kMaxRows ? QStringLiteral(" (first %1 shown)").arg(kMaxRows) : QString())
-                                  .arg(utc_->isChecked() ? QStringLiteral(" UTC") : QStringLiteral("local time"))
+                                  .arg(utc_->isChecked() ? nadir::tr_(" UTC") : nadir::tr_("local time"))
                                   .arg(timeText(windowStart_), timeText(windowEnd_)));
     const int row = selectRow >= 0 ? selectRow : nextRow;
     if (row >= 0) {
@@ -1091,8 +1092,8 @@ void PassPage::liveTick() {
 
     Tracker* ft = followedNorad_ ? trackerFor(followedNorad_) : nullptr;
     if (!ft) {
-        liveTitle_->setText(QStringLiteral("Not tracking"));
-        liveInfo_->setText(QStringLiteral("<span style='color:#9a9ea5'>Tick satellites, then double-click one in the list or click a row of the pass table to track it.</span>"));
+        liveTitle_->setText(nadir::tr_("Not tracking"));
+        liveInfo_->setText(nadir::tr_("<span style='color:#9a9ea5'>Tick satellites, then double-click one in the list or click a row of the pass table to track it.</span>"));
         map_->setTrack({});
         return;
     }
@@ -1112,50 +1113,50 @@ void PassPage::liveTick() {
     }
 
     const Look l = ft->look(station_, now, true);
-    liveTitle_->setText(QStringLiteral("%1  ·  NORAD %2").arg(QString::fromStdString(ft->tle().name)).arg(ft->tle().norad));
+    liveTitle_->setText(nadir::tr_("%1  ·  NORAD %2").arg(QString::fromStdString(ft->tle().name)).arg(ft->tle().norad));
     if (!l.ok) {
-        liveInfo_->setText(QStringLiteral("<span style='color:#f0594c'>Cannot propagate (TLE too old or the satellite has re-entered)</span>"));
+        liveInfo_->setText(nadir::tr_("<span style='color:#f0594c'>Cannot propagate (TLE too old or the satellite has re-entered)</span>"));
         return;
     }
     const double dop = nadirstation::pass::dopplerHz(freqMHz_->value() * 1e6, l.rangeRateKmS);
     const double ageDays = (now - ft->epochUnix()) / 86400.0;
     auto row = [](const QString& k, const QString& v) {
-        return QStringLiteral("<tr><td style='color:#9a9ea5;padding-right:10px'>%1</td><td>%2</td></tr>").arg(k, v);
+        return nadir::tr_("<tr><td style='color:#9a9ea5;padding-right:10px'>%1</td><td>%2</td></tr>").arg(k, v);
     };
-    QString h = QStringLiteral("<table cellspacing='1'>");
+    QString h = nadir::tr_("<table cellspacing='1'>");
     const QString elColor = l.elDeg >= 0 ? QStringLiteral("#3dc47e") : QStringLiteral("#9a9ea5");
-    h += row(QStringLiteral("Azimuth"), QStringLiteral("%1°　%2").arg(l.azDeg, 0, 'f', 2).arg(compass(l.azDeg)));
-    h += row(QStringLiteral("Elevation"), QStringLiteral("<span style='color:%1'>%2°</span>").arg(elColor).arg(l.elDeg, 0, 'f', 2));
-    h += row(QStringLiteral("Range"), QStringLiteral("%1 km").arg(l.rangeKm, 0, 'f', 1));
-    h += row(QStringLiteral("Range rate"), QStringLiteral("%1 km/s").arg(l.rangeRateKmS, 0, 'f', 3));
-    h += row(QStringLiteral("Doppler"), QStringLiteral("%1%2 Hz").arg(dop >= 0 ? QStringLiteral("+") : QString()).arg(dop, 0, 'f', 0));
-    h += row(QStringLiteral("Sub-point"), latLonText(l.latDeg, l.lonDeg));
-    h += row(QStringLiteral("Altitude"), QStringLiteral("%1 km").arg(l.altKm, 0, 'f', 1));
-    h += row(QStringLiteral("Illumination"), l.sunlit ? QStringLiteral("Sunlit") : QStringLiteral("In shadow"));
-    h += row(QStringLiteral("Sun elevation"), QStringLiteral("%1° (station)").arg(l.sunElDeg, 0, 'f', 1));
-    h += row(QStringLiteral("Period"), QStringLiteral("%1 min").arg(ft->periodMinutes(), 0, 'f', 2));
-    h += row(QStringLiteral("TLE age"), QStringLiteral("<span style='color:%1'>%2 days</span>")
+    h += row(nadir::tr_("Azimuth"), QStringLiteral("%1°　%2").arg(l.azDeg, 0, 'f', 2).arg(compass(l.azDeg)));
+    h += row(nadir::tr_("Elevation"), nadir::tr_("<span style='color:%1'>%2°</span>").arg(elColor).arg(l.elDeg, 0, 'f', 2));
+    h += row(nadir::tr_("Range"), QStringLiteral("%1 km").arg(l.rangeKm, 0, 'f', 1));
+    h += row(nadir::tr_("Range rate"), nadir::tr_("%1 km/s").arg(l.rangeRateKmS, 0, 'f', 3));
+    h += row(nadir::tr_("Doppler"), QStringLiteral("%1%2 Hz").arg(dop >= 0 ? QStringLiteral("+") : QString()).arg(dop, 0, 'f', 0));
+    h += row(nadir::tr_("Sub-point"), latLonText(l.latDeg, l.lonDeg));
+    h += row(nadir::tr_("Altitude"), QStringLiteral("%1 km").arg(l.altKm, 0, 'f', 1));
+    h += row(nadir::tr_("Illumination"), l.sunlit ? nadir::tr_("Sunlit") : nadir::tr_("In shadow"));
+    h += row(nadir::tr_("Sun elevation"), nadir::tr_("%1° (station)").arg(l.sunElDeg, 0, 'f', 1));
+    h += row(nadir::tr_("Period"), nadir::tr_("%1 min").arg(ft->periodMinutes(), 0, 'f', 2));
+    h += row(nadir::tr_("TLE age"), nadir::tr_("<span style='color:%1'>%2 days</span>")
                                              .arg(std::fabs(ageDays) > 14 ? QStringLiteral("#e05d5d") : QStringLiteral("#d6d8db"))
                                              .arg(ageDays, 0, 'f', 1));
-    h += row(QStringLiteral("TLE epoch"), QStringLiteral("%1 UTC").arg(
-             QDateTime::fromMSecsSinceEpoch(qint64(ft->epochUnix() * 1000.0)).toUTC().toString(QStringLiteral("yyyy-MM-dd HH:mm"))));
-    h += row(QStringLiteral("TLE source"), QString::fromStdString(ft->tle().source).toHtmlEscaped());
+    h += row(nadir::tr_("TLE epoch"), nadir::tr_("%1 UTC").arg(
+             QDateTime::fromMSecsSinceEpoch(qint64(ft->epochUnix() * 1000.0)).toUTC().toString(nadir::tr_("yyyy-MM-dd HH:mm"))));
+    h += row(nadir::tr_("TLE source"), QString::fromStdString(ft->tle().source).toHtmlEscaped());
     // Current or next pass of the followed satellite.
     for (const Pass& p : passes_) {
         if (p.norad != followedNorad_ || p.los < now) continue;
         if (p.alwaysUp)
-            h += row(QStringLiteral("Pass"), QStringLiteral("Above the horizon for the whole prediction window"));
+            h += row(nadir::tr_("Pass"), nadir::tr_("Above the horizon for the whole prediction window"));
         else if (p.aos <= now)
-            h += row(QStringLiteral("In pass"), QStringLiteral("LOS in %1, max %2°").arg(durationText(p.los - now)).arg(p.maxElDeg, 0, 'f', 1));
+            h += row(nadir::tr_("In pass"), nadir::tr_("LOS in %1, max %2°").arg(durationText(p.los - now)).arg(p.maxElDeg, 0, 'f', 1));
         else
-            h += row(QStringLiteral("Next pass"), QStringLiteral("in %1 (%2), max %3°")
+            h += row(nadir::tr_("Next pass"), nadir::tr_("in %1 (%2), max %3°")
                                                     .arg(durationText(p.aos - now), timeText(p.aos))
                                                     .arg(p.maxElDeg, 0, 'f', 1));
         break;
     }
     h += QStringLiteral("</table>");
     if (std::fabs(ageDays) > 14)
-        h += QStringLiteral("<div style='color:#f0594c;margin-top:4px'>The TLE is more than two weeks old and the position error grows; update the TLE file.</div>");
+        h += nadir::tr_("<div style='color:#f0594c;margin-top:4px'>The TLE is more than two weeks old and the position error grows; update the TLE file.</div>");
     liveInfo_->setText(h);
 }
 
@@ -1175,33 +1176,33 @@ void PassPage::updateTleOnline(bool force) {
     triedFallback_ = false;
     auto request = [this](const QString& url, const QString& kind, const QString& target) { startDownload(url, kind, target); };
 
-    const QStringList groups = appSettings().value(QStringLiteral("passes/onlineGroups"), kDefaultGroups).toStringList();
+    const QStringList groups = appSettings().value(nadir::tr_("passes/onlineGroups"), kDefaultGroups).toStringList();
     for (const QString& g : groups) {
         const QString file = QDir(tleCacheDir()).filePath(g + QStringLiteral(".txt"));
         if (!force && fresh(file)) { ++downloadsSkipped_; continue; }
-        request(QStringLiteral("https://celestrak.org/NORAD/elements/gp.php?GROUP=%1&FORMAT=tle").arg(g),
+        request(nadir::tr_("https://celestrak.org/NORAD/elements/gp.php?GROUP=%1&FORMAT=tle").arg(g),
                 QStringLiteral("group"), file);
     }
     if (force || !fresh(writableFy2Tle())) {
         for (int id : kFy2Norad)
-            request(QStringLiteral("https://celestrak.org/NORAD/elements/gp.php?CATNR=%1&FORMAT=tle").arg(id),
+            request(nadir::tr_("https://celestrak.org/NORAD/elements/gp.php?CATNR=%1&FORMAT=tle").arg(id),
                     QStringLiteral("fy2"), QString());
     } else {
         ++downloadsSkipped_;
     }
 
     if (downloadsPending_ == 0) {
-        onlineLabel_->setText(QStringLiteral("TLEs were updated less than two hours ago; not downloading"));
+        onlineLabel_->setText(nadir::tr_("TLEs were updated less than two hours ago; not downloading"));
         return;
     }
     updateBtn_->setEnabled(false);
-    onlineLabel_->setText(QStringLiteral("Updating TLEs online…"));
+    onlineLabel_->setText(nadir::tr_("Updating TLEs online…"));
 }
 
 void PassPage::startDownload(const QString& url, const QString& kind, const QString& target) {
     QNetworkRequest req{QUrl(url)};
     req.setTransferTimeout(kind == QStringLiteral("satnogs") ? 60000 : 20000);
-    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("NadirStation (TLE update)"));
+    req.setHeader(QNetworkRequest::UserAgentHeader, nadir::tr_("NadirStation (TLE update)"));
     QNetworkReply* r = net_->get(req);
     r->setProperty("kind", kind);
     r->setProperty("target", target);
@@ -1242,10 +1243,10 @@ void PassPage::onDownloadFinished(QNetworkReply* r) {
                             if (e.norad == id) fy2Fresh_.push_back(e);
                 QSaveFile f(r->property("target").toString());
                 if (f.open(QIODevice::WriteOnly) && f.write(tleText(list)) >= 0 && f.commit()) ok = true;
-                else downloadError_ = QStringLiteral("Cannot write %1").arg(QDir::toNativeSeparators(f.fileName()));
+                else downloadError_ = nadir::tr_("Cannot write %1").arg(QDir::toNativeSeparators(f.fileName()));
             }
         } else {
-            downloadError_ = QStringLiteral("%1 did not return TLEs: %2").arg(r->url().host(), QString::fromUtf8(data.left(100)).trimmed());
+            downloadError_ = nadir::tr_("%1 did not return TLEs: %2").arg(r->url().host(), QString::fromUtf8(data.left(100)).trimmed());
         }
     } else {
         downloadError_ = QStringLiteral("%1：%2").arg(r->url().host(), r->errorString());
@@ -1261,7 +1262,7 @@ void PassPage::finishOnlineUpdate() {
         triedFallback_ = true;
         const QString firstError = downloadError_;
         downloadsFailed_ = 0;
-        onlineLabel_->setText(QStringLiteral("Celestrak unreachable (%1); downloading from SatNOGS…").arg(firstError.left(60)));
+        onlineLabel_->setText(nadir::tr_("Celestrak unreachable (%1); downloading from SatNOGS…").arg(firstError.left(60)));
         startDownload(QStringLiteral("https://db.satnogs.org/api/tle/?format=json"), QStringLiteral("satnogs"),
                       QDir(tleCacheDir()).filePath(QStringLiteral("satnogs.txt")));
         downloadError_ = firstError;
@@ -1282,19 +1283,19 @@ void PassPage::finishOnlineUpdate() {
         QDir().mkpath(QFileInfo(writableFy2Tle()).absolutePath());
         QSaveFile f(writableFy2Tle());
         if (!(f.open(QIODevice::WriteOnly) && f.write(tleText(merged)) >= 0 && f.commit()))
-            downloadError_ = QStringLiteral("Cannot write %1").arg(QDir::toNativeSeparators(writableFy2Tle()));
+            downloadError_ = nadir::tr_("Cannot write %1").arg(QDir::toNativeSeparators(writableFy2Tle()));
     }
-    const QString when = QDateTime::currentDateTime().toString(QStringLiteral("HH:mm"));
+    const QString when = QDateTime::currentDateTime().toString(nadir::tr_("HH:mm"));
     if (downloadsOk_ == 0) {
-        onlineLabel_->setText(QStringLiteral("%1 online update failed, using the local TLEs: %2").arg(when, downloadError_.left(120)));
+        onlineLabel_->setText(nadir::tr_("%1 online update failed, using the local TLEs: %2").arg(when, downloadError_.left(120)));
         onlineLabel_->setWordWrap(true);
         onlineLabel_->setToolTip(downloadError_);
         return;
     }
-    onlineLabel_->setText(QStringLiteral("%1 TLEs updated online: %2 succeeded%3")
+    onlineLabel_->setText(nadir::tr_("%1 TLEs updated online: %2 succeeded%3")
                               .arg(when)
                               .arg(downloadsOk_)
-                              .arg(downloadsFailed_ ? QStringLiteral(", %1 failed").arg(downloadsFailed_) : QString()));
+                              .arg(downloadsFailed_ ? nadir::tr_(", %1 failed").arg(downloadsFailed_) : QString()));
     onlineLabel_->setToolTip(downloadError_);
     reloadTle();
 }

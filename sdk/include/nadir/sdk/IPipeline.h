@@ -1,3 +1,4 @@
+// Part of NADIR Station, distributed under the GNU AGPL v3.0. See LICENSE.
 #pragma once
 // A complete receive chain for one downlink: demodulation, frame sync, FEC, products.
 //

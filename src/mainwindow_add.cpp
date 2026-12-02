@@ -1,4 +1,5 @@
 // The Additional data page: LRIT additional-data files, grouped by service and type.
+#include <nadir/core/I18n.h>
 #include <QTimeZone>
 #include "mainwindow.h"
 #include "datapaths.h"
@@ -31,7 +32,7 @@ AddName parseAddName(const QString& fileName) {
     n.type = m.captured(1).toUpper();
     n.sequence = m.captured(2);
     n.segment = m.captured(5);
-    n.disseminated = QDateTime::fromString(m.captured(3) + m.captured(4), QStringLiteral("yyyyMMddHHmmss"));
+    n.disseminated = QDateTime::fromString(m.captured(3) + m.captured(4), nadir::tr_("yyyyMMddHHmmss"));
     n.disseminated.setTimeZone(QTimeZone::utc());
     return n;
 }
@@ -43,45 +44,45 @@ enum class AddService { Text, Sea, Goci, Unidentified };
 // products (the specification lists no other service). A file without an ADD_ name is not guessed.
 AddService addServiceOf(const QString& type) {
     if (type.isEmpty()) return AddService::Unidentified;
-    if (type == QStringLiteral("ANT")) return AddService::Text;
-    if (type.startsWith(QStringLiteral("GOCI"))) return AddService::Goci;
+    if (type == nadir::tr_("ANT")) return AddService::Text;
+    if (type.startsWith(nadir::tr_("GOCI"))) return AddService::Goci;
     return AddService::Sea;
 }
 
 QString addServiceTitle(AddService s) {
     switch (s) {
-        case AddService::Text: return QStringLiteral("Alphanumeric text");
-        case AddService::Sea: return QStringLiteral("Sea information / weather charts");
-        case AddService::Goci: return QStringLiteral("GOCI-II");
-        default: return QStringLiteral("Unidentified");
+        case AddService::Text: return nadir::tr_("Alphanumeric text");
+        case AddService::Sea: return nadir::tr_("Sea information / weather charts");
+        case AddService::Goci: return nadir::tr_("GOCI-II");
+        default: return nadir::tr_("Unidentified");
     }
 }
 
 QString addServiceNote(AddService s) {
     switch (s) {
-        case AddService::Text: return QStringLiteral("ANT: operation information, observation and dissemination schedules");
-        case AddService::Sea: return QStringLiteral("Sea surface information, weather charts, sea weather text (every named type other than ANT / GOCI)");
-        case AddService::Goci: return QStringLiteral("Ocean colour data from GK-2B");
-        default: return QStringLiteral("No ADD_ file name: the type cannot be read from the transmission");
+        case AddService::Text: return nadir::tr_("ANT: operation information, observation and dissemination schedules");
+        case AddService::Sea: return nadir::tr_("Sea surface information, weather charts, sea weather text (every named type other than ANT / GOCI)");
+        case AddService::Goci: return nadir::tr_("Ocean colour data from GK-2B");
+        default: return nadir::tr_("No ADD_ file name: the type cannot be read from the transmission");
     }
 }
 
 QString recordTypeName(int type) {
     switch (type) {
-        case 0: return QStringLiteral("Primary header");
-        case 1: return QStringLiteral("Image structure");
-        case 2: return QStringLiteral("Image navigation");
-        case 3: return QStringLiteral("Image data function");
-        case 4: return QStringLiteral("Annotation");
-        case 5: return QStringLiteral("Time stamp");
-        case 6: return QStringLiteral("Ancillary text");
-        case 7: return QStringLiteral("Key header");
-        case 128: return QStringLiteral("Image segment identification");
-        case 129: return QStringLiteral("Encryption key message header");
-        case 130: return QStringLiteral("Image compensation information");
-        case 131: return QStringLiteral("Image observation time");
-        case 132: return QStringLiteral("Image quality information");
-        default: return QStringLiteral("Record type %1").arg(type);
+        case 0: return nadir::tr_("Primary header");
+        case 1: return nadir::tr_("Image structure");
+        case 2: return nadir::tr_("Image navigation");
+        case 3: return nadir::tr_("Image data function");
+        case 4: return nadir::tr_("Annotation");
+        case 5: return nadir::tr_("Time stamp");
+        case 6: return nadir::tr_("Ancillary text");
+        case 7: return nadir::tr_("Key header");
+        case 128: return nadir::tr_("Image segment identification");
+        case 129: return nadir::tr_("Encryption key message header");
+        case 130: return nadir::tr_("Image compensation information");
+        case 131: return nadir::tr_("Image observation time");
+        case 132: return nadir::tr_("Image quality information");
+        default: return nadir::tr_("Record type %1").arg(type);
     }
 }
 
@@ -114,16 +115,16 @@ AddFilePair addFilePair(const QString& path) {
 
 QString contentFormat(const QString& contentPath, const std::vector<std::uint8_t>& bytes) {
     const QString lower = contentPath.toLower();
-    if (lower.endsWith(QStringLiteral(".txt"))) return QStringLiteral("Text");
-    if (lower.endsWith(QStringLiteral(".gif"))) return QStringLiteral("GIF");
-    if (lower.endsWith(QStringLiteral(".png"))) return QStringLiteral("PNG");
-    if (lower.endsWith(QStringLiteral(".jpg"))) return QStringLiteral("JPEG");
+    if (lower.endsWith(QStringLiteral(".txt"))) return nadir::tr_("Text");
+    if (lower.endsWith(QStringLiteral(".gif"))) return nadir::tr_("GIF");
+    if (lower.endsWith(QStringLiteral(".png"))) return nadir::tr_("PNG");
+    if (lower.endsWith(QStringLiteral(".jpg"))) return nadir::tr_("JPEG");
     if (bytes.size() >= 4) {
-        if (bytes[0] == 'G' && bytes[1] == 'I' && bytes[2] == 'F') return QStringLiteral("GIF");
-        if (bytes[0] == 0x89 && bytes[1] == 'P' && bytes[2] == 'N' && bytes[3] == 'G') return QStringLiteral("PNG");
-        if (bytes[0] == 0xFF && bytes[1] == 0xD8) return QStringLiteral("JPEG");
+        if (bytes[0] == 'G' && bytes[1] == 'I' && bytes[2] == 'F') return nadir::tr_("GIF");
+        if (bytes[0] == 0x89 && bytes[1] == 'P' && bytes[2] == 'N' && bytes[3] == 'G') return nadir::tr_("PNG");
+        if (bytes[0] == 0xFF && bytes[1] == 0xD8) return nadir::tr_("JPEG");
     }
-    return QStringLiteral("Binary");
+    return nadir::tr_("Binary");
 }
 
 QString formatSize(qint64 bytes) {
@@ -161,22 +162,22 @@ QWidget* MainWindow::makeAddPage() {
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(8);
 
-    Card leftCard = card(QStringLiteral("Additional data files"));
+    Card leftCard = card(nadir::tr_("Additional data files"));
     auto* left = leftCard.frame;
     auto* ll = leftCard.body;
     auto* dirRow = new QHBoxLayout;
     addDirEdit_ = new QLineEdit;
-    addDirEdit_->setPlaceholderText(QStringLiteral("Folder to search"));
+    addDirEdit_->setPlaceholderText(nadir::tr_("Folder to search"));
     dirRow->addWidget(addDirEdit_, 1);
-    addBrowse_ = new QPushButton(QStringLiteral("Browse…"));
+    addBrowse_ = new QPushButton(nadir::tr_("Browse…"));
     dirRow->addWidget(addBrowse_);
-    addRefresh_ = new QPushButton(QStringLiteral("Rescan"));
+    addRefresh_ = new QPushButton(nadir::tr_("Rescan"));
     dirRow->addWidget(addRefresh_);
     ll->addLayout(dirRow);
 
     addFileTree_ = new QTreeWidget;
     addFileTree_->setColumnCount(2);
-    addFileTree_->setHeaderLabels({QStringLiteral("Service / type / file"), QStringLiteral("Data field")});
+    addFileTree_->setHeaderLabels({nadir::tr_("Service / type / file"), nadir::tr_("Data field")});
     addFileTree_->setRootIsDecorated(true);
     addFileTree_->setUniformRowHeights(true);
     addFileTree_->header()->setStretchLastSection(false);
@@ -193,7 +194,7 @@ QWidget* MainWindow::makeAddPage() {
     Card rightCard = card();
     auto* right = rightCard.frame;
     auto* rl = rightCard.body;
-    addSummary_ = new QLabel(QStringLiteral("Select a file to read its additional data."));
+    addSummary_ = new QLabel(nadir::tr_("Select a file to read its additional data."));
     addSummary_->setWordWrap(true);
     addSummary_->setObjectName(QStringLiteral("CardTitle"));
     rl->addWidget(addSummary_);
@@ -202,14 +203,14 @@ QWidget* MainWindow::makeAddPage() {
     auto* dataBox = new QWidget;
     auto* dl = new QVBoxLayout(dataBox);
     dl->setContentsMargins(0, 0, 0, 0);
-    auto* dataTitle = new QLabel(QStringLiteral("Data field"));
+    auto* dataTitle = new QLabel(nadir::tr_("Data field"));
     dataTitle->setObjectName(QStringLiteral("SectionTitle"));
     dl->addWidget(dataTitle);
     addContent_ = new QPlainTextEdit;
     addContent_->setReadOnly(true);
     addContent_->setLineWrapMode(QPlainTextEdit::NoWrap);
     addContent_->setObjectName(QStringLiteral("LogView"));
-    addContent_->setPlaceholderText(QStringLiteral("Select a file to read the additional data it carries."));
+    addContent_->setPlaceholderText(nadir::tr_("Select a file to read the additional data it carries."));
     dl->addWidget(addContent_, 1);
     addContentImage_ = new ImageView;
     addContentImage_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
@@ -220,19 +221,19 @@ QWidget* MainWindow::makeAddPage() {
     auto* structBox = new QWidget;
     auto* sl = new QVBoxLayout(structBox);
     sl->setContentsMargins(0, 0, 0, 0);
-    auto* structTitle = new QLabel(QStringLiteral("File structure"));
+    auto* structTitle = new QLabel(nadir::tr_("File structure"));
     structTitle->setObjectName(QStringLiteral("SectionTitle"));
     sl->addWidget(structTitle);
     addStructure_ = new QTreeWidget;
     addStructure_->setColumnCount(2);
-    addStructure_->setHeaderLabels({QStringLiteral("Field"), QStringLiteral("Value")});
+    addStructure_->setHeaderLabels({nadir::tr_("Field"), nadir::tr_("Value")});
     addStructure_->setRootIsDecorated(true);
     addStructure_->header()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     addStructure_->header()->setStretchLastSection(true);
     sl->addWidget(addStructure_, 1);
     split->addWidget(structBox);
     split->setHandleWidth(10);
-    split->setStyleSheet(QStringLiteral("QSplitter::handle { background: transparent; }"));
+    split->setStyleSheet(nadir::tr_("QSplitter::handle { background: transparent; }"));
     split->setStretchFactor(0, 3);
     split->setStretchFactor(1, 2);
     rl->addWidget(split, 1);
@@ -243,7 +244,7 @@ QWidget* MainWindow::makeAddPage() {
         const QString start = addDirEdit_ ? addDirEdit_->text()
                                           : (decoder_ ? decoder_->outputRoot() : QString());
         const QString chosen = QFileDialog::getExistingDirectory(
-            this, QStringLiteral("Folder to search for additional data"), start);
+            this, nadir::tr_("Folder to search for additional data"), start);
         if (!chosen.isEmpty()) {
             addDirEdit_->setText(QDir::toNativeSeparators(chosen));
             refreshAddFiles();
@@ -288,7 +289,7 @@ void MainWindow::refreshAddFiles() {
         // GK-2A imagery, which share these suffixes.
         const QString rel = QDir::fromNativeSeparators(root.relativeFilePath(it.filePath()));
         const QStringList parts = rel.split(QLatin1Char('/'));
-        const int addAt = parts.indexOf(QStringLiteral("ADD"));
+        const int addAt = parts.indexOf(nadir::tr_("ADD"));
         if (addAt < 0) continue;
         const AddFilePair pair = addFilePair(it.filePath());
         const QString key = !pair.lrit.isEmpty() ? pair.lrit : pair.content;
@@ -313,7 +314,7 @@ void MainWindow::refreshAddFiles() {
         const auto service = static_cast<AddService>(s.key());
         int count = 0;
         for (const auto& list : s.value()) count += list.size();
-        auto* serviceItem = new QTreeWidgetItem(addFileTree_, {addServiceTitle(service), QStringLiteral("%1 file(s)").arg(count)});
+        auto* serviceItem = new QTreeWidgetItem(addFileTree_, {addServiceTitle(service), nadir::tr_("%1 file(s)").arg(count)});
         serviceItem->setToolTip(0, addServiceNote(service));
         QFont bold = serviceItem->font(0);
         bold.setBold(true);
@@ -331,11 +332,11 @@ void MainWindow::refreshAddFiles() {
             for (const Entry& e : list) {
                 QString label;
                 if (e.name.ok)
-                    label = QStringLiteral("#%1  %2  seg %3").arg(e.name.sequence,
-                        e.name.disseminated.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss")), e.name.segment);
+                    label = nadir::tr_("#%1  %2  seg %3").arg(e.name.sequence,
+                        e.name.disseminated.toString(nadir::tr_("yyyy-MM-dd HH:mm:ss")), e.name.segment);
                 else
                     label = QFileInfo(e.key).fileName();
-                const QString fmt = e.content.isEmpty() ? QStringLiteral("raw only")
+                const QString fmt = e.content.isEmpty() ? nadir::tr_("raw only")
                                                         : contentFormat(e.content, {});
                 auto* item = new QTreeWidgetItem(typeItem, {label, QStringLiteral("%1 · %2").arg(fmt, formatSize(e.dataBytes))});
                 item->setData(0, Qt::UserRole, e.key);
@@ -397,8 +398,8 @@ void MainWindow::showAddFile(const QString& path) {
     } else if (headerValid) {
         field = nadirstation::gk2a::lritDataField(raw);
     }
-    const QString format = field.printable ? QStringLiteral("Text") : contentFormat(pair.content, field.bytes);
-    field.looksLikeImage = format == QStringLiteral("GIF") || format == QStringLiteral("PNG") || format == QStringLiteral("JPEG");
+    const QString format = field.printable ? nadir::tr_("Text") : contentFormat(pair.content, field.bytes);
+    field.looksLikeImage = format == nadir::tr_("GIF") || format == nadir::tr_("PNG") || format == nadir::tr_("JPEG");
 
     // ---- data field view
     QString shape;
@@ -406,7 +407,7 @@ void MainWindow::showAddFile(const QString& path) {
         addContent_->setPlainText(QString::fromStdString(field.text));
         addContent_->setVisible(true);
         addContentImage_->setVisible(false);
-        shape = QStringLiteral("%1 lines").arg(QString::fromStdString(field.text).count(QLatin1Char('\n')) + 1);
+        shape = nadir::tr_("%1 lines").arg(QString::fromStdString(field.text).count(QLatin1Char('\n')) + 1);
     } else if (field.looksLikeImage) {
         QImage chart;
         if (chart.loadFromData(field.bytes.data(), static_cast<int>(field.bytes.size()))) {
@@ -414,9 +415,9 @@ void MainWindow::showAddFile(const QString& path) {
             addContentImage_->fitImage();
             addContentImage_->setVisible(true);
             addContent_->setVisible(false);
-            shape = QStringLiteral("%1 × %2 px · wheel to zoom, drag to pan, double-click to fit").arg(chart.width()).arg(chart.height());
+            shape = nadir::tr_("%1 × %2 px · wheel to zoom, drag to pan, double-click to fit").arg(chart.width()).arg(chart.height());
         } else {
-            addContent_->setPlainText(QStringLiteral("The %1 data field could not be decoded (%2 bytes).").arg(format).arg(field.bytes.size()));
+            addContent_->setPlainText(nadir::tr_("The %1 data field could not be decoded (%2 bytes).").arg(format).arg(field.bytes.size()));
             addContent_->setVisible(true);
             addContentImage_->setVisible(false);
         }
@@ -427,7 +428,7 @@ void MainWindow::showAddFile(const QString& path) {
             hex += (i % 16 == 15) ? QStringLiteral("\n") : QStringLiteral(" ");
         }
         addContent_->setPlainText(field.bytes.empty()
-            ? QStringLiteral("No data field.")
+            ? nadir::tr_("No data field.")
             : QStringLiteral("Binary data field, %1 bytes. First bytes:\n\n%2").arg(field.bytes.size()).arg(hex));
         addContent_->setVisible(true);
         addContentImage_->setVisible(false);
@@ -439,7 +440,7 @@ void MainWindow::showAddFile(const QString& path) {
     head << addServiceTitle(service);
     if (name.ok) {
         head << name.type << QStringLiteral("#%1").arg(name.sequence)
-             << name.disseminated.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss 'UTC'"));
+             << name.disseminated.toString(nadir::tr_("yyyy-MM-dd HH:mm:ss 'UTC'"));
     } else {
         head << QFileInfo(key).fileName();
     }
@@ -447,34 +448,34 @@ void MainWindow::showAddFile(const QString& path) {
     addSummary_->setText(head.join(QStringLiteral("  ·  ")) + (shape.isEmpty() ? QString() : QStringLiteral("\n") + shape));
 
     // ---- file structure: name fields, header records, data field
-    auto* nameSec = structureSection(addStructure_, QStringLiteral("File name"));
-    structureField(nameSec, QStringLiteral("Name"), QFileInfo(key).fileName());
+    auto* nameSec = structureSection(addStructure_, nadir::tr_("File name"));
+    structureField(nameSec, nadir::tr_("Name"), QFileInfo(key).fileName());
     if (name.ok) {
-        structureField(nameSec, QStringLiteral("File type"), QStringLiteral("ADD_ (additional data)"));
-        structureField(nameSec, QStringLiteral("Data type"), name.type);
-        structureField(nameSec, QStringLiteral("Service"), addServiceTitle(service));
-        structureField(nameSec, QStringLiteral("Sequence No."), name.sequence);
-        structureField(nameSec, QStringLiteral("Dissemination time"), name.disseminated.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss 'UTC'")));
-        structureField(nameSec, QStringLiteral("Segment No."), name.segment);
+        structureField(nameSec, nadir::tr_("File type"), nadir::tr_("ADD_ (additional data)"));
+        structureField(nameSec, nadir::tr_("Data type"), name.type);
+        structureField(nameSec, nadir::tr_("Service"), addServiceTitle(service));
+        structureField(nameSec, nadir::tr_("Sequence No."), name.sequence);
+        structureField(nameSec, nadir::tr_("Dissemination time"), name.disseminated.toString(nadir::tr_("yyyy-MM-dd HH:mm:ss 'UTC'")));
+        structureField(nameSec, nadir::tr_("Segment No."), name.segment);
     } else {
-        structureField(nameSec, QStringLiteral("Form"), QStringLiteral("not ADD_<type>_<seq>_<date>_<time>_<seg>.lrit"));
+        structureField(nameSec, nadir::tr_("Form"), QStringLiteral("not ADD_<type>_<seq>_<date>_<time>_<seg>.lrit"));
     }
 
     if (pair.lrit.isEmpty()) {
-        structureSection(addStructure_, QStringLiteral("Header records"), QStringLiteral("transmission (.lrit) not kept"));
+        structureSection(addStructure_, nadir::tr_("Header records"), QStringLiteral("transmission (.lrit) not kept"));
     } else if (!headerValid) {
-        structureSection(addStructure_, QStringLiteral("Header records"),
-                         QStringLiteral("no valid primary header: damaged in reception or not an LRIT file"));
+        structureSection(addStructure_, nadir::tr_("Header records"),
+                         nadir::tr_("no valid primary header: damaged in reception or not an LRIT file"));
     } else {
         const std::uint64_t dataBits = add.dataFieldLength;
         const qint64 received = static_cast<qint64>(raw.size()) - static_cast<qint64>(add.totalHeaderLength);
-        auto* prim = structureSection(addStructure_, QStringLiteral("Primary header (type 0)"));
-        structureField(prim, QStringLiteral("File type code"),
+        auto* prim = structureSection(addStructure_, nadir::tr_("Primary header (type 0)"));
+        structureField(prim, nadir::tr_("File type code"),
                        QStringLiteral("%1 — %2").arg(add.fileTypeCode).arg(QString::fromStdString(add.kind)));
-        structureField(prim, QStringLiteral("Total header length"), QStringLiteral("%1 B").arg(add.totalHeaderLength));
-        structureField(prim, QStringLiteral("Data field length"),
-                       QStringLiteral("%1 bits = %2 B").arg(dataBits).arg(dataBits / 8));
-        structureField(prim, QStringLiteral("Received after header"),
+        structureField(prim, nadir::tr_("Total header length"), QStringLiteral("%1 B").arg(add.totalHeaderLength));
+        structureField(prim, nadir::tr_("Data field length"),
+                       nadir::tr_("%1 bits = %2 B").arg(dataBits).arg(dataBits / 8));
+        structureField(prim, nadir::tr_("Received after header"),
                        QStringLiteral("%1 B%2").arg(received)
                            .arg(received == static_cast<qint64>(dataBits / 8) ? QStringLiteral(" (complete)")
                                                                               : QStringLiteral(" (differs from announced length)")));
@@ -482,22 +483,22 @@ void MainWindow::showAddFile(const QString& path) {
             const auto& rec = add.records[r];
             if (rec.type == 0) continue;
             const std::size_t body = static_cast<std::size_t>(rec.offset) + 3;
-            auto* sec = structureSection(addStructure_, QStringLiteral("%1 (type %2)").arg(recordTypeName(rec.type)).arg(rec.type));
-            structureField(sec, QStringLiteral("Record length"), QStringLiteral("%1 B").arg(rec.recordLength));
+            auto* sec = structureSection(addStructure_, nadir::tr_("%1 (type %2)").arg(recordTypeName(rec.type)).arg(rec.type));
+            structureField(sec, nadir::tr_("Record length"), QStringLiteral("%1 B").arg(rec.recordLength));
             if (rec.type == 4) {
-                structureField(sec, QStringLiteral("Text"), QString::fromStdString(rec.text).trimmed());
+                structureField(sec, nadir::tr_("Text"), QString::fromStdString(rec.text).trimmed());
             } else if (rec.type == 5 && rec.recordLength >= 10) {
                 // CCSDS day-segmented time: P-field, 2-byte day count from 1958-01-01, 4-byte ms of day.
                 const int day = (raw[body + 1] << 8) | raw[body + 2];
                 const qint64 ms = beU32(raw, body + 3);
                 const QDateTime t = QDateTime(QDate(1958, 1, 1), QTime(0, 0), QTimeZone::utc()).addDays(day).addMSecs(ms);
-                structureField(sec, QStringLiteral("Time (CCSDS CDS)"), t.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss.zzz 'UTC'")));
+                structureField(sec, nadir::tr_("Time (CCSDS CDS)"), t.toString(nadir::tr_("yyyy-MM-dd HH:mm:ss.zzz 'UTC'")));
             } else if (rec.type == 7 && rec.recordLength >= 7) {
                 const std::uint32_t keyIndex = beU32(raw, body);
-                structureField(sec, QStringLiteral("Key index"),
-                               keyIndex == 0 ? QStringLiteral("0 — not encrypted") : QStringLiteral("%1 — encrypted").arg(keyIndex));
+                structureField(sec, nadir::tr_("Key index"),
+                               keyIndex == 0 ? nadir::tr_("0 — not encrypted") : nadir::tr_("%1 — encrypted").arg(keyIndex));
             } else if (rec.textual) {
-                structureField(sec, QStringLiteral("Text"), QString::fromStdString(rec.text).trimmed());
+                structureField(sec, nadir::tr_("Text"), QString::fromStdString(rec.text).trimmed());
             }
             for (const auto& kv : add.pairs)
                 if (kv.recordIndex == static_cast<int>(r))
@@ -505,12 +506,12 @@ void MainWindow::showAddFile(const QString& path) {
         }
     }
 
-    auto* dataSec = structureSection(addStructure_, QStringLiteral("Data field"));
-    if (headerValid) structureField(dataSec, QStringLiteral("Offset in file"), QStringLiteral("%1 B").arg(add.totalHeaderLength));
-    structureField(dataSec, QStringLiteral("Format"), format);
-    structureField(dataSec, QStringLiteral("Size"), QStringLiteral("%1 B").arg(field.bytes.size()));
-    structureField(dataSec, QStringLiteral("Read from"),
-                   pair.content.isEmpty() ? QStringLiteral("the transmission, after its header records")
+    auto* dataSec = structureSection(addStructure_, nadir::tr_("Data field"));
+    if (headerValid) structureField(dataSec, nadir::tr_("Offset in file"), QStringLiteral("%1 B").arg(add.totalHeaderLength));
+    structureField(dataSec, nadir::tr_("Format"), format);
+    structureField(dataSec, nadir::tr_("Size"), QStringLiteral("%1 B").arg(field.bytes.size()));
+    structureField(dataSec, nadir::tr_("Read from"),
+                   pair.content.isEmpty() ? nadir::tr_("the transmission, after its header records")
                                           : QFileInfo(pair.content).fileName());
 }
 
@@ -530,13 +531,13 @@ void MainWindow::showAddFileByName(const QString& path) {
         const QString b = QDir::fromNativeSeparators((*it)->data(0, Qt::UserRole + 1).toString());
         if (!a.isEmpty() && (a == wanted || b == wanted)) {
             addFileTree_->setCurrentItem(*it);
-            nadirstation::log::write(QStringLiteral("GUI --add-file: chose '%1'").arg(a));
+            nadirstation::log::write(nadir::tr_("GUI --add-file: chose '%1'").arg(a));
             nadirstation::log::flush();
             return;
         }
     }
     // Not in the list: the folder field may be pointing elsewhere, so read it directly.
-    nadirstation::log::write(QStringLiteral("GUI --add-file: '%1' is not in the list; reading it anyway").arg(path));
+    nadirstation::log::write(nadir::tr_("GUI --add-file: '%1' is not in the list; reading it anyway").arg(path));
     nadirstation::log::flush();
     showAddFile(path);
 }

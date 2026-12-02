@@ -1,3 +1,4 @@
+#include <nadir/core/I18n.h>
 #include "globeview.h"
 
 #include "nowcast.h"
@@ -209,9 +210,9 @@ bool GlobeView::loadObservation(const QString& folder, const QString& productFil
         subSolarPoint(static_cast<double>(utc.toSecsSinceEpoch()), &scene_.sunLatDeg, &scene_.sunLonDeg);
         scene_.sunKnown = true;
         observationTime_ = static_cast<double>(utc.toSecsSinceEpoch());
-        observationLabel_ = QStringLiteral("GK-2A %1 UTC").arg(utc.toString(QStringLiteral("yyyy-MM-dd HH:mm")));
+        observationLabel_ = nadir::tr_("GK-2A %1 UTC").arg(utc.toString(nadir::tr_("yyyy-MM-dd HH:mm")));
     } else {
-        observationLabel_ = QStringLiteral("GK-2A %1").arg(QFileInfo(folder).fileName());
+        observationLabel_ = nadir::tr_("GK-2A %1").arg(QFileInfo(folder).fileName());
     }
     observedLabel_ = observationLabel_;
     frameStep_ = 1;
@@ -382,11 +383,11 @@ void GlobeView::drawOverlays(QPainter& p) {
     QFont f = font();
     f.setPointSizeF(9.5);
     p.setFont(f);
-    const QString what = observationLabel_.isEmpty() ? QStringLiteral("No GK-2A observation loaded (relief map only)") : observationLabel_;
+    const QString what = observationLabel_.isEmpty() ? nadir::tr_("No GK-2A observation loaded (relief map only)") : observationLabel_;
     p.drawText(QRectF(12, height() - 46, width() - 24, 18), Qt::AlignLeft | Qt::AlignVCenter, what);
     p.setPen(QColor(140, 148, 160));
     p.drawText(QRectF(12, height() - 26, width() - 24, 18), Qt::AlignLeft | Qt::AlignVCenter,
-               QStringLiteral("Drag to rotate · wheel to zoom (about the cursor) · right-click to query a point · double-click to reset · zoom %1×").arg(view_.zoom, 0, 'f', 1));
+               nadir::tr_("Drag to rotate · wheel to zoom (about the cursor) · right-click to query a point · double-click to reset · zoom %1×").arg(view_.zoom, 0, 'f', 1));
 }
 
 void GlobeView::resizeEvent(QResizeEvent*) {
@@ -474,7 +475,7 @@ void GlobeView::updateHover(const QPointF& pos) {
         .arg(std::fabs(lat), 0, 'f', 2).arg(lat >= 0 ? QStringLiteral("N") : QStringLiteral("S"))
         .arg(std::fabs(lon), 0, 'f', 2).arg(lon >= 0 ? QStringLiteral("E") : QStringLiteral("W"));
     const double k = tbbAt(scene_, lat, lon);
-    if (std::isfinite(k)) text += QStringLiteral("  ·  brightness temperature %1 K (%2 °C)").arg(k, 0, 'f', 1).arg(k - 273.15, 0, 'f', 1);
+    if (std::isfinite(k)) text += nadir::tr_("  ·  brightness temperature %1 K (%2 °C)").arg(k, 0, 'f', 1).arg(k - 273.15, 0, 'f', 1);
     emit hoverText(text);
 }
 
@@ -499,30 +500,30 @@ GlobePage::GlobePage(QWidget* parent) : QWidget(parent) {
     auto* dirRow = new QHBoxLayout;
     dirRow->setSpacing(8);
     dirEdit_ = new QLineEdit;
-    dirEdit_->setPlaceholderText(QStringLiteral("Folder to scan for GK-2A images"));
-    browse_ = new QPushButton(QStringLiteral("Browse…"));
-    dirRow->addWidget(new QLabel(QStringLiteral("Folder")));
+    dirEdit_->setPlaceholderText(nadir::tr_("Folder to scan for GK-2A images"));
+    browse_ = new QPushButton(nadir::tr_("Browse…"));
+    dirRow->addWidget(new QLabel(nadir::tr_("Folder")));
     dirRow->addWidget(dirEdit_, 1);
     dirRow->addWidget(browse_);
     auto* bar = new QHBoxLayout;
     bar->setSpacing(8);
     lead_ = new QComboBox;
-    lead_->addItem(QStringLiteral("Observed"), 0);
-    lead_->addItem(QStringLiteral("AI nowcast +10 min"), 1);
-    lead_->addItem(QStringLiteral("AI nowcast +20 min"), 2);
-    lead_->addItem(QStringLiteral("AI nowcast +30 min"), 3);
-    lead_->addItem(QStringLiteral("AI nowcast +60 min"), 6);
-    lead_->setToolTip(QStringLiteral("Extrapolates cloud-top brightness temperature from this observation and the one 10 minutes earlier: block-matching winds + advection + a small neural-network correction trained on this station's data (runs offline)"));
-    grid_ = new QCheckBox(QStringLiteral("Graticule"));
+    lead_->addItem(nadir::tr_("Observed"), 0);
+    lead_->addItem(nadir::tr_("AI nowcast +10 min"), 1);
+    lead_->addItem(nadir::tr_("AI nowcast +20 min"), 2);
+    lead_->addItem(nadir::tr_("AI nowcast +30 min"), 3);
+    lead_->addItem(nadir::tr_("AI nowcast +60 min"), 6);
+    lead_->setToolTip(nadir::tr_("Extrapolates cloud-top brightness temperature from this observation and the one 10 minutes earlier: block-matching winds + advection + a small neural-network correction trained on this station's data (runs offline)"));
+    grid_ = new QCheckBox(nadir::tr_("Graticule"));
     grid_->setChecked(true);
-    satellites_ = new QCheckBox(QStringLiteral("Geostationary satellites"));
+    satellites_ = new QCheckBox(nadir::tr_("Geostationary satellites"));
     satellites_->setChecked(true);
-    night_ = new QCheckBox(QStringLiteral("Day / night"));
+    night_ = new QCheckBox(nadir::tr_("Day / night"));
     night_->setChecked(true);
-    refresh_ = new QPushButton(QStringLiteral("Rescan"));
+    refresh_ = new QPushButton(nadir::tr_("Rescan"));
     dirRow->addWidget(refresh_);
     root->addLayout(dirRow);
-    exportButton_ = new QPushButton(QStringLiteral("Export image…"));
+    exportButton_ = new QPushButton(nadir::tr_("Export image…"));
     bar->addWidget(lead_);
     bar->addSpacing(8);
     bar->addWidget(grid_);
@@ -542,7 +543,7 @@ GlobePage::GlobePage(QWidget* parent) : QWidget(parent) {
     list_->setColumnCount(1);
     list_->setMinimumWidth(250);
     list_->setMaximumWidth(330);
-    list_->setToolTip(QStringLiteral("GK-2A images found, grouped by observation time (UTC); click one to show it on the globe"));
+    list_->setToolTip(nadir::tr_("GK-2A images found, grouped by observation time (UTC); click one to show it on the globe"));
     listInfo_ = new QLabel;
     listInfo_->setWordWrap(true);
     listInfo_->setStyleSheet(QStringLiteral("color:#6e737a;"));
@@ -556,7 +557,7 @@ GlobePage::GlobePage(QWidget* parent) : QWidget(parent) {
     auto* foot = new QHBoxLayout;
     hover_ = new QLabel;
     hover_->setStyleSheet(QStringLiteral("color:#cfd6e0;"));
-    note_ = new QLabel(QStringLiteral("Outside GK-2A's view only the base map is shown; the disk edge fades out between 68° and 83° satellite zenith angle."));
+    note_ = new QLabel(nadir::tr_("Outside GK-2A's view only the base map is shown; the disk edge fades out between 68° and 83° satellite zenith angle."));
     note_->setStyleSheet(QStringLiteral("color:#6e737a;"));
     foot->addWidget(hover_, 1);
     foot->addWidget(note_);
@@ -580,12 +581,12 @@ GlobePage::GlobePage(QWidget* parent) : QWidget(parent) {
     qLon_->setSuffix(QStringLiteral(" °E"));
     {
         QSettings settings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-        qLat_->setValue(settings.value(QStringLiteral("globe/queryLat"), 39.9).toDouble());
-        qLon_->setValue(settings.value(QStringLiteral("globe/queryLon"), 116.4).toDouble());
+        qLat_->setValue(settings.value(nadir::tr_("globe/queryLat"), 39.9).toDouble());
+        qLon_->setValue(settings.value(nadir::tr_("globe/queryLon"), 116.4).toDouble());
     }
-    qRun_ = new QPushButton(QStringLiteral("Query"));
-    qClear_ = new QPushButton(QStringLiteral("Clear"));
-    qBox->addWidget(new QLabel(QStringLiteral("Query point  lat")));
+    qRun_ = new QPushButton(nadir::tr_("Query"));
+    qClear_ = new QPushButton(nadir::tr_("Clear"));
+    qBox->addWidget(new QLabel(nadir::tr_("Query point  lat")));
     qBox->addWidget(qLat_);
     qBox->addWidget(new QLabel(QStringLiteral("lon")));
     qBox->addWidget(qLon_);
@@ -633,13 +634,13 @@ GlobePage::GlobePage(QWidget* parent) : QWidget(parent) {
     connect(refresh_, &QPushButton::clicked, this, &GlobePage::refreshObservationsAsync);
     connect(dirEdit_, &QLineEdit::returnPressed, this, &GlobePage::refreshObservationsAsync);
     connect(browse_, &QPushButton::clicked, this, [this] {
-        const QString chosen = QFileDialog::getExistingDirectory(this, QStringLiteral("Folder with GK-2A observations"), folder());
+        const QString chosen = QFileDialog::getExistingDirectory(this, nadir::tr_("Folder with GK-2A observations"), folder());
         if (chosen.isEmpty()) return;
         dirEdit_->setText(QDir::toNativeSeparators(chosen));
         refreshObservationsAsync();
     });
     connect(exportButton_, &QPushButton::clicked, this, [this] {
-        const QString path = QFileDialog::getSaveFileName(this, QStringLiteral("Export globe view"),
+        const QString path = QFileDialog::getSaveFileName(this, nadir::tr_("Export globe view"),
             QDir(dataRoot_).filePath(QStringLiteral("globe_view.png")), QStringLiteral("PNG (*.png)"));
         if (!path.isEmpty()) view_->grabView().save(path, "PNG");
     });
@@ -668,7 +669,7 @@ void GlobePage::setDataRoot(const QString& root) {
     // Like the ADD page: the folder starts at the output root, and a folder the operator chose stays.
     if (dirEdit_ && dirEdit_->text().trimmed().isEmpty()) {
         QSettings settings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-        const QString saved = settings.value(QStringLiteral("paths/globeFolder")).toString();
+        const QString saved = settings.value(nadir::tr_("paths/globeFolder")).toString();
         dirEdit_->setText(QDir::toNativeSeparators(saved.isEmpty() ? root : saved));
     }
 }
@@ -699,8 +700,8 @@ GlobePage::ScanResult GlobePage::scanObservations(const QString& root) {
         QFile f(path);
         if (f.size() > 4 * 1024 * 1024 || !f.open(QIODevice::ReadOnly)) continue;
         const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
-        if (o.value(QStringLiteral("satellite")).toString() != QStringLiteral("GK-2A") &&
-            !o.value(QStringLiteral("format")).toString().startsWith(QStringLiteral("GK2A-")))
+        if (o.value(QStringLiteral("satellite")).toString() != nadir::tr_("GK-2A") &&
+            !o.value(QStringLiteral("format")).toString().startsWith(nadir::tr_("GK2A-")))
             continue;
         ++r.jsonFiles;
         const QString dir = QDir::cleanPath(QFileInfo(path).absolutePath());
@@ -732,12 +733,12 @@ void GlobePage::applyScan(const ScanResult& scan) {
             Image im;
             im.folder = dir;
             im.enhanced = enhanced;
-            im.label = enhanced ? QStringLiteral("True-colour base + enhanced cloud tops") : QStringLiteral("True-colour base + cloud");
+            im.label = enhanced ? nadir::tr_("True-colour base + enhanced cloud tops") : nadir::tr_("True-colour base + cloud");
             im.fromJson = scan.jsonFolders.contains(dir);
             images_.push_back(im);
         }
     }
-    listInfo_->setText(QStringLiteral("%1 GK-2A observations; %2 JSON manifests read (%3 observations have one).")
+    listInfo_->setText(nadir::tr_("%1 GK-2A observations; %2 JSON manifests read (%3 observations have one).")
                            .arg(scan.folders.size()).arg(scan.jsonFiles).arg(scan.jsonFolders.size()));
 }
 
@@ -749,11 +750,11 @@ void GlobePage::refreshObservationsAsync() {
     if (scanning_) return;
     scanning_ = true;
     if (!busy_) busy_ = new BusyOverlay(this);
-    busy_->start(QStringLiteral("Reading observations and the relief map…"));
+    busy_->start(nadir::tr_("Reading observations and the relief map…"));
     const QString root = folder();
     {
         QSettings settings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-        settings.setValue(QStringLiteral("paths/globeFolder"), root);
+        settings.setValue(nadir::tr_("paths/globeFolder"), root);
     }
     const bool haveCurrent = current_ >= 0 && current_ < static_cast<int>(images_.size());
     const QString keep = haveCurrent ? images_[static_cast<std::size_t>(current_)].folder : QString();
@@ -795,7 +796,7 @@ void GlobePage::refreshObservations() {
     const QString root = folder();
     {
         QSettings settings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-        settings.setValue(QStringLiteral("paths/globeFolder"), root);
+        settings.setValue(nadir::tr_("paths/globeFolder"), root);
     }
     scanFolder(root);
     fillList(keepFolder, keepEnhanced);
@@ -813,7 +814,7 @@ void GlobePage::fillList(const QString& keepFolder, bool keepEnhanced) {
         if (!group || im.folder != groupFolder) {
             groupFolder = im.folder;
             const QDateTime t = folderTime(im.folder);
-            group = new QTreeWidgetItem(list_, {t.isValid() ? t.toString(QStringLiteral("yyyy-MM-dd HH:mm 'UTC'"))
+            group = new QTreeWidgetItem(list_, {t.isValid() ? t.toString(nadir::tr_("yyyy-MM-dd HH:mm 'UTC'"))
                                                             : QFileInfo(im.folder).fileName()});
             group->setData(0, Qt::UserRole, -1);
             group->setToolTip(0, QDir::toNativeSeparators(im.folder));
@@ -875,11 +876,11 @@ void GlobePage::loadSelected() {
     currentFolder_ = im.folder;
     view_->setLayer(im.enhanced ? Layer::EnhancedTops : Layer::TrueColour);
     if (!view_->loadObservation(im.folder, QString()))
-        note_->setText(QStringLiteral("Cannot read %1").arg(QDir::toNativeSeparators(QDir(im.folder).filePath(QStringLiteral("GK2A_IR_0p01K.png")))));
+        note_->setText(nadir::tr_("Cannot read %1").arg(QDir::toNativeSeparators(QDir(im.folder).filePath(QStringLiteral("GK2A_IR_0p01K.png")))));
     else
         note_->setText(im.enhanced
-            ? QStringLiteral("Enhanced cloud tops: tops colder than 240 K are coloured by temperature (light blue 240 · blue 230 · green 220 · yellow 210 · red 200 · magenta 190 · white ≤180 K); colder means stronger convection.")
-            : QStringLiteral("Outside GK-2A's view only the base map is shown; the disk edge fades out between 68° and 83° satellite zenith angle."));
+            ? nadir::tr_("Enhanced cloud tops: tops colder than 240 K are coloured by temperature (light blue 240 · blue 230 · green 220 · yellow 210 · red 200 · magenta 190 · white ≤180 K); colder means stronger convection.")
+            : nadir::tr_("Outside GK-2A's view only the base map is shown; the disk edge fades out between 68° and 83° satellite zenith angle."));
     applyLead();
     if (queryActive_) runQuery();
 }
@@ -924,10 +925,10 @@ void GlobePage::applyLead() {
     if (forecastFolder_ == folder && static_cast<int>(forecastSteps_.size()) >= steps) {
         const double t = view_->observationTime() + steps * 600.0;
         const QString valid = view_->observationTime() > 0.0
-            ? QDateTime::fromSecsSinceEpoch(static_cast<qint64>(t), QTimeZone::utc()).toString(QStringLiteral("yyyy-MM-dd HH:mm"))
+            ? QDateTime::fromSecsSinceEpoch(static_cast<qint64>(t), QTimeZone::utc()).toString(nadir::tr_("yyyy-MM-dd HH:mm"))
             : QStringLiteral("?");
         view_->showTbb(forecastSteps_[static_cast<std::size_t>(steps - 1)], t,
-                       QStringLiteral("AI nowcast +%1 min · valid %2 UTC (from %3 and %4)")
+                       nadir::tr_("AI nowcast +%1 min · valid %2 UTC (from %3 and %4)")
                            .arg(steps * 10).arg(valid, QFileInfo(forecastPrevious_).fileName().left(13),
                                                 QFileInfo(folder).fileName().left(13)));
         aiNote_->setText(QStringLiteral(
@@ -949,14 +950,14 @@ void GlobePage::startForecast() {
     forecastSteps_.clear();
     if (prev.isEmpty()) {
         forecastRunning_ = false;
-        aiNote_->setText(QStringLiteral("No GK-2A observation from 10 minutes earlier (8–12 min) was found, so cloud motion cannot be estimated and there is no nowcast. Receive two or more images in a row."));
+        aiNote_->setText(nadir::tr_("No GK-2A observation from 10 minutes earlier (8–12 min) was found, so cloud motion cannot be estimated and there is no nowcast. Receive two or more images in a row."));
         return;
     }
     QImage prevImage(QDir(prev).filePath(QStringLiteral("GK2A_IR_0p01K.png")));
     prevImage = prevImage.convertToFormat(QImage::Format_Grayscale16);
     const nadirstation::globe::Grey16& now = view_->observedTbb();
     if (prevImage.isNull() || prevImage.width() != now.width || prevImage.height() != now.height || now.width != now.height) {
-        aiNote_->setText(QStringLiteral("The observation from 10 minutes earlier has a different size; no nowcast."));
+        aiNote_->setText(nadir::tr_("The observation from 10 minutes earlier has a different size; no nowcast."));
         return;
     }
     std::vector<std::uint16_t> prevRaw(static_cast<std::size_t>(now.width) * now.height);
@@ -969,7 +970,7 @@ void GlobePage::startForecast() {
     const QString modelPath = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("resources/models/nowcast_v1.txt"));
     const int generation = ++forecastGeneration_;
     forecastRunning_ = true;
-    aiNote_->setText(QStringLiteral("Computing the AI nowcast (winds + 6 steps, about 10–20 s)…"));
+    aiNote_->setText(nadir::tr_("Computing the AI nowcast (winds + 6 steps, about 10–20 s)…"));
     QPointer<GlobePage> self(this);
     std::thread([self, generation, prevRaw = std::move(prevRaw), nowRaw = std::move(nowRaw), size, modelPath]() {
         namespace nc = nadirstation::nowcast;
@@ -982,7 +983,7 @@ void GlobePage::startForecast() {
         auto steps = std::make_shared<std::vector<std::vector<std::uint16_t>>>();
         for (const nc::Field& f : out) steps->push_back(nc::toRaw16(f));
         const QString name = model.valid() ? QString::fromStdString(model.name)
-                                           : QStringLiteral("Model not found (%1); advection only").arg(QString::fromStdString(error));
+                                           : nadir::tr_("Model not found (%1); advection only").arg(QString::fromStdString(error));
         QMetaObject::invokeMethod(qApp, [self, generation, steps, name] {
             if (!self || generation != self->forecastGeneration_) return;
             self->forecastSteps_ = std::move(*steps);
@@ -998,12 +999,12 @@ namespace {
 // What an IR10.5 brightness temperature usually means. It is the temperature of whatever radiates
 // at the top -- the ground or sea in clear sky, the cloud top otherwise -- not the air temperature.
 QString reading(double k) {
-    if (!std::isfinite(k)) return QStringLiteral("No data");
-    if (k >= 285.0) return QStringLiteral("Mostly clear: about the land / sea surface temperature");
-    if (k >= 260.0) return QStringLiteral("Low cloud, or a cold surface");
-    if (k >= 235.0) return QStringLiteral("Mid-level cloud");
-    if (k >= 215.0) return QStringLiteral("High cloud / cirrus");
-    return QStringLiteral("Deep convective top (severe convection possible)");
+    if (!std::isfinite(k)) return nadir::tr_("No data");
+    if (k >= 285.0) return nadir::tr_("Mostly clear: about the land / sea surface temperature");
+    if (k >= 260.0) return nadir::tr_("Low cloud, or a cold surface");
+    if (k >= 235.0) return nadir::tr_("Mid-level cloud");
+    if (k >= 215.0) return nadir::tr_("High cloud / cirrus");
+    return nadir::tr_("Deep convective top (severe convection possible)");
 }
 QString kc(double k) {
     return std::isfinite(k) ? QStringLiteral("%1 K（%2 °C）").arg(k, 0, 'f', 1).arg(k - 273.15, 0, 'f', 1) : QStringLiteral("—");
@@ -1026,8 +1027,8 @@ void GlobePage::runQuery() {
     const double lat = qLat_->value(), lon = qLon_->value();
     {
         QSettings settings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-        settings.setValue(QStringLiteral("globe/queryLat"), lat);
-        settings.setValue(QStringLiteral("globe/queryLon"), lon);
+        settings.setValue(nadir::tr_("globe/queryLat"), lat);
+        settings.setValue(nadir::tr_("globe/queryLon"), lon);
     }
     view_->setMarker(true, lat, lon);
     qResult_->show();
@@ -1037,8 +1038,8 @@ void GlobePage::runQuery() {
     auto when = [&](double t) {
         if (t <= 0.0) return QStringLiteral("?");
         const QDateTime utc = QDateTime::fromSecsSinceEpoch(static_cast<qint64>(t), QTimeZone::utc());
-        return QStringLiteral("%1 UTC (Beijing %2)").arg(utc.toString(QStringLiteral("MM-dd HH:mm")),
-                                                    utc.addSecs(8 * 3600).toString(QStringLiteral("HH:mm")));
+        return nadir::tr_("%1 UTC (Beijing %2)").arg(utc.toString(nadir::tr_("MM-dd HH:mm")),
+                                                    utc.addSecs(8 * 3600).toString(nadir::tr_("HH:mm")));
     };
     double c, r, edge;
     if (obs.empty()) {
@@ -1047,7 +1048,7 @@ void GlobePage::runQuery() {
         return;
     }
     if (!nadirstation::globe::diskPixel(disk, lat, lon, &c, &r, &edge)) {
-        qResult_->setText(QStringLiteral("<b>%1°, %2°</b>: outside GK-2A's disk; no data.").arg(lat, 0, 'f', 3).arg(lon, 0, 'f', 3));
+        qResult_->setText(nadir::tr_("<b>%1°, %2°</b>: outside GK-2A's disk; no data.").arg(lat, 0, 'f', 3).arg(lon, 0, 'f', 3));
         return;
     }
     const double zen = std::acos(std::clamp(edge, -1.0, 1.0)) * 180.0 / 3.14159265358979;
@@ -1063,33 +1064,33 @@ void GlobePage::runQuery() {
         nadirstation::globe::Grey16 prev;
         prev.width = obs.width; prev.height = obs.height; prev.data = forecastPrevRaw_;
         kPrev = nadirstation::globe::sampleTbb(prev, disk, lat, lon, 1);
-        row(QStringLiteral("10 min earlier (observed)"), t0 - 600.0, kPrev, QString());
+        row(nadir::tr_("10 min earlier (observed)"), t0 - 600.0, kPrev, QString());
     }
     const double kNow = nadirstation::globe::sampleTbb(obs, disk, lat, lon, 1);
     QString nowNote = reading(kNow);
     if (std::isfinite(kPrev) && std::isfinite(kNow)) {
         const double d = kNow - kPrev;
-        if (d <= -4.0) nowNote += QStringLiteral("; cooled %1 K in 10 min: cloud developing / rising").arg(-d, 0, 'f', 1);
-        else if (d >= 4.0) nowNote += QStringLiteral("; warmed %1 K in 10 min: cloud weakening / moving off").arg(d, 0, 'f', 1);
+        if (d <= -4.0) nowNote += nadir::tr_("; cooled %1 K in 10 min: cloud developing / rising").arg(-d, 0, 'f', 1);
+        else if (d >= 4.0) nowNote += nadir::tr_("; warmed %1 K in 10 min: cloud weakening / moving off").arg(d, 0, 'f', 1);
     }
-    row(QStringLiteral("<b>Current observation</b>"), t0, kNow, nowNote);
+    row(nadir::tr_("<b>Current observation</b>"), t0, kNow, nowNote);
     const bool haveForecast = forecastFolder_ == currentFolder_ && !forecastSteps_.empty();
     if (haveForecast) {
         for (int s : {1, 2, 3, 6}) {
             if (static_cast<int>(forecastSteps_.size()) < s) break;
             nadirstation::globe::Grey16 f;
             f.width = obs.width; f.height = obs.height; f.data = forecastSteps_[static_cast<std::size_t>(s - 1)];
-            row(QStringLiteral("AI nowcast +%1 min").arg(s * 10), t0 + s * 600.0, nadirstation::globe::sampleTbb(f, disk, lat, lon, 1), QString());
+            row(nadir::tr_("AI nowcast +%1 min").arg(s * 10), t0 + s * 600.0, nadirstation::globe::sampleTbb(f, disk, lat, lon, 1), QString());
         }
     }
     QString foot = QStringLiteral("10.5 µm infrared brightness temperature (3×3 pixel mean, about 12 km): the land or sea surface in clear sky, the cloud top under cloud — <b>not the near-surface air temperature</b>."
                                   "Satellite zenith angle %1°%2.").arg(zen, 0, 'f', 1)
-                       .arg(zen > 70.0 ? QStringLiteral(", large: values read colder and blurrier") : QString());
+                       .arg(zen > 70.0 ? nadir::tr_(", large: values read colder and blurrier") : QString());
     if (!haveForecast) {
-        foot += forecastRunning_ ? QStringLiteral(" The AI nowcast is running; +10/+20/+30/+60 min are added when it finishes.")
-                                 : QStringLiteral(" Choose an AI nowcast lead time to get values 10–60 minutes ahead (needs the observation from 10 minutes earlier).");
+        foot += forecastRunning_ ? nadir::tr_(" The AI nowcast is running; +10/+20/+30/+60 min are added when it finishes.")
+                                 : nadir::tr_(" Choose an AI nowcast lead time to get values 10–60 minutes ahead (needs the observation from 10 minutes earlier).");
         if (!forecastRunning_ && !previousFolder(currentFolder_).isEmpty()) startForecast();
     }
-    qResult_->setText(QStringLiteral("<b>%1°, %2°</b><table>%3</table><span style='color:#6e737a'>%4</span>")
+    qResult_->setText(nadir::tr_("<b>%1°, %2°</b><table>%3</table><span style='color:#6e737a'>%4</span>")
                           .arg(lat, 0, 'f', 3).arg(lon, 0, 'f', 3).arg(rows.join(QString()), foot));
 }

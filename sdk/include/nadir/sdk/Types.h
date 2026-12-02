@@ -1,3 +1,4 @@
+// Part of NADIR Station, distributed under the GNU AGPL v3.0. See LICENSE.
 #pragma once
 // Types that cross the plugin boundary.
 //
@@ -17,7 +18,7 @@ namespace nadir::sdk {
 // Bumped whenever a virtual interface in this directory changes in a way that breaks an existing
 // binary. The host refuses a plugin that reports a different number instead of calling through a
 // shifted vtable, which would crash somewhere unrelated several seconds later.
-inline constexpr int kAbiVersion = 1;
+inline constexpr int kAbiVersion = 2;
 
 // One block of baseband: interleaved I/Q as complex<float>, the unit every stage of the receive
 // chain works on. Shared because the capture thread, the ingress queue and the pipeline all hold
@@ -94,6 +95,5 @@ struct SatelliteProfile {
 
 struct ReceiverInfo { QString id, name, note; };
 struct PipelineInfo { QString id, name, note; };
-struct AlgorithmInfo { QString id, name, note; };
 
 }  // namespace nadir::sdk

@@ -2,6 +2,8 @@
 #include "mainwindow.h"
 #include "mainwindow_common.h"
 #include <QHostAddress>
+#include <QMessageBox>
+#include <QProcess>
 #include <nadir/core/I18n.h>
 
 QWidget* MainWindow::makeSettingsPage() {
@@ -10,8 +12,8 @@ QWidget* MainWindow::makeSettingsPage() {
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(10);
 
-    root->addWidget(nadirstation::ui::pageHeader(QStringLiteral("Settings"),
-        QStringLiteral("Receiver, ground station, output folder and station log")));
+    root->addWidget(nadirstation::ui::pageHeader(nadir::tr_("Settings"),
+        nadir::tr_("Receiver, ground station, output folder and station log")));
 
     auto* content = new QHBoxLayout;
     content->setSpacing(14);
@@ -24,7 +26,7 @@ QWidget* MainWindow::makeSettingsPage() {
     // a file next to the executable and switching reloads it in place -- no restart, no rebuild
     // (docs/LANGUAGES.md).
     {
-        auto language = nadirstation::ui::card(QStringLiteral("Language"));
+        auto language = nadirstation::ui::card(nadir::tr_("Language"));
         auto* row = new QWidget;
         nadirstation::ui::Form form(row);
         auto* combo = new QComboBox;
@@ -35,15 +37,25 @@ QWidget* MainWindow::makeSettingsPage() {
         if (current >= 0) combo->setCurrentIndex(current);
         connect(combo, &QComboBox::currentIndexChanged, this, [this, combo](int index) {
             const auto code = combo->itemData(index).toString();
-            if (code.isEmpty()) return;
+            if (code.isEmpty() || code == nadir::I18n::instance().language()) return;
             QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"))
                 .setValue(QStringLiteral("ui/language"), code);
-            nadir::I18n::instance().load(code, nadir::I18n::instance().directory());
-            nadir::I18n::instance().retranslate(this);
+            // Every page is built with its text already translated, which is what keeps the strings
+            // in the source and out of a reflection pass. The price is that a change takes effect on
+            // the next start, so ask rather than leaving the window half in one language.
+            QMessageBox box(this);
+            box.setWindowTitle(nadir::tr_("Interface language"));
+            box.setText(nadir::tr_("The interface language changes when NADIR Station restarts."));
+            auto* restart = box.addButton(nadir::tr_("Restart now"), QMessageBox::AcceptRole);
+            box.addButton(nadir::tr_("Later"), QMessageBox::RejectRole);
+            box.exec();
+            if (box.clickedButton() == restart) {
+                QProcess::startDetached(QCoreApplication::applicationFilePath(), QCoreApplication::arguments().mid(1));
+                QCoreApplication::quit();
+            }
         });
-        form.row(QStringLiteral("Interface language"), combo);
-        auto* note = new QLabel(QStringLiteral("Text lives in lang/*.json; edit the file, or add a "
-                                              "translation, and the interface follows."));
+        form.row(nadir::tr_("Interface language"), combo);
+        auto* note = new QLabel(QStringLiteral("Text lives in lang/*.json; edit the file, or add a translation, and the interface follows."));
         note->setObjectName(QStringLiteral("Note"));
         note->setWordWrap(true);
         language.body->addWidget(row);
@@ -60,20 +72,20 @@ QWidget* MainWindow::makeSettingsPage() {
         auto* chainLayout = new QVBoxLayout(chainFrame);
         chainLayout->setContentsMargins(14, 12, 14, 12);
         chainLayout->setSpacing(6);
-        auto* chainTitle = new QLabel(QStringLiteral("Receive chain"));
+        auto* chainTitle = new QLabel(nadir::tr_("Receive chain"));
         chainTitle->setObjectName(QStringLiteral("CardTitle"));
         chainLayout->addWidget(chainTitle);
         // The text is filled in by applySatelliteSelection, so it follows the chosen spacecraft.
         chainHint_ = new QLabel;
         chainHint_->setWordWrap(true);
         chainHint_->setObjectName(QStringLiteral("Note"));
-        chainHint_->setText(QStringLiteral("Select a satellite to show its receive chain."));
+        chainHint_->setText(nadir::tr_("Select a satellite to show its receive chain."));
         chainLayout->addWidget(chainHint_);
         leftLayout->addWidget(chainFrame);
     }
 
     {
-        auto connection = nadirstation::ui::card(QStringLiteral("PlutoSDR network"));
+        auto connection = nadirstation::ui::card(nadir::tr_("PlutoSDR network"));
         auto* row = new QWidget;
         nadirstation::ui::Form form(row);
         auto* fields = new QWidget;
@@ -82,16 +94,16 @@ QWidget* MainWindow::makeSettingsPage() {
         auto* addressEdit = new QLineEdit(plutoIp_);
         addressEdit->setObjectName(QStringLiteral("PlutoIpAddress"));
         addressEdit->setPlaceholderText(QStringLiteral(NADIRSTATION_DEFAULT_PLUTO_IP));
-        auto* applyAddress = new QPushButton(QStringLiteral("Apply"));
+        auto* applyAddress = new QPushButton(nadir::tr_("Apply"));
         fieldLayout->addWidget(addressEdit, 1);
         fieldLayout->addWidget(applyAddress);
-        form.row(QStringLiteral("Pluto IP address"), fields);
+        form.row(nadir::tr_("Pluto IP address"), fields);
         connection.body->addWidget(row);
         const auto saveAddress = [this, addressEdit] {
             const QString text = addressEdit->text().trimmed();
             QHostAddress address;
             if (!address.setAddress(text)) {
-                statusBar()->showMessage(QStringLiteral("Enter a valid IPv4 or IPv6 address."), 8000);
+                statusBar()->showMessage(nadir::tr_("Enter a valid IPv4 or IPv6 address."), 8000);
                 addressEdit->setFocus();
                 return;
             }
@@ -99,7 +111,7 @@ QWidget* MainWindow::makeSettingsPage() {
             addressEdit->setText(plutoIp_);
             QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"))
                 .setValue(QStringLiteral("pluto/ip"), plutoIp_);
-            statusBar()->showMessage(QStringLiteral("Pluto IP saved. It applies the next time Pluto IP reception starts."), 7000);
+            statusBar()->showMessage(nadir::tr_("Pluto IP saved. It applies the next time Pluto IP reception starts."), 7000);
         };
         connect(applyAddress, &QPushButton::clicked, this, saveAddress);
         connect(addressEdit, &QLineEdit::returnPressed, this, saveAddress);
@@ -116,7 +128,7 @@ QWidget* MainWindow::makeSettingsPage() {
         stationFrame->setObjectName(QStringLiteral("Card"));
         auto* sl = new QVBoxLayout(stationFrame);
         sl->setContentsMargins(14, 12, 14, 12);
-        auto* stTitle = new QLabel(QStringLiteral("Ground station location"));
+        auto* stTitle = new QLabel(nadir::tr_("Ground station location"));
         stTitle->setObjectName(QStringLiteral("CardTitle"));
         sl->addWidget(stTitle);
         auto* grid = new QGridLayout;
@@ -129,39 +141,39 @@ QWidget* MainWindow::makeSettingsPage() {
             sp->setValue(s.value(key, def).toDouble());
             return sp;
         };
-        stationLat_ = makeSpin(-90.0, 90.0, 6, QStringLiteral("°"), QStringLiteral("station/latDeg"), 0.0);
-        stationLon_ = makeSpin(-180.0, 180.0, 6, QStringLiteral("°"), QStringLiteral("station/lonDeg"), 0.0);
-        stationAlt_ = makeSpin(-500.0, 9000.0, 0, QStringLiteral(" m"), QStringLiteral("station/altM"), 0.0);
-        stationHorizon_ = makeSpin(0.0, 30.0, 1, QStringLiteral("°"), QStringLiteral("station/horizonDeg"), 0.0);
-        stationLat_->setToolTip(QStringLiteral("Latitude in decimal degrees, north positive, south negative"));
-        stationLon_->setToolTip(QStringLiteral("Longitude in decimal degrees, east positive, west negative"));
-        stationAlt_->setToolTip(QStringLiteral("Altitude above sea level (metres)"));
-        stationHorizon_->setToolTip(QStringLiteral("Horizon: a satellite counts as visible only above this elevation (raise it if the view is obstructed)"));
-        grid->addWidget(new QLabel(QStringLiteral("Latitude")), 0, 0);
+        stationLat_ = makeSpin(-90.0, 90.0, 6, QStringLiteral("°"), nadir::tr_("station/latDeg"), 0.0);
+        stationLon_ = makeSpin(-180.0, 180.0, 6, QStringLiteral("°"), nadir::tr_("station/lonDeg"), 0.0);
+        stationAlt_ = makeSpin(-500.0, 9000.0, 0, QStringLiteral(" m"), nadir::tr_("station/altM"), 0.0);
+        stationHorizon_ = makeSpin(0.0, 30.0, 1, QStringLiteral("°"), nadir::tr_("station/horizonDeg"), 0.0);
+        stationLat_->setToolTip(nadir::tr_("Latitude in decimal degrees, north positive, south negative"));
+        stationLon_->setToolTip(nadir::tr_("Longitude in decimal degrees, east positive, west negative"));
+        stationAlt_->setToolTip(nadir::tr_("Altitude above sea level (metres)"));
+        stationHorizon_->setToolTip(nadir::tr_("Horizon: a satellite counts as visible only above this elevation (raise it if the view is obstructed)"));
+        grid->addWidget(new QLabel(nadir::tr_("Latitude")), 0, 0);
         grid->addWidget(stationLat_, 0, 1);
-        grid->addWidget(new QLabel(QStringLiteral("Longitude")), 0, 2);
+        grid->addWidget(new QLabel(nadir::tr_("Longitude")), 0, 2);
         grid->addWidget(stationLon_, 0, 3);
-        grid->addWidget(new QLabel(QStringLiteral("Altitude")), 1, 0);
+        grid->addWidget(new QLabel(nadir::tr_("Altitude")), 1, 0);
         grid->addWidget(stationAlt_, 1, 1);
-        grid->addWidget(new QLabel(QStringLiteral("Horizon")), 1, 2);
+        grid->addWidget(new QLabel(nadir::tr_("Horizon")), 1, 2);
         grid->addWidget(stationHorizon_, 1, 3);
         grid->setColumnStretch(1, 1);
         grid->setColumnStretch(3, 1);
         sl->addLayout(grid);
         auto* stHint = new QLabel(s.value(QStringLiteral("station/set"), false).toBool()
-            ? QStringLiteral("Used for orbit prediction on the Passes page. Changes are saved automatically and passes are recalculated in the background.")
-            : QStringLiteral("Not set yet: enter latitude and longitude and the Passes page can calculate passes. Changes are saved automatically."));
+            ? nadir::tr_("Used for orbit prediction on the Passes page. Changes are saved automatically and passes are recalculated in the background.")
+            : nadir::tr_("Not set yet: enter latitude and longitude and the Passes page can calculate passes. Changes are saved automatically."));
         stHint->setWordWrap(true);
         stHint->setObjectName(QStringLiteral("Note"));
         sl->addWidget(stHint);
         auto applyStation = [this, stHint] {
             QSettings st(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-            st.setValue(QStringLiteral("station/latDeg"), stationLat_->value());
-            st.setValue(QStringLiteral("station/lonDeg"), stationLon_->value());
-            st.setValue(QStringLiteral("station/altM"), stationAlt_->value());
-            st.setValue(QStringLiteral("station/horizonDeg"), stationHorizon_->value());
+            st.setValue(nadir::tr_("station/latDeg"), stationLat_->value());
+            st.setValue(nadir::tr_("station/lonDeg"), stationLon_->value());
+            st.setValue(nadir::tr_("station/altM"), stationAlt_->value());
+            st.setValue(nadir::tr_("station/horizonDeg"), stationHorizon_->value());
             st.setValue(QStringLiteral("station/set"), true);
-            stHint->setText(QStringLiteral("Used for orbit prediction on the Passes page. Changes are saved automatically and passes are recalculated in the background."));
+            stHint->setText(nadir::tr_("Used for orbit prediction on the Passes page. Changes are saved automatically and passes are recalculated in the background."));
             if (passPage_)
                 passPage_->setStation(stationLat_->value(), stationLon_->value(), stationAlt_->value(), stationHorizon_->value());
         };
@@ -173,45 +185,45 @@ QWidget* MainWindow::makeSettingsPage() {
     outputFrame->setObjectName(QStringLiteral("Card"));
     auto* outputLayout = new QVBoxLayout(outputFrame);
     outputLayout->setContentsMargins(14, 12, 14, 12);
-    auto* outputTitle = new QLabel(QStringLiteral("Observation output"));
+    auto* outputTitle = new QLabel(nadir::tr_("Observation output"));
     outputTitle->setObjectName(QStringLiteral("CardTitle"));
     outputLayout->addWidget(outputTitle);
     auto* pathRow = new QHBoxLayout;
     outputPathEdit_ = new QLineEdit(outputRootPath_);
-    outputPathEdit_->setPlaceholderText(QStringLiteral("Choose the folder for observation products"));
-    auto* browseButton = new QPushButton(QStringLiteral("Browse…"));
-    auto* applyButton = new QPushButton(QStringLiteral("Apply path"));
-    auto* openFolderButton = new QPushButton(QStringLiteral("Open folder"));
+    outputPathEdit_->setPlaceholderText(nadir::tr_("Choose the folder for observation products"));
+    auto* browseButton = new QPushButton(nadir::tr_("Browse…"));
+    auto* applyButton = new QPushButton(nadir::tr_("Apply path"));
+    auto* openFolderButton = new QPushButton(nadir::tr_("Open folder"));
     pathRow->addWidget(outputPathEdit_, 1);
     pathRow->addWidget(browseButton);
     pathRow->addWidget(applyButton);
     pathRow->addWidget(openFolderButton);
     outputLayout->addLayout(pathRow);
-    auto* pathHint = new QLabel(QStringLiteral("A new path applies from the next observation; existing observation files are not moved."));
+    auto* pathHint = new QLabel(nadir::tr_("A new path applies from the next observation; existing observation files are not moved."));
     pathHint->setObjectName(QStringLiteral("Note"));
     outputLayout->addWidget(pathHint);
-    auto* exportFrames = new QCheckBox(QStringLiteral("Save decoded frames (CADU or native format)"));
+    auto* exportFrames = new QCheckBox(nadir::tr_("Save decoded frames (CADU or native format)"));
     exportFrames->setChecked(QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"))
-                                 .value(QStringLiteral("record/decodedFrames"), false).toBool());
-    exportFrames->setToolTip(QStringLiteral("Writes frame files for the next decode session, alongside observation products."));
+                                 .value(nadir::tr_("record/decodedFrames"), false).toBool());
+    exportFrames->setToolTip(nadir::tr_("Writes frame files for the next decode session, alongside observation products."));
     connect(exportFrames, &QCheckBox::toggled, this, [](bool enabled) {
         QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation")).setValue(QStringLiteral("record/decodedFrames"), enabled);
     });
     outputLayout->addWidget(exportFrames);
     // 3x3 median filter on the finished images. Not remembered: it is on again at every start.
-    auto* medianCheck = new QCheckBox(QStringLiteral("Apply a 3×3 median filter when building images"));
+    auto* medianCheck = new QCheckBox(nadir::tr_("Apply a 3×3 median filter when building images"));
     medianCheck->setChecked(true);
     applyMedianPolicy();
     outputLayout->addWidget(medianCheck);
-    auto* medianHint = new QLabel(QStringLiteral("Suppresses isolated noise pixels and slightly smooths fine texture. On by default at every start; GK-2A never gets the median filter. When off, new products keep the decoded pixels; existing files are unchanged."));
+    auto* medianHint = new QLabel(nadir::tr_("Suppresses isolated noise pixels and slightly smooths fine texture. On by default at every start; GK-2A never gets the median filter. When off, new products keep the decoded pixels; existing files are unchanged."));
     medianHint->setWordWrap(true);
     medianHint->setObjectName(QStringLiteral("Note"));
     outputLayout->addWidget(medianHint);
     connect(medianCheck, &QCheckBox::toggled, this, [this](bool on) {
         medianUser_ = on;
         applyMedianPolicy();
-        statusBar()->showMessage(on ? QStringLiteral("Median filter: on (from the next product)")
-                                    : QStringLiteral("Median filter: off (from the next product, this run only)"), 7000);
+        statusBar()->showMessage(on ? nadir::tr_("Median filter: on (from the next product)")
+                                    : nadir::tr_("Median filter: off (from the next product, this run only)"), 7000);
     });
     leftLayout->addWidget(outputFrame);
 
@@ -220,9 +232,9 @@ QWidget* MainWindow::makeSettingsPage() {
     auto* logLayout = new QVBoxLayout(logFrame);
     logLayout->setContentsMargins(12, 10, 12, 12);
     auto* logHeader = new QHBoxLayout;
-    auto* logTitle = new QLabel(QStringLiteral("Station log"));
+    auto* logTitle = new QLabel(nadir::tr_("Station log"));
     logTitle->setObjectName(QStringLiteral("CardTitle"));
-    auto* logPolicy = new QLabel(QStringLiteral("Refreshes automatically · trimmed beyond 30 MB"));
+    auto* logPolicy = new QLabel(nadir::tr_("Refreshes automatically · trimmed beyond 30 MB"));
     logPolicy->setObjectName(QStringLiteral("Note"));
     logHeader->addWidget(logTitle);
     logHeader->addStretch();
@@ -244,7 +256,7 @@ QWidget* MainWindow::makeSettingsPage() {
         auto* creditLayout = new QVBoxLayout(creditFrame);
         creditLayout->setContentsMargins(14, 12, 14, 12);
         creditLayout->setSpacing(6);
-        auto* creditTitle = new QLabel(QStringLiteral("Attribution & disclaimer"));
+        auto* creditTitle = new QLabel(nadir::tr_("Attribution & disclaimer"));
         creditTitle->setObjectName(QStringLiteral("CardTitle"));
         creditLayout->addWidget(creditTitle);
         // Rich text so the three parts read as sections. Kept in step with THIRD_PARTY_NOTICES.md:
@@ -310,12 +322,12 @@ QWidget* MainWindow::makeSettingsPage() {
         layout->addWidget(value);
         rightLayout->addWidget(frame);
     };
-    makeStatusCard(QStringLiteral("Local time"), localTimeLabel_, QStringLiteral("—"));
-    makeStatusCard(QStringLiteral("UTC"), utcTimeLabel_, QStringLiteral("—"));
-    makeStatusCard(QStringLiteral("Receiver / decoder"), stationSettingsStatus_, QStringLiteral("Ready"));
-    makeStatusCard(QStringLiteral("Satellite"), satelliteSettingsStatus_, QStringLiteral("Not selected"));
-    makeStatusCard(QStringLiteral("Calibration-2"), calibrationSettingsStatus_, QStringLiteral("Waiting for calibration data"));
-    makeStatusCard(QStringLiteral("Output storage"), storageSettingsStatus_, QStringLiteral("—"));
+    makeStatusCard(nadir::tr_("Local time"), localTimeLabel_, QStringLiteral("—"));
+    makeStatusCard(nadir::tr_("UTC"), utcTimeLabel_, QStringLiteral("—"));
+    makeStatusCard(nadir::tr_("Receiver / decoder"), stationSettingsStatus_, nadir::tr_("Ready"));
+    makeStatusCard(nadir::tr_("Satellite"), satelliteSettingsStatus_, nadir::tr_("Not selected"));
+    makeStatusCard(nadir::tr_("Calibration-2"), calibrationSettingsStatus_, nadir::tr_("Waiting for calibration data"));
+    makeStatusCard(nadir::tr_("Output storage"), storageSettingsStatus_, QStringLiteral("—"));
 
     auto* about = new QLabel(QStringLiteral(
         "© AGcov (BI2QYN)\nAll rights reserved\nDeveloper: AGcov (BI2QYN)\n\n"
@@ -328,24 +340,24 @@ QWidget* MainWindow::makeSettingsPage() {
     content->addWidget(right, 3);
 
     connect(browseButton, &QPushButton::clicked, this, [this] {
-        const QString chosen = QFileDialog::getExistingDirectory(this, QStringLiteral("Choose the folder for observation products"),
+        const QString chosen = QFileDialog::getExistingDirectory(this, nadir::tr_("Choose the folder for observation products"),
             outputPathEdit_->text().trimmed());
         if (!chosen.isEmpty()) outputPathEdit_->setText(QDir::toNativeSeparators(chosen));
     });
     connect(applyButton, &QPushButton::clicked, this, [this] {
         const QString path = QDir::cleanPath(QDir::fromNativeSeparators(outputPathEdit_->text().trimmed()));
         if (path.isEmpty() || !QDir().mkpath(path)) {
-            QMessageBox::warning(this, QStringLiteral("Invalid output folder"), QStringLiteral("Cannot create or access the chosen folder; check the path and permissions."));
+            QMessageBox::warning(this, nadir::tr_("Invalid output folder"), nadir::tr_("Cannot create or access the chosen folder; check the path and permissions."));
             return;
         }
         outputRootPath_ = QFileInfo(path).absoluteFilePath();
         outputPathEdit_->setText(QDir::toNativeSeparators(outputRootPath_));
         QSettings settings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-        settings.setValue(QStringLiteral("paths/outputRoot"), outputRootPath_);
+        settings.setValue(nadir::tr_("paths/outputRoot"), outputRootPath_);
         NadirStationDecoder* decoder = decoder_.get();
         const QString appliedPath = outputRootPath_;
         QMetaObject::invokeMethod(decoder, [decoder, appliedPath] { decoder->setOutputRoot(appliedPath); }, Qt::QueuedConnection);
-        statusBar()->showMessage(QStringLiteral("Output folder updated: the new folder is used from the next observation."), 7000);
+        statusBar()->showMessage(nadir::tr_("Output folder updated: the new folder is used from the next observation."), 7000);
         if (globePage_) globePage_->setDataRoot(outputRootPath_);
         if (spaceWeatherPage_) spaceWeatherPage_->setDataRoot(outputRootPath_);
     });
@@ -357,19 +369,19 @@ QWidget* MainWindow::makeSettingsPage() {
     settingsRefreshTimer_->setInterval(1000);
     connect(settingsRefreshTimer_, &QTimer::timeout, this, [this] {
         const QDateTime now = QDateTime::currentDateTime();
-        localTimeLabel_->setText(now.toString(QStringLiteral("yyyy-MM-dd  HH:mm:ss")));
-        utcTimeLabel_->setText(now.toUTC().toString(QStringLiteral("yyyy-MM-dd  HH:mm:ss 'UTC'")));
+        localTimeLabel_->setText(now.toString(nadir::tr_("yyyy-MM-dd  HH:mm:ss")));
+        utcTimeLabel_->setText(now.toUTC().toString(nadir::tr_("yyyy-MM-dd  HH:mm:ss 'UTC'")));
         const bool receiving = (receiver_ && receiver_->isRunning()) || (wavReceiver_ && wavReceiver_->isRunning()) ||
                                (rtlReceiver_ && rtlReceiver_->isRunning()) || (hackrfReceiver_ && hackrfReceiver_->isRunning());
         const bool decoding = decoder_ && decoder_->enabled();
         stationSettingsStatus_->setText(QStringLiteral("RX %1   ·   Decode %2\n%3")
-            .arg(receiving ? QStringLiteral("RUNNING") : QStringLiteral("IDLE"),
-                 decoding ? QStringLiteral("ON") : QStringLiteral("OFF"),
-                 connLabel_ ? connLabel_->text() : QStringLiteral("Pluto status unavailable")));
+            .arg(receiving ? nadir::tr_("RUNNING") : nadir::tr_("IDLE"),
+                 decoding ? QStringLiteral("ON") : nadir::tr_("OFF"),
+                 connLabel_ ? connLabel_->text() : nadir::tr_("Pluto status unavailable")));
         satelliteSettingsStatus_->setText(satelliteSelector_ && satelliteSelector_->currentIndex() > 0
-            ? satelliteSelector_->currentText() : QStringLiteral("Select a target satellite"));
+            ? satelliteSelector_->currentText() : nadir::tr_("Select a target satellite"));
 
-        QString calibration = QStringLiteral("No observation yet");
+        QString calibration = nadir::tr_("No observation yet");
         QDir outputDir(outputRootPath_);
         const QFileInfoList sessions = outputDir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Time);
         for (const QFileInfo& session : sessions) {
@@ -385,8 +397,8 @@ QWidget* MainWindow::makeSettingsPage() {
             const int received = cal.value(QStringLiteral("groups_received")).toInt();
             const int expected = cal.value(QStringLiteral("groups_expected")).toInt(25);
             calibration = cal.value(QStringLiteral("ready")).toBool()
-                ? QStringLiteral("Ready · %1/%2 groups").arg(received).arg(expected)
-                : QStringLiteral("Collecting · %1/%2 groups").arg(received).arg(expected);
+                ? nadir::tr_("Ready · %1/%2 groups").arg(received).arg(expected)
+                : nadir::tr_("Collecting · %1/%2 groups").arg(received).arg(expected);
             break;
         }
         calibrationSettingsStatus_->setText(calibration);
