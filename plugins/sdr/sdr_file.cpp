@@ -19,7 +19,8 @@ public:
     int abiVersion() const override { return nadir::sdk::kAbiVersion; }
 
     QList<nadir::sdk::ReceiverInfo> receivers() const override {
-        return {{QStringLiteral("file"), QStringLiteral("File input"), QStringLiteral("WAV or raw I/Q recording (cs16, cs8, cu8)")}};
+        return {{QStringLiteral("file"), NADIR_TEXT("File input"),
+             NADIR_TEXT("WAV or raw I/Q recording (cs16, cs8, cu8)")}};
     }
 
     nadir::sdk::IReceiver* createReceiver(const QString& id) override {

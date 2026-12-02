@@ -8,7 +8,7 @@
 //
 // Usage: NadirStation_GK2ATest
 
-#include "../src/gk2adecoder.h"
+#include "gk2adecoder.h"
 
 #include <cstdint>
 #include <iostream>

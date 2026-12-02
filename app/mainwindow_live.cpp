@@ -86,7 +86,7 @@ QWidget* MainWindow::makeControlPanel() {
     sourceForm.row(nadir::tr_("Input"), inputSource_);
     dcBlocking_ = new QCheckBox(nadir::tr_("DC blocking"));
     dcBlocking_->setChecked(QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"))
-                                .value(nadir::tr_("rx/dcBlocking"), false).toBool());
+                                .value(QStringLiteral("rx/dcBlocking"), false).toBool());
     dcBlocking_->setToolTip(nadir::tr_("Removes the narrow DC spike from live or recorded IQ. Applies when reception starts."));
     connect(dcBlocking_, &QCheckBox::toggled, this, [](bool enabled) {
         QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation")).setValue(QStringLiteral("rx/dcBlocking"), enabled);
@@ -171,8 +171,7 @@ QWidget* MainWindow::makeControlPanel() {
     wavLay->setSpacing(6);
     wavPath_ = new QLineEdit;
     wavPath_->setPlaceholderText(nadir::tr_("WAV, or raw I/Q .cs16 / .cs8 / .cu8…"));
-    wavPath_->setToolTip(QStringLiteral(
-        "WAV: 2-channel 16-bit PCM; the sample rate is read from the header.\n"
+    wavPath_->setToolTip(nadir::tr_("WAV: 2-channel 16-bit PCM; the sample rate is read from the header.\n"
         "Raw I/Q: .cs16 (int16), .cs8 (int8), .cu8 (uint8, rtl_sdr), I/Q interleaved. The sample rate is taken from, in order:\n"
         "the rate field of a .txt with the same name -> a number with a unit in the file name (e.g. 2500000SPS, 2.5MSPS) -> the Sample rate below."));
     wavBrowse_ = new QPushButton(QStringLiteral("…"));
@@ -215,7 +214,7 @@ QWidget* MainWindow::makeControlPanel() {
     freqShift_->setSingleStep(50.0);
     freqShift_->setSuffix(nadir::tr_(" kHz"));
     freqShift_->setValue(QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation")).value(QStringLiteral("rx/frequencyShiftKHz"), 0.0).toDouble());
-    freqShift_->setToolTip(QStringLiteral("Decoder frequency shift: the receiver is tuned this far from the centre frequency and the "
+    freqShift_->setToolTip(nadir::tr_("Decoder frequency shift: the receiver is tuned this far from the centre frequency and the "
                                           "signal is moved back in software, so the DC spike lands beside the signal instead of on it. "
                                           "Choose more than half the signal's width and less than half the sample rate minus half the "
                                           "signal's width (for example 400 kHz for FY-2 S-VISSR at 2.5 MS/s). Applies on the next Start; "
@@ -229,7 +228,7 @@ QWidget* MainWindow::makeControlPanel() {
     gain_->setRange(-30, 73);
     gain_->setValue(35);
     gain_->setSuffix(" dB");
-    gain_->setToolTip(QStringLiteral("Takes effect at once while receiving; remembered per satellite and input source.\n"
+    gain_->setToolTip(nadir::tr_("Takes effect at once while receiving; remembered per satellite and input source.\n"
                                      "The PlutoSDR's AD9361 tops out near 71 dB around 1.7 GHz: a higher value is limited to what the board accepts."));
     tuneForm.row(nadir::tr_("Gain"), gain_);
     // Applied at once while the Pluto runs, and remembered per satellite and input source, so the
@@ -239,7 +238,7 @@ QWidget* MainWindow::makeControlPanel() {
         const int sat = satelliteSelector_ ? satelliteSelector_->currentData().toInt() : 0;
         if (sat > 0) {
             QSettings s(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-            s.setValue(nadir::tr_("rx/gainDb/%1/%2").arg(inputSource_ ? inputSource_->currentIndex() : 0).arg(sat), v);
+            s.setValue(QStringLiteral("rx/gainDb/%1/%2").arg(inputSource_ ? inputSource_->currentIndex() : 0).arg(sat), v);
         }
     });
 
@@ -254,7 +253,7 @@ QWidget* MainWindow::makeControlPanel() {
     sampleRateManual_->setSingleStep(0.1);
     sampleRateManual_->setSuffix(nadir::tr_(" MS/s"));
     sampleRateManual_->setValue(2.5);
-    sampleRateManual_->setToolTip(QStringLiteral("Sample rate in MS/s. What the device accepts depends on the input: "
+    sampleRateManual_->setToolTip(nadir::tr_("Sample rate in MS/s. What the device accepts depends on the input: "
                                                  "RTL-SDR up to 3.2, HackRF One 2 to 20, PlutoSDR up to 61.44 "
                                                  "(lossless over the network up to about 12.5)."));
     sampleRateManual_->hide();
@@ -285,7 +284,7 @@ QWidget* MainWindow::makeControlPanel() {
     bandwidth_->addItem(nadir::tr_("Manual…"), -1);
     // S-VISSR's transmitted channel bandwidth is 2 MHz; narrowing this to 1 MHz rejects valid sidebands.
     bandwidth_->setCurrentIndex(0);   // None. Not remembered, so every launch starts on None.
-    bandwidth_->setToolTip(QStringLiteral("None sends no bandwidth limit: the receiver opens its filter to follow the sample rate.\n"
+    bandwidth_->setToolTip(nadir::tr_("None sends no bandwidth limit: the receiver opens its filter to follow the sample rate.\n"
                                           "Manual lets you type any bandwidth in MHz."));
     bandwidthManual_ = new QDoubleSpinBox;
     bandwidthManual_->setRange(0.05, 60.0);
@@ -293,7 +292,7 @@ QWidget* MainWindow::makeControlPanel() {
     bandwidthManual_->setSingleStep(0.1);
     bandwidthManual_->setSuffix(nadir::tr_(" MHz"));
     bandwidthManual_->setValue(2.0);
-    bandwidthManual_->setToolTip(QStringLiteral("RF bandwidth in MHz. The receiver rounds it to what its hardware supports "
+    bandwidthManual_->setToolTip(nadir::tr_("RF bandwidth in MHz. The receiver rounds it to what its hardware supports "
                                                 "(PlutoSDR 0.2-56 MHz, HackRF the nearest filter step)."));
     bandwidthManual_->hide();
     auto* bandwidthRow = new QWidget;
@@ -351,7 +350,7 @@ QWidget* MainWindow::makeControlPanel() {
     rrcAlpha_ = new QComboBox;
     editableNumber(rrcAlpha_, {"0.25", "0.35", "0.50", "0.65", "0.85"}, 0.05, 1.0, 2);
     rrcAlpha_->setCurrentText("0.50");
-    rrcAlpha_->setToolTip(QStringLiteral("Root-raised-cosine roll-off of the matched filter (0.05–1.00). Type a value or pick one; "
+    rrcAlpha_->setToolTip(nadir::tr_("Root-raised-cosine roll-off of the matched filter (0.05–1.00). Type a value or pick one; "
                                          "used from the next Start Decode. Changing the satellite restores 0.50."));
     demodForm.row(nadir::tr_("RRC roll-off"), rrcAlpha_);
     pllBandwidth_ = new QComboBox;
@@ -374,8 +373,7 @@ QWidget* MainWindow::makeControlPanel() {
         recordFormat_->addItem(nadir::tr_("cs8 - 8-bit signed I/Q"), QStringLiteral("cs8"));
         recordFormat_->addItem(nadir::tr_("cu8 - 8-bit unsigned I/Q"), QStringLiteral("cu8"));
         recordFormat_->addItem(nadir::tr_("WAV - 16-bit stereo (I/Q)"), QStringLiteral("wav"));
-        recordFormat_->setToolTip(QStringLiteral(
-            "cs16 keeps every Pluto sample; cu8 keeps every RTL-SDR sample (the formats the devices deliver).\n"
+        recordFormat_->setToolTip(nadir::tr_("cs16 keeps every Pluto sample; cu8 keeps every RTL-SDR sample (the formats the devices deliver).\n"
             "cs8 is half the size of cs16 (a Pluto recording keeps its top 8 bits).\n"
             "WAV is 16-bit stereo with the sample rate in its header, for other tools."));
         const int fi = recordFormat_->findData(rs.value(QStringLiteral("record/format"), QStringLiteral("auto")).toString());
@@ -385,7 +383,7 @@ QWidget* MainWindow::makeControlPanel() {
         recordLimit_->addItem(nadir::tr_("No limit"), 0);
         for (int m : {1, 5, 10, 30, 60}) recordLimit_->addItem(nadir::tr_("%1 min").arg(m), m);
         recordLimit_->setToolTip(nadir::tr_("Stop the recording automatically after this long."));
-        const int li = recordLimit_->findData(rs.value(nadir::tr_("record/limitMin"), 0).toInt());
+        const int li = recordLimit_->findData(rs.value(QStringLiteral("record/limitMin"), 0).toInt());
         recordLimit_->setCurrentIndex(li >= 0 ? li : 0);
         recForm.row(nadir::tr_("Stop after"), recordLimit_);
         connect(recordFormat_, &QComboBox::currentIndexChanged, this, [this] {
@@ -431,8 +429,7 @@ QWidget* MainWindow::makeControlPanel() {
     recordBtn_->setObjectName(QStringLiteral("RecordButton"));
     recordBtn_->setCheckable(true);
     recordBtn_->setMinimumHeight(32);
-    recordBtn_->setToolTip(QStringLiteral(
-        "Record the live IQ stream to a file under <output folder>/IQ_Recordings.\n"
+    recordBtn_->setToolTip(nadir::tr_("Record the live IQ stream to a file under <output folder>/IQ_Recordings.\n"
         "The file name carries the sample rate and centre frequency, so the File input can play it back\n"
         "and decode it again.\n"
         "Pressing the button arms it: recording starts at once if a receiver is running, otherwise at the\n"

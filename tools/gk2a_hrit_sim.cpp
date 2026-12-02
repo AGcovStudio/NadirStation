@@ -3,8 +3,8 @@
 // Receive chain: QpskDemod (DEMOD=new, default) or PskDemod in QPSK mode (DEMOD=old), then
 // QpskLinkDecoder; every delivered frame is compared byte for byte with what was sent (WRONG).
 // usage: NadirStation_HritSim <EsN0> [cadus=300] [fs=6e6] [seed] [cfo=15000] [ppm=20] [oldAlpha] [oldBw]
-#include "../src/gk2adecoder.cpp"   // RS tables and outputFor() for the generator
-#include "../src/dsp.h"
+#include "gk2adecoder.cpp"   // RS tables and outputFor() for the generator
+#include "dsp.h"
 #include <chrono>
 #include <cstdio>
 #include <random>

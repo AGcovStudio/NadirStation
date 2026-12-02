@@ -19,7 +19,8 @@ public:
     int abiVersion() const override { return nadir::sdk::kAbiVersion; }
 
     QList<nadir::sdk::ReceiverInfo> receivers() const override {
-        return {{QStringLiteral("hackrf"), QStringLiteral("HackRF One"), QStringLiteral("HackRF One, 8 MS/s, RF amplifier and LNA/VGA stages")}};
+        return {{QStringLiteral("hackrf"), NADIR_TEXT("HackRF One"),
+             NADIR_TEXT("HackRF One, 8 MS/s, RF amplifier and LNA/VGA stages")}};
     }
 
     nadir::sdk::IReceiver* createReceiver(const QString& id) override {

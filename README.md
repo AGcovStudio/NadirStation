@@ -87,28 +87,40 @@ Use your own `EncryptionKeyMessage.bin` for encrypted GK-2A LRIT products. The W
 
 | Directory | Contents |
 |---|---|
-| `src/` | Application and decoders |
+| `app/` | The application: `ui/` (pages and widgets), `decoder/` (host, threads), `payload/` (link layers), `products/` (calibration, projections, images), `support/` (orbit, logging) |
+| `core/` | `nadir_core`: plugin registry, receiver bridge, interface text, IQ file helpers |
+| `dsp/` | `nadir_dsp`: the DSP primitives, Qt-free |
+| `sdk/` | The plugin contract: pipelines, inputs, stages, outputs, host services |
+| `plugins/` | `sdr/` inputs, `dsp/` the default stage module, `pipelines/` downlinks, `outputs/` file/text/IQ/xRIT writers |
+| `pipelines/` | Chains that are only wiring, as JSON |
+| `lang/` | Interface text, one JSON file per language |
 | `tools/` | Diagnostic tools, threshold tests and product processing scripts |
 | `resources/` | Maps, lookup tables, reference orbits, model and icons |
 | `third_party/` | SGP4, OpenJPEG, libjpeg-turbo and PublicDecompWT |
-| `sdk/` | The plugin contract: pipelines, inputs, algorithms, host services |
-| `plugins/` | One module per input, algorithm and downlink; loaded from `plugins/` at start-up |
-| `lang/` | Interface text, one JSON file per language |
 
 ## Plugins
 
-Inputs and downlinks are modules loaded at run time from `plugins/` beside the executable; a chain
-that is only a sequence of known stages is a JSON file in `pipelines/` instead of code. The
-application itself contains the receive loop, the queue and the windows. A missing plugin is
-reported in the log and the rest still runs. The interface, the porting status of each
-downlink and the recipe for moving one are in [Plugin architecture](docs/ARCHITECTURE.md), and the
-interface text is described in [Interface languages](docs/LANGUAGES.md).
+Inputs, downlinks, DSP stages and outputs are modules loaded at run time from `plugins/` beside the
+executable; a chain that is only a sequence of known stages is a JSON file in `pipelines/` instead
+of code. The application itself contains the receive loop, the queue and the windows. A missing
+plugin is reported in the log and the rest still runs.
+
+Shipped in this tree: 5 inputs, 8 downlinks, 15 DSP stages and 7 output stages. A chain can end in an
+output — `output.file`, `output.bits`, `output.text`, `output.jsonl`, `output.iq.wav`,
+`output.iq.cs16`, `output.xrit.file`, `output.xrit.image` — and `--pipeline <id>` runs a JSON chain
+whatever its match rules say, which is how `pipelines/iq-recorder.json` records a pass and
+`pipelines/lrit-frontend.json` dumps the demodulated bits.
+
+The interface, the porting status of each downlink and the recipe for moving one are in
+[Plugin architecture](docs/ARCHITECTURE.md), and the interface text is described in
+[Interface languages](docs/LANGUAGES.md).
 
 ## Licence and attribution
 
 Copyright (C) 2026 AGcov (BI2QYN). The application is distributed under the [GNU Affero General Public License v3.0](LICENSE). See [Third-party notices](THIRD_PARTY_NOTICES.md) for the licences of bundled code and assets.
 
-The plugin architecture, the DSP stage split and the interface language files were contributed by **6467** (2026).
+The plugin architecture, the DSP stage split, the output modules and the interface language files
+were contributed by **6467** (2026).
 
 Satellite data belong to their operators. NADIR Station is intended for amateur reception and research. Consult official products, forecasts and alerts for safety and operational decisions.
 

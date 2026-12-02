@@ -19,7 +19,8 @@ public:
     int abiVersion() const override { return nadir::sdk::kAbiVersion; }
 
     QList<nadir::sdk::ReceiverInfo> receivers() const override {
-        return {{QStringLiteral("satdump"), QStringLiteral("SatDump SDR Server"), QStringLiteral("IQ stream from a SatDump SDR server")}};
+        return {{QStringLiteral("satdump"), NADIR_TEXT("SatDump SDR Server"),
+             NADIR_TEXT("IQ stream from a SatDump SDR server")}};
     }
 
     nadir::sdk::IReceiver* createReceiver(const QString& id) override {

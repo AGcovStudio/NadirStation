@@ -142,6 +142,13 @@ void JsonPipeline::buildStages() {
             built_ = false;
             return;
         }
+        if (info.role == nadir::sdk::StageRole::Output && !info.sink) {
+            if (host_) host_->status(nadir::sdk::Level::Error,
+                                     QStringLiteral("pipeline %1: %2 is an output but is not marked as a sink")
+                                         .arg(spec_.id, spec.id));
+            built_ = false;
+            return;
+        }
         if (!info.sink && info.accepts != carried) {
             if (host_) host_->status(nadir::sdk::Level::Error,
                                      QStringLiteral("pipeline %1: %2 takes %3 but the chain carries %4")
@@ -158,7 +165,19 @@ void JsonPipeline::buildStages() {
             return;
         }
         if (host_) stage->attach(host_);
-        if (!stage->configure(spec.params)) {
+        // The session facts a stage may need (a filter needs the rates, a recorder needs the sample
+        // rate) are handed to every stage, so a chain file does not have to restate them per stage
+        // and cannot disagree with the receiver about them.
+        QJsonObject params = spec.params;
+        if (!params.contains(QStringLiteral("sampleRate")))
+            params.insert(QStringLiteral("sampleRate"), config_.sampleRate);
+        if (!params.contains(QStringLiteral("symbolRate")))
+            params.insert(QStringLiteral("symbolRate"), config_.symbolRate);
+        if (!params.contains(QStringLiteral("satellite")))
+            params.insert(QStringLiteral("satellite"), config_.satelliteName);
+        if (!params.contains(QStringLiteral("sessionSampleRate")))
+            params.insert(QStringLiteral("sessionSampleRate"), config_.sampleRate);
+        if (!stage->configure(params)) {
             if (host_) host_->status(nadir::sdk::Level::Error,
                                      QStringLiteral("pipeline %1: %2 rejected its parameters")
                                          .arg(spec_.id, spec.id));
@@ -207,7 +226,11 @@ void JsonPipeline::process(const nadir::sdk::SampleBlockPtr& block) {
     }
 }
 
-void JsonPipeline::flush() { /* stages are streaming; nothing is held at the end */ }
+void JsonPipeline::flush() {
+    // Output stages may hold a file open (a WAV header cannot be written before the length is
+    // known); give every stage the end-of-stream notification as it is declared.
+    for (auto& stage : stages_) stage->finish();
+}
 
 QJsonObject JsonPipeline::describe() const {
     QJsonObject o;

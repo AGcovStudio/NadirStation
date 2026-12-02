@@ -231,8 +231,8 @@ public:
     int abiVersion() const override { return nadir::sdk::kAbiVersion; }
 
     QList<nadir::sdk::PipelineInfo> pipelines() const override {
-        return {{QStringLiteral("fy4-hrit"), QStringLiteral("FY-4B / FY-4C HRIT"),
-                 QStringLiteral("DVB-S2: 8PSK 3/4 at 4.3 or 5.7 Msym/s, QPSK 8/9 at 6 Msym/s")}};
+        return {{QStringLiteral("fy4-hrit"), NADIR_TEXT("FY-4B / FY-4C HRIT"),
+             NADIR_TEXT("DVB-S2: 8PSK 3/4 at 4.3 or 5.7 Msym/s, QPSK 8/9 at 6 Msym/s")}};
     }
 
     nadir::sdk::IPipeline* createPipeline(const QString& id) override {

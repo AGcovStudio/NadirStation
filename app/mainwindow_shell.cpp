@@ -155,8 +155,7 @@ QWidget* MainWindow::makeLinkStrip() {
     satelliteSelector_->setMinimumWidth(268);
     satelliteSelector_->setMaximumWidth(400);
     satelliteSelector_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    satelliteSelector_->setToolTip(QStringLiteral(
-        "Choose the satellite (and so the sub-satellite point) by hand; the projection does not use the satellite identity from the DOC.\n"
+    satelliteSelector_->setToolTip(nadir::tr_("Choose the satellite (and so the sub-satellite point) by hand; the projection does not use the satellite identity from the DOC.\n"
         "Choosing a satellite also presets the centre frequency, the symbol rate and the demodulator:\n"
         "  FY-2G / FY-2H 1687.500 MHz\n"
         "  GK-2A LRIT 1692.140 MHz · GK-2A HRIT 1695.400 MHz\n"
@@ -187,7 +186,7 @@ QWidget* MainWindow::makeLinkStrip() {
     h->addWidget(readout(QStringLiteral("Δf"), linkCarrier_, QStringLiteral("—"), 72));
     h->addWidget(divider());
     linkNextBox_ = readout(nadir::tr_("Next"), linkNext_, QStringLiteral("—"), 92);
-    linkNextBox_->setToolTip(QStringLiteral("GK-2A takes a full-disk image every 10 minutes; its segments are broadcast in the first "
+    linkNextBox_->setToolTip(nadir::tr_("GK-2A takes a full-disk image every 10 minutes; its segments are broadcast in the first "
                                             "two to three minutes after each slot (:00, :10, :20 …), with fill frames in between."));
     h->addWidget(linkNextBox_);
     h->addWidget(divider());
@@ -365,7 +364,7 @@ void MainWindow::makeMenus() {
         QAction* alert = rx->addAction(nadir::tr_("Alert when the link drops"));
         alert->setCheckable(true);
         QSettings st(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-        alertOnLoss_ = st.value(nadir::tr_("ui2/alertOnLoss"), false).toBool();
+        alertOnLoss_ = st.value(QStringLiteral("ui2/alertOnLoss"), false).toBool();
         alert->setChecked(alertOnLoss_);
         alert->setToolTip(nadir::tr_("Flash the taskbar entry and beep when a locked link loses sync"));
         connect(alert, &QAction::toggled, this, [this](bool on) {
@@ -450,11 +449,31 @@ void MainWindow::showAbout() {
     box.setTextFormat(Qt::RichText);
     box.setText(nadir::tr_("<b>NADIR STATION</b> %1<br>Meteorological satellite ground station")
                 .arg(QCoreApplication::applicationVersion()));
-    box.setInformativeText(QStringLiteral(
-        "FY-2G / FY-2H S-VISSR · GK-2A LRIT and HRIT · GOES GVAR · ELEKTRO-L GGAK<br>"
-        "PlutoSDR, RTL-SDR and baseband recordings.<br><br>"
-        "© AGcov (BI2QYN). Built with Qt %1.<br>"
-        "Data attribution and the disclaimer are on the Settings page.").arg(QString::fromLatin1(qVersion())));
+
+    // What this build can actually do, read from the registry rather than from a list in the source:
+    // a plugin that failed to load is absent here, which is the first question when a downlink does
+    // not decode. Names are translated where they are shown, so a language file can rename them.
+    const auto& registry = nadir::PluginRegistry::instance();
+    QStringList receivers;
+    for (const auto& info : registry.receivers()) receivers << nadir::tr(info.name);
+    QStringList pipelines;
+    for (const auto& info : registry.pipelines()) pipelines << nadir::tr(info.name);
+    int outputs = 0;
+    int stages = 0;
+    for (const auto& info : registry.stages()) {
+        if (info.role == nadir::sdk::StageRole::Output) ++outputs; else ++stages;
+    }
+
+    QString text = nadir::tr_("Receivers: %1").arg(receivers.isEmpty() ? nadir::tr_("none") : receivers.join(QStringLiteral(", ")));
+    text += QLatin1Char('\n') + nadir::tr_("Pipelines: %1").arg(pipelines.isEmpty() ? nadir::tr_("none") : pipelines.join(QStringLiteral(", ")));
+    text += QLatin1Char('\n') + nadir::tr_("%1 DSP stages, %2 output stages").arg(stages).arg(outputs);
+    text += QStringLiteral("<br><br>");
+    text += nadir::tr_("© AGcov (BI2QYN). Built with Qt %1.<br>"
+                       "Data attribution and the disclaimer are on the Settings page.")
+                .arg(QString::fromLatin1(qVersion()));
+    box.setInformativeText(text);
+    box.setDetailedText(nadir::tr_("Plugin errors: %1").arg(
+        registry.loadErrors().isEmpty() ? nadir::tr_("none") : registry.loadErrors().join(QStringLiteral("\n"))));
     box.exec();
 }
 
@@ -464,11 +483,11 @@ void MainWindow::restoreUiState() {
     const QByteArray geometry = s.value(QStringLiteral("geometry")).toByteArray();
     if (!geometry.isEmpty()) restoreGeometry(geometry);
     if (inputSource_) {
-        const int src = s.value(nadir::tr_("inputSource"), 0).toInt();
+        const int src = s.value(QStringLiteral("inputSource"), 0).toInt();
         if (src >= 0 && src < inputSource_->count()) inputSource_->setCurrentIndex(src);
     }
     if (wavPath_) {
-        const QString path = s.value(nadir::tr_("filePath")).toString();
+        const QString path = s.value(QStringLiteral("filePath")).toString();
         if (!path.isEmpty() && QFileInfo::exists(path)) wavPath_->setText(path);
     }
     if (satelliteSelector_) {
@@ -486,8 +505,8 @@ void MainWindow::closeEvent(QCloseEvent* event) {
     QSettings s(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
     s.beginGroup(QStringLiteral("ui2"));
     s.setValue(QStringLiteral("geometry"), saveGeometry());
-    if (inputSource_) s.setValue(nadir::tr_("inputSource"), inputSource_->currentIndex());
-    if (wavPath_) s.setValue(nadir::tr_("filePath"), wavPath_->text().trimmed());
+    if (inputSource_) s.setValue(QStringLiteral("inputSource"), inputSource_->currentIndex());
+    if (wavPath_) s.setValue(QStringLiteral("filePath"), wavPath_->text().trimmed());
     if (satelliteSelector_) s.setValue(QStringLiteral("satellite"), satelliteSelector_->currentData().toInt());
     if (stack_) s.setValue(QStringLiteral("page"), stack_->currentIndex());
     s.endGroup();

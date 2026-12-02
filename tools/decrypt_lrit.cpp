@@ -10,8 +10,8 @@
 //
 // Usage: NadirStation_Decrypt <file.lrit> [--keys <EncryptionKeyMessage.bin>] [--out <file.bin>]
 
-#include "../src/des.h"
-#include "../src/gk2adatalink.h"
+#include "des.h"
+#include "gk2adatalink.h"
 
 #include <QCoreApplication>
 #include <QFileInfo>

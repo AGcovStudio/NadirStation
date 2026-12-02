@@ -26,7 +26,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     satDumpReceiver_ = std::make_unique<nadir::ReceiverBridge>(QStringLiteral("satdump"));
     decoder_ = std::make_unique<NadirStationDecoder>();
     QSettings appSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-    outputRootPath_ = nadirstation::observationDataRoot(appSettings.value(nadir::tr_("paths/outputRoot")).toString());
+    outputRootPath_ = nadirstation::observationDataRoot(appSettings.value(QStringLiteral("paths/outputRoot")).toString());
     plutoIp_ = appSettings.value(QStringLiteral("pluto/ip"), QStringLiteral(NADIRSTATION_DEFAULT_PLUTO_IP)).toString();
     QDir().mkpath(outputRootPath_);
     decoder_->setOutputRoot(outputRootPath_);
@@ -508,7 +508,7 @@ void MainWindow::applySatelliteSelection() {
         selectedSatelliteLongitudeDeg_ = 128.2;
         satelliteSelected_ = true;
         presetMHz = 1692.140;
-        satelliteState_->setText(QStringLiteral("Manual selection · GK-2A · 128.2°E · LRIT "
+        satelliteState_->setText(nadir::tr_("Manual selection · GK-2A · 128.2°E · LRIT "
                                                 "64 kbps BPSK"));
     } else if (satelliteId == 12) {
         selectedSatelliteName_=nadir::tr_("GK-2A HRIT");
@@ -617,7 +617,7 @@ void MainWindow::applySatelliteSelection() {
     if (gain_ && satelliteSelected_) {
         const int source = inputSource_ ? inputSource_->currentIndex() : 0;
         QSettings s(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-        const QVariant saved = s.value(nadir::tr_("rx/gainDb/%1/%2").arg(source).arg(satelliteId));
+        const QVariant saved = s.value(QStringLiteral("rx/gainDb/%1/%2").arg(source).arg(satelliteId));
         if (saved.isValid()) gain_->setValue(saved.toDouble());
         else if (satelliteId == 11 && (source == 0 || source == 4)) gain_->setValue(60.0);
     }
@@ -870,6 +870,14 @@ void MainWindow::selectSatelliteByName(const QString& name) {
     }
 }
 
+void MainWindow::setPipelineOverride(const QString& id) {
+    if (id.isEmpty() || !decoder_) return;
+    // The decoder lives on its own thread; the override is a setting it reads when it next builds
+    // a pipeline, so it is safe to hand over queued.
+    QMetaObject::invokeMethod(decoder_.get(), [this, id] { decoder_->setForcedPipeline(id); }, Qt::QueuedConnection);
+    nadirstation::log::write(nadir::tr_("Pipeline forced from the command line: %1").arg(id));
+}
+
 void MainWindow::setGlobeLead(int steps) {
     if (globePage_) globePage_->setLead(steps);
 }
@@ -1020,7 +1028,7 @@ void MainWindow::startRx() {
             const float alpha = rrcAlpha_ ? rrcAlpha_->currentText().toFloat() : 0.5f;
             const float pll = pllBandwidth_ ? pllBandwidth_->currentText().toFloat() : 0.02f;
             const bool saveFrames = QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"))
-                .value(nadir::tr_("record/decodedFrames"), false).toBool();
+                .value(QStringLiteral("record/decodedFrames"), false).toBool();
             QMetaObject::invokeMethod(decoder_.get(), [this, alpha, pll, saveFrames] {
                 decoder_->setFrameExport(saveFrames);
                 decoder_->setDemodParameters(alpha, pll);
@@ -1464,7 +1472,7 @@ void MainWindow::updateInputUi() {
     } else if (remote && !satDumpReceiver_->isRunning()) {
         setConnState(nadir::tr_("SatDump SDR: ready"), QStringLiteral("idle"));
     } else if (!wav && !rtl && !hackrf && !remote && !(receiver_ && receiver_->isRunning())) {
-        setConnState("Pluto: offline (simulation)", QStringLiteral("warn"));
+        setConnState(nadir::tr_("Pluto: offline (simulation)"), QStringLiteral("warn"));
     }
 }
 
@@ -1477,7 +1485,7 @@ void MainWindow::startDecode() {
     const float alpha = rrcAlpha_ ? rrcAlpha_->currentText().toFloat() : 0.5f;
     const float pll = pllBandwidth_ ? pllBandwidth_->currentText().toFloat() : 0.02f;
     const bool saveFrames = QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"))
-        .value(nadir::tr_("record/decodedFrames"), false).toBool();
+        .value(QStringLiteral("record/decodedFrames"), false).toBool();
     QMetaObject::invokeMethod(decoder_.get(), [this, alpha, pll, saveFrames] {
         decoder_->setFrameExport(saveFrames);
         decoder_->setDemodParameters(alpha, pll);

@@ -13,6 +13,8 @@
 #include <nadir/dsp/Dsp.h>
 #include <nadir/sdk/IReceiver.h>
 
+#include <nadir/core/Export.h>
+
 #include <QObject>
 #include <QString>
 #include <complex>
@@ -22,7 +24,7 @@
 
 namespace nadir {
 
-class ReceiverBridge : public QObject {
+class NADIR_CORE_API ReceiverBridge : public QObject {
     Q_OBJECT
 public:
     explicit ReceiverBridge(QString receiverId, QObject* parent = nullptr);

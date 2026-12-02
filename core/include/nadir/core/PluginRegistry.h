@@ -11,6 +11,8 @@
 // A plugin that fails to load is not fatal: amateurs run this on machines where a driver DLL is
 // missing, and the rest of the chain still works. The reason is kept so Settings can show it.
 
+#include <nadir/core/Export.h>
+
 #include <nadir/sdk/IDspStage.h>
 #include <nadir/sdk/IPipeline.h>
 #include <nadir/sdk/IReceiver.h>
@@ -25,7 +27,7 @@ class QPluginLoader;
 
 namespace nadir {
 
-class PluginRegistry {
+class NADIR_CORE_API PluginRegistry {
 public:
     static PluginRegistry& instance();
 

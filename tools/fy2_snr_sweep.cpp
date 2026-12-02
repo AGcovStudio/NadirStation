@@ -18,7 +18,7 @@
 // Usage: NadirStation_Fy2SnrSweep <recording.wav|.cs16|.cs8> [--rate 2000000] [--skip 0] [--seconds 60]
 //                         [--snr 10,8,5,...] [--satellite FY-2G] [--out dir] [--measure-only]
 
-#include "../src/nadirstationdecoder.h"
+#include "nadirstationdecoder.h"
 
 #include <QCoreApplication>
 #include <QDir>

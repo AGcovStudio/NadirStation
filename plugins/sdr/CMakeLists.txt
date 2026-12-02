@@ -7,7 +7,7 @@ nadir_add_plugin(sdr_file WITH_DSP SOURCES sdr_file.cpp drivers/wavreceiver.cpp)
 
 foreach(_receiver sdr_pluto sdr_rtlsdr sdr_hackrf sdr_satdump sdr_file)
     target_include_directories(${_receiver} PRIVATE
-        "${PROJECT_SOURCE_DIR}/src"
+        ${NADIR_APP_INCLUDE_DIRS}
         "${PROJECT_SOURCE_DIR}/core/include")
 endforeach()
 # The SatDump server is a TCP stream.

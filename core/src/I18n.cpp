@@ -32,6 +32,10 @@ QString tr_(const char* source) {
     return I18n::instance().t(QString::fromUtf8(source));
 }
 
+QString tr(const QString& source) {
+    return I18n::instance().t(source);
+}
+
 bool I18n::load(const QString& code, const QString& directory) {
     if (!directory.isEmpty()) directory_ = directory;
     if (directory_.isEmpty()) return false;

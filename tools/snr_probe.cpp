@@ -29,7 +29,7 @@
 // Usage: NadirStation_SnrProbe <file.cs16> [--rate 2000000] [--symbol-rate 128000] [--seconds 20]
 //                       [--skip 0] [--dump symbols.bin]
 
-#include "../src/dsp.h"
+#include "dsp.h"
 
 #include <QCoreApplication>
 #include <QString>

@@ -5,7 +5,7 @@
 // Usage: NadirStation_PlutoCapture --out file.cs16 [--ip 192.168.2.1] [--freq 1693.0] [--rate 2500000]
 //                          [--bw 1000000] [--gain 50] [--seconds 10]
 // Output: interleaved int16 I/Q (the Pluto's 12-bit values as delivered), plus file.txt with stats.
-#include "../plugins/sdr/drivers/plutoreceiver.h"
+#include "plutoreceiver.h"
 #include <QCoreApplication>
 #include <QFile>
 #include <QTimer>

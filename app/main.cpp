@@ -104,6 +104,9 @@ int main(int argc, char** argv) {
     const int satArg = args.indexOf(QStringLiteral("--satellite"));
     if (satArg >= 0 && satArg + 1 < args.size())
         w.selectSatelliteByName(args.at(satArg + 1));
+    const int pipelineArg = args.indexOf(QStringLiteral("--pipeline"));
+    if (pipelineArg >= 0 && pipelineArg + 1 < args.size())
+        w.setPipelineOverride(args.at(pipelineArg + 1));
     const int wavArg = args.indexOf(QStringLiteral("--decode-wav"));
     if (wavArg >= 0 && wavArg + 1 < args.size())
         w.runWavFileForDiagnosis(args.at(wavArg + 1), satArg < 0);   // an explicit --satellite wins

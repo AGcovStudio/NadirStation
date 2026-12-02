@@ -231,8 +231,8 @@ class GvarPlugin final : public QObject, public nadir::sdk::IPipelinePlugin {
 public:
     int abiVersion() const override { return nadir::sdk::kAbiVersion; }
     QList<nadir::sdk::PipelineInfo> pipelines() const override {
-        return {{QStringLiteral("goes-gvar"), QStringLiteral("GOES GVAR"),
-                 QStringLiteral("BPSK 2.111 Msym/s, 10032-symbol blocks, GVAR image assembly")}};
+        return {{QStringLiteral("goes-gvar"), NADIR_TEXT("GOES GVAR"),
+             NADIR_TEXT("BPSK 2.111 Msym/s, 10032-symbol blocks, GVAR image assembly")}};
     }
     nadir::sdk::IPipeline* createPipeline(const QString& id) override {
         if (id != QStringLiteral("goes-gvar")) return nullptr;

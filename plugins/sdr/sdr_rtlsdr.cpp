@@ -19,7 +19,8 @@ public:
     int abiVersion() const override { return nadir::sdk::kAbiVersion; }
 
     QList<nadir::sdk::ReceiverInfo> receivers() const override {
-        return {{QStringLiteral("rtlsdr"), QStringLiteral("RTL-SDR"), QStringLiteral("RTL2832U dongles, 2.4-3.2 MS/s")}};
+        return {{QStringLiteral("rtlsdr"), NADIR_TEXT("RTL-SDR"),
+             NADIR_TEXT("RTL2832U dongles, 2.4-3.2 MS/s")}};
     }
 
     nadir::sdk::IReceiver* createReceiver(const QString& id) override {

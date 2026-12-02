@@ -1,0 +1,14 @@
+{
+  "id": "lrit-frontend",
+  "name": "LRIT front end",
+  "note": "The BPSK half of an LRIT reception as data: filter, AGC, timing, carrier, Viterbi, then the decoded bits to a file. Framing, Reed-Solomon and the image layer are not stages; that part stays in the pipeline plugin. Run it with --pipeline lrit-frontend.",
+  "stages": [
+    { "id": "fir.rrc", "params": { "alpha": 0.5, "span": 8 } },
+    { "id": "agc.power", "params": { "target": 1.0 } },
+    { "id": "timing.mm", "params": { "loopBandwidth": 0.004 } },
+    { "id": "costas.bpsk", "params": { "loopBandwidth": 0.02 } },
+    { "id": "slicer.soft", "params": {} },
+    { "id": "fec.viterbi.r12", "params": {} },
+    { "id": "output.bits", "params": { "dir": "bits", "name": "lrit", "bitOrder": "msb" } }
+  ]
+}

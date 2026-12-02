@@ -9,8 +9,8 @@
 // Usage: NadirStation_LiveProbe [--ip 192.168.2.1] [--freq 1692.14] [--rate 2000000] [--bw 1000000]
 //                       [--gain 35] [--symbol-rate 128000] [--seconds 25]
 
-#include "../src/nadirstationdecoder.h"
-#include "../plugins/sdr/drivers/plutoreceiver.h"
+#include "nadirstationdecoder.h"
+#include "plutoreceiver.h"
 
 #include <QCoreApplication>
 #include <QElapsedTimer>

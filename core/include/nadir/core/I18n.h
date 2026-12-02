@@ -13,6 +13,8 @@
 // visible in the source rather than hidden behind reflection. A language change takes effect on the
 // next start, which is what keeps a page from having to re-run its whole construction.
 
+#include <nadir/core/Export.h>
+
 #include <QHash>
 #include <QList>
 #include <QStringList>
@@ -22,7 +24,7 @@
 
 namespace nadir {
 
-class I18n : public QObject {
+class NADIR_CORE_API I18n : public QObject {
     Q_OBJECT
 public:
     static I18n& instance();
@@ -54,6 +56,10 @@ private:
 
 // For a literal at a call site: QStringLiteral cannot be used inside a function argument that also
 // needs translating, so this takes the UTF-8 bytes directly.
-QString tr_(const char* source);
+NADIR_CORE_API QString tr_(const char* source);
+
+// For text that is already a QString -- a plugin's display name, a product title read from a file --
+// and therefore cannot use the literal overload. Same lookup, same English fallback.
+NADIR_CORE_API QString tr(const QString& source);
 
 }  // namespace nadir

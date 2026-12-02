@@ -29,3 +29,25 @@ add_test(NAME dsp.json_chain_bpsk COMMAND stage_chain)
 set_tests_properties(dsp.json_chain_bpsk PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     LABELS "dsp")
+
+# The output stages and every chain in pipelines/. The plugins are built into the same folder, so a
+# stage that fails to register is caught here rather than by an operator.
+add_executable(outputs outputs.cpp)
+target_link_libraries(outputs PRIVATE nadir_core Qt6::Gui)
+add_dependencies(outputs dsp_stages out_files out_iq out_xrit nadir_pipelines)
+add_test(NAME outputs.stages_and_chains COMMAND outputs)
+set_tests_properties(outputs.stages_and_chains PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    LABELS "outputs;i18n")
+
+# The language files as the source of truth: every tr_()/NADIR_TEXT() literal has an entry, and
+# every language file covers it. A new button with no translation fails here rather than being
+# noticed by an operator reading a half-Chinese page.
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME i18n.coverage
+        COMMAND ${Python3_EXECUTABLE} "${PROJECT_SOURCE_DIR}/tools/extract_strings.py" --check)
+    set_tests_properties(i18n.coverage PROPERTIES
+        WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+        LABELS "i18n")
+endif()

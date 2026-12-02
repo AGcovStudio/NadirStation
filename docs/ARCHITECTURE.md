@@ -4,16 +4,30 @@ The application is a host: it owns the receiver loop, the ingress queue, the dec
 windows. Everything that can be replaced lives in a plugin loaded at run time.
 
 ```
-sdk/include/nadir/sdk/     the contract (IPipeline, IReceiver, IDspAlgorithm, IHost, payloads)
+sdk/include/nadir/sdk/     the contract (IPipeline, IReceiver, IDspStage, IHost, payloads)
 core/                      nadir_core: PluginRegistry, ReceiverBridge, I18n, IqFile
-core/dsp/                  nadir_dsp: the DSP primitives (Qt-free)
+dsp/                       nadir_dsp: the DSP primitives (Qt-free)
 plugins/sdr/               one module per input, each with its driver in drivers/
 plugins/dsp/               the default DSP module: one entry per stage
 plugins/pipelines/         one module per downlink that needs its own code
+plugins/outputs/           where a chain ends: files, text, IQ recordings, xRIT images
 pipelines/                 chains that are just wiring, as JSON
+app/                       the application itself
+  mainwindow*.cpp          the frame, menus and page switching
+  ui/                      one file per page and the shared widgets
+  decoder/                 the host: ingress queue, threads, IHost, selection
+  payload/                 link layers (CCSDS, Viterbi, xRIT, GVAR, LRPT, HRPT)
+  products/                calibration, projections, colour maps, image products
+  support/                 orbit prediction, logging, globe, space weather
 lang/                      interface text (see docs/LANGUAGES.md)
 tests/                     what can be decided without a device or a recording
 ```
+
+The application's folders are also include paths, so a file says `#include "gk2adecoder.h"` and
+never has to know which folder it lives in; moving a file between subsystems does not rewrite every
+include that mentions it. The dependency direction is one-way: `app` uses `core` and `sdk`, a plugin
+uses `sdk` (`core` for the registry and the text lookup), and nothing in `core`, `sdk` or `dsp` knows
+that a window exists.
 
 ## Why Qt plugins
 
@@ -46,7 +60,7 @@ because writing that as "just wiring" would produce a worse copy of the same cod
 | Interface | One per | The host calls |
 |---|---|---|
 | `IReceiver` | input device | `open`, `start`, `stop`, `setGainLive`, callbacks |
-| `IDspStage` | one processing step | `configure(json)`, `process(Buffer in, Buffer out)`, `metrics` |
+| `IDspStage` | one processing step or output | `configure(json)`, `process(Buffer in, Buffer out)`, `finish`, `metrics` |
 | `IPipeline` | a downlink (DLL or JSON) | `matches`, `configure(host, config)`, `start`, `process`, `flush`, `stop` |
 | `IHost` | the application | implemented by `NadirStationDecoder`; the only way out of a plugin |
 
@@ -54,6 +68,11 @@ because writing that as "just wiring" would produce a worse copy of the same cod
 LLRs), `Bits` (one bit per byte) or `Bytes`. Each stage declares what it accepts and produces, and
 the chain runner checks the declared kinds before the first sample, so a mis-wired file names the
 stage that does not fit instead of failing silently later.
+
+A stage declares a **role**: `Processing` hands data on, `Output` writes it and produces nothing.
+An output is only the last stage of a chain, which is why a chain in JSON can end in "write the bits
+to a file" without the chain runner knowing what a file is — and why a future node editor can offer
+outputs as the sink of a wire without guessing from payload types.
 
 A pipeline reports page payloads with `IHost::event(topic, QVariant)` — `topic::kGgakStatus`,
 `kDiagnostics`, and so on. Adding a page means adding a topic and a payload type, never a virtual
@@ -82,6 +101,29 @@ already measured against the recordings.
 A separate plugin may register the same id; the registry takes the last one, so a new decoder can be
 tried without rebuilding this module.
 
+## Outputs
+
+`plugins/outputs` is where a chain ends. Each module is a stage plugin like any other, and each stage
+declares `StageRole::Output`, `produces = None` and `sink = true`; the JSON validator refuses an
+output that is not a sink.
+
+| Module | Stages | What it writes |
+|---|---|---|
+| `out_files` | `output.file`, `output.bits`, `output.text`, `output.jsonl`, `output.null` | raw bytes, packed bits, text products with one header, one JSON object per block, or nothing |
+| `out_iq` | `output.iq.wav`, `output.iq.cs16` | the IQ stream, as a WAV whose header is patched at the end, or raw interleaved |
+| `out_xrit` | `output.xrit.file`, `output.xrit.image` | whole xRIT files split on their own headers, or image data fields expanded to PNG |
+
+Everything an output can be told lives in its params: `dir` (a subfolder of the session), `name`,
+`extension`, `append`, `digits`, plus the stage's own keys (`bitOrder`, `header`, `hexLimit`,
+`keepRaw`, `sampleRate`). Files land under the session directory the host creates, never at a path
+the stage invents.
+
+`output.xrit.image` parses the CGMS header with `parseXrit()` and expands the data field with
+`decompressImage()`, both from `nadir_elektro` — the same code the ELEKTRO-L pipeline uses, so a file
+written here decodes exactly like one written there. It does not calibrate: it maps the native bit
+depth to 8 bits and hands the PNG to the Images page. Calibrated products belong to the pipeline
+that knows the instrument.
+
 ## Adding a JSON chain
 
 ```json
@@ -101,7 +143,35 @@ tried without rebuilding this module.
 
 Drop the file in `pipelines/`; it is copied beside the executable and offered to the decoder when a
 satellite is chosen. `match` decides when it applies — omit both keys and the chain is never
-selected, which is what the bench chain does.
+selected automatically, which is what the bench and recorder chains do.
+
+A chain may end in an output:
+
+```json
+{ "id": "lrit-frontend", "name": "LRIT front end",
+  "stages": [
+    { "id": "fir.rrc", "params": { "alpha": 0.5, "span": 8 } },
+    { "id": "slicer.soft", "params": {} },
+    { "id": "fec.viterbi.r12", "params": {} },
+    { "id": "output.bits", "params": { "dir": "bits", "name": "lrit" } }
+  ] }
+```
+
+Every stage also receives the session facts it may need — `sampleRate`, `symbolRate`, `satellite`,
+`sessionSampleRate` — filled in from the reception when the file does not state them, so a chain does
+not have to repeat what the receiver already knows and cannot disagree with it.
+
+`--pipeline <id>` runs a chain by id whatever the match rules say:
+
+```sh
+NadirStation --pipeline iq-recorder      # record the selected downlink as WAV
+NadirStation --pipeline lrit-frontend    # demodulate and dump the bits
+```
+
+That is what makes the shipped chains real rather than examples: the recorder chain is the plainest
+way to keep a pass, and the front-end chain is a way to look at the link before the framer. A chain
+that matches nothing can still be chosen; a chain that matches a satellite is still only a fallback
+for a downlink no plugin claims.
 
 ## Adding a pipeline
 
@@ -156,6 +226,15 @@ ctest --test-dir build --output-on-failure
 Plugins land in `build/bin/plugins`, language files in `build/bin/lang`. `QT_QPA_PLATFORM=offscreen`
 runs the interface and the tests on a machine with no display.
 
-Verified on Ubuntu (WSL) with Qt 6.10: host, 19 command-line tools, 5 input plugins, 2 algorithm
-plugins and 1 pipeline plugin build, and 8/8 tests pass. The Windows build uses the same CMake and
-the same compiler for host and plugins; it has not been run in this change.
+Verified in this change on Windows 11 (MinGW 13.1, Qt 6.8.3) and Ubuntu 26.04 (WSL, Qt 6.10): host,
+19 command-line tools, 5 input plugins, one DSP module (15 stages), 8 pipeline plugins, 3 output
+modules (7 stages) and 11/11 tests.
+
+One Windows detail worth knowing: a class in `nadir_core` that a page connects a signal to must be
+declared with `NADIR_CORE_API` (core/include/nadir/core/Export.h). Without it, taking the address of
+a member that lives in the DLL yields an import thunk, Qt compares that against the metaobject and
+does not find the signal, and the connection silently does nothing:
+
+```
+QObject::connect: signal not found in nadir::ReceiverBridge
+```

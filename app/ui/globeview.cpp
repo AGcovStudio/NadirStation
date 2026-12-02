@@ -581,18 +581,18 @@ GlobePage::GlobePage(QWidget* parent) : QWidget(parent) {
     qLon_->setSuffix(QStringLiteral(" °E"));
     {
         QSettings settings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-        qLat_->setValue(settings.value(nadir::tr_("globe/queryLat"), 39.9).toDouble());
-        qLon_->setValue(settings.value(nadir::tr_("globe/queryLon"), 116.4).toDouble());
+        qLat_->setValue(settings.value(QStringLiteral("globe/queryLat"), 39.9).toDouble());
+        qLon_->setValue(settings.value(QStringLiteral("globe/queryLon"), 116.4).toDouble());
     }
     qRun_ = new QPushButton(nadir::tr_("Query"));
     qClear_ = new QPushButton(nadir::tr_("Clear"));
     qBox->addWidget(new QLabel(nadir::tr_("Query point  lat")));
     qBox->addWidget(qLat_);
-    qBox->addWidget(new QLabel(QStringLiteral("lon")));
+    qBox->addWidget(new QLabel(nadir::tr_("lon")));
     qBox->addWidget(qLon_);
     qBox->addWidget(qRun_);
     qBox->addWidget(qClear_);
-    qBox->addWidget(new QLabel(QStringLiteral("(or right-click on the globe)")));
+    qBox->addWidget(new QLabel(nadir::tr_("(or right-click on the globe)")));
     qBox->addStretch();
     root->addLayout(qBox);
     qResult_ = new QLabel;
@@ -669,7 +669,7 @@ void GlobePage::setDataRoot(const QString& root) {
     // Like the ADD page: the folder starts at the output root, and a folder the operator chose stays.
     if (dirEdit_ && dirEdit_->text().trimmed().isEmpty()) {
         QSettings settings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-        const QString saved = settings.value(nadir::tr_("paths/globeFolder")).toString();
+        const QString saved = settings.value(QStringLiteral("paths/globeFolder")).toString();
         dirEdit_->setText(QDir::toNativeSeparators(saved.isEmpty() ? root : saved));
     }
 }
@@ -754,7 +754,7 @@ void GlobePage::refreshObservationsAsync() {
     const QString root = folder();
     {
         QSettings settings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-        settings.setValue(nadir::tr_("paths/globeFolder"), root);
+        settings.setValue(QStringLiteral("paths/globeFolder"), root);
     }
     const bool haveCurrent = current_ >= 0 && current_ < static_cast<int>(images_.size());
     const QString keep = haveCurrent ? images_[static_cast<std::size_t>(current_)].folder : QString();
@@ -796,7 +796,7 @@ void GlobePage::refreshObservations() {
     const QString root = folder();
     {
         QSettings settings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-        settings.setValue(nadir::tr_("paths/globeFolder"), root);
+        settings.setValue(QStringLiteral("paths/globeFolder"), root);
     }
     scanFolder(root);
     fillList(keepFolder, keepEnhanced);
@@ -867,7 +867,7 @@ bool GlobePage::selectImage(const QString& name) {
 void GlobePage::loadSelected() {
     if (current_ < 0 || current_ >= static_cast<int>(images_.size())) {
         currentFolder_.clear();
-        note_->setText(QStringLiteral("No GK-2A observation (GK2A_IR_0p01K.png) found in this folder. Choose another folder, or receive GK-2A first."));
+        note_->setText(nadir::tr_("No GK-2A observation (GK2A_IR_0p01K.png) found in this folder. Choose another folder, or receive GK-2A first."));
         view_->update();
         applyLead();
         return;
@@ -911,7 +911,7 @@ void GlobePage::applyLead() {
     if (steps <= 0 || folder.isEmpty()) {
         if (steps > 0) {
             aiNote_->show();
-            aiNote_->setText(QStringLiteral("The AI nowcast needs this observation's brightness temperatures (GK2A_IR_0p01K.png), which this folder does not have."));
+            aiNote_->setText(nadir::tr_("The AI nowcast needs this observation's brightness temperatures (GK2A_IR_0p01K.png), which this folder does not have."));
         } else {
             aiNote_->hide();
         }
@@ -931,11 +931,10 @@ void GlobePage::applyLead() {
                        nadir::tr_("AI nowcast +%1 min · valid %2 UTC (from %3 and %4)")
                            .arg(steps * 10).arg(valid, QFileInfo(forecastPrevious_).fileName().left(13),
                                                 QFileInfo(folder).fileName().left(13)));
-        aiNote_->setText(QStringLiteral(
-            "Model: %1. Method: block-matching winds + advection + a small neural-network correction trained on this station's data, run offline."
+        aiNote_->setText(nadir::tr_("Model: %1. Method: block-matching winds + advection + a small neural-network correction trained on this station's data, run offline."
             "Held-out test (10-07 05:20, 05:30 → 05:40, not used for training): +10 min RMSE 3.4 K, persistence 5.0 K, advection only 3.7 K; "
             "cold cloud (<240 K) CSI 0.83. The error grows with lead time and new convection cannot be forecast; trained on only 4 cases, it improves as this station collects more data.")
-                             .arg(forecastModel_));
+                         .arg(forecastModel_));
         return;
     }
     view_->showObserved();
@@ -1027,8 +1026,8 @@ void GlobePage::runQuery() {
     const double lat = qLat_->value(), lon = qLon_->value();
     {
         QSettings settings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-        settings.setValue(nadir::tr_("globe/queryLat"), lat);
-        settings.setValue(nadir::tr_("globe/queryLon"), lon);
+        settings.setValue(QStringLiteral("globe/queryLat"), lat);
+        settings.setValue(QStringLiteral("globe/queryLon"), lon);
     }
     view_->setMarker(true, lat, lon);
     qResult_->show();
@@ -1043,7 +1042,7 @@ void GlobePage::runQuery() {
     };
     double c, r, edge;
     if (obs.empty()) {
-        qResult_->setText(QStringLiteral("<b>%1°, %2°</b>: this observation has no brightness temperatures (GK2A_IR_0p01K.png), so it cannot be queried. Choose an observation with \"True-colour base + cloud\".")
+        qResult_->setText(nadir::tr_("<b>%1°, %2°</b>: this observation has no brightness temperatures (GK2A_IR_0p01K.png), so it cannot be queried. Choose an observation with \"True-colour base + cloud\".")
                               .arg(lat, 0, 'f', 3).arg(lon, 0, 'f', 3));
         return;
     }
@@ -1088,7 +1087,7 @@ void GlobePage::runQuery() {
                        .arg(zen > 70.0 ? nadir::tr_(", large: values read colder and blurrier") : QString());
     if (!haveForecast) {
         foot += forecastRunning_ ? nadir::tr_(" The AI nowcast is running; +10/+20/+30/+60 min are added when it finishes.")
-                                 : nadir::tr_(" Choose an AI nowcast lead time to get values 10–60 minutes ahead (needs the observation from 10 minutes earlier).");
+                                 : nadir::tr_("Choose an AI nowcast lead time to get values 10–60 minutes ahead (needs the observation from 10 minutes earlier).");
         if (!forecastRunning_ && !previousFolder(currentFolder_).isEmpty()) startForecast();
     }
     qResult_->setText(nadir::tr_("<b>%1°, %2°</b><table>%3</table><span style='color:#6e737a'>%4</span>")

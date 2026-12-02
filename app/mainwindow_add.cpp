@@ -184,7 +184,7 @@ QWidget* MainWindow::makeAddPage() {
     addFileTree_->header()->setSectionResizeMode(0, QHeaderView::Stretch);
     addFileTree_->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
     ll->addWidget(addFileTree_, 1);
-    auto* listNote = new QLabel(QStringLiteral("Files under folders named ADD, filed as <spacecraft>/ADD/<data type>/.\n"
+    auto* listNote = new QLabel(nadir::tr_("Files under folders named ADD, filed as <spacecraft>/ADD/<data type>/.\n"
                                                "Name format: ADD_<type>_<seq>_<YYYYMMDD>_<hhmmss>_<segment>.lrit"));
     listNote->setObjectName(QStringLiteral("Note"));
     listNote->setWordWrap(true);
@@ -271,9 +271,8 @@ void MainWindow::refreshAddFiles() {
         : (decoder_ != nullptr ? decoder_->outputRoot() : nadirstation::defaultDataRoot());
     QDir root(chosen);
     if (!root.exists()) {
-        addSummary_->setText(QStringLiteral(
-            "Output folder not found: %1\nReceive an observation, or import one, and rescan.")
-            .arg(root.absolutePath()));
+        addSummary_->setText(nadir::tr_("Output folder not found: %1\nReceive an observation, or import one, and rescan.")
+                                 .arg(root.absolutePath()));
         return;
     }
 
@@ -355,9 +354,9 @@ void MainWindow::refreshAddFiles() {
         addContent_->setVisible(true);
         addContentImage_->setVisible(false);
         addStructure_->clear();
-        addSummary_->setText(QStringLiteral(
-            "No additional data under %1.\nAdditional data is filed as <spacecraft>/ADD/<data type>/; "
-            "an empty list usually means only imagery has been received.").arg(root.absolutePath()));
+        addSummary_->setText(nadir::tr_("No additional data under %1.\nAdditional data is filed as <spacecraft>/ADD/<data type>/; "
+                                        "an empty list usually means only imagery has been received.")
+                                 .arg(root.absolutePath()));
         return;
     }
     // The first file is opened rather than left for a click: an empty pane reads as a failed load.

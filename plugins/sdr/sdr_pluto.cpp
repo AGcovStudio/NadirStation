@@ -19,7 +19,8 @@ public:
     int abiVersion() const override { return nadir::sdk::kAbiVersion; }
 
     QList<nadir::sdk::ReceiverInfo> receivers() const override {
-        return {{QStringLiteral("pluto"), QStringLiteral("PlutoSDR"), QStringLiteral("ADALM-PLUTO over IP or USB")}};
+        return {{QStringLiteral("pluto"), NADIR_TEXT("PlutoSDR"),
+             NADIR_TEXT("ADALM-PLUTO over IP or USB")}};
     }
 
     nadir::sdk::IReceiver* createReceiver(const QString& id) override {

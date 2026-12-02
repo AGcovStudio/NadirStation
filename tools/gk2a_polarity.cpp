@@ -19,8 +19,8 @@
 //
 // Run: FY2G_GK2APolarity <file> --rate <Hz> [--format int16] [--blocks N]
 
-#include "../src/dsp.h"
-#include "../src/gk2adecoder.h"
+#include "dsp.h"
+#include "gk2adecoder.h"
 
 #include <algorithm>
 #include <cmath>

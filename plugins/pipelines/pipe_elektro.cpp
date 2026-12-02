@@ -364,8 +364,8 @@ class ElektroPlugin final : public QObject, public nadir::sdk::IPipelinePlugin {
 public:
     int abiVersion() const override { return nadir::sdk::kAbiVersion; }
     QList<nadir::sdk::PipelineInfo> pipelines() const override {
-        return {{QStringLiteral("elektro-xrit"), QStringLiteral("ELEKTRO-L LRIT / HRIT"),
-                 QStringLiteral("BPSK 294 ksym/s or OQPSK 1.15 Msym/s, 1691 MHz")}};
+        return {{QStringLiteral("elektro-xrit"), NADIR_TEXT("ELEKTRO-L LRIT / HRIT"),
+             NADIR_TEXT("BPSK 294 ksym/s or OQPSK 1.15 Msym/s, 1691 MHz")}};
     }
     nadir::sdk::IPipeline* createPipeline(const QString& id) override {
         if (id != QStringLiteral("elektro-xrit")) return nullptr;

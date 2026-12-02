@@ -394,10 +394,10 @@ struct PassPage::Job {
 
 PassPage::PassPage(QWidget* parent) : QWidget(parent) {
     QSettings s = appSettings();
-    station_.latDeg = s.value(nadir::tr_("station/latDeg"), 0.0).toDouble();
-    station_.lonDeg = s.value(nadir::tr_("station/lonDeg"), 0.0).toDouble();
-    station_.altM = s.value(nadir::tr_("station/altM"), 0.0).toDouble();
-    horizonDeg_ = s.value(nadir::tr_("station/horizonDeg"), 0.0).toDouble();
+    station_.latDeg = s.value(QStringLiteral("station/latDeg"), 0.0).toDouble();
+    station_.lonDeg = s.value(QStringLiteral("station/lonDeg"), 0.0).toDouble();
+    station_.altM = s.value(QStringLiteral("station/altM"), 0.0).toDouble();
+    horizonDeg_ = s.value(QStringLiteral("station/horizonDeg"), 0.0).toDouble();
     stationSet_ = s.value(QStringLiteral("station/set"), false).toBool();
     for (const QString& n : s.value(QStringLiteral("passes/selected")).toStringList()) {
         bool ok = false;
@@ -405,7 +405,7 @@ PassPage::PassPage(QWidget* parent) : QWidget(parent) {
         if (ok && !checked_.contains(id)) checked_ << id;
     }
     followedNorad_ = s.value(QStringLiteral("passes/followed"), 0).toInt();
-    tleFiles_ = s.value(nadir::tr_("passes/tleFiles")).toStringList();
+    tleFiles_ = s.value(QStringLiteral("passes/tleFiles")).toStringList();
 
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(10, 8, 10, 8);
@@ -429,7 +429,7 @@ PassPage::PassPage(QWidget* parent) : QWidget(parent) {
     tleLabel_->setStyleSheet(QStringLiteral("color:#9a9ea5;"));
     top->addWidget(tleLabel_);
     auto* addTle = new QPushButton(nadir::tr_("Add TLE…"));
-    addTle->setToolTip(QStringLiteral("Add a TLE file in 2-line or 3-line format (Celestrak / Space-Track / Orbitron .txt files all work).\n"
+    addTle->setToolTip(nadir::tr_("Add a TLE file in 2-line or 3-line format (Celestrak / Space-Track / Orbitron .txt files all work).\n"
                                       "fy2.tle is always included."));
     connect(addTle, &QPushButton::clicked, this, &PassPage::addTleFiles);
     top->addWidget(addTle);
@@ -447,9 +447,9 @@ PassPage::PassPage(QWidget* parent) : QWidget(parent) {
     top->addWidget(updateBtn_);
     autoUpdate_ = new QCheckBox(nadir::tr_("Update at start-up"));
     autoUpdate_->setToolTip(nadir::tr_("Download the latest TLEs in the background at every start; without a network it is skipped and the local files are used"));
-    autoUpdate_->setChecked(s.value(nadir::tr_("passes/autoUpdate"), true).toBool());
+    autoUpdate_->setChecked(s.value(QStringLiteral("passes/autoUpdate"), true).toBool());
     connect(autoUpdate_, &QCheckBox::toggled, this, [](bool on) {
-        appSettings().setValue(nadir::tr_("passes/autoUpdate"), on);
+        appSettings().setValue(QStringLiteral("passes/autoUpdate"), on);
     });
     top->addWidget(autoUpdate_);
     root->addLayout(top);
@@ -500,12 +500,12 @@ PassPage::PassPage(QWidget* parent) : QWidget(parent) {
     minPeak_->setRange(0, 89);
     minPeak_->setDecimals(0);
     minPeak_->setSuffix(QStringLiteral("°"));
-    minPeak_->setValue(s.value(nadir::tr_("passes/minPeak"), 5.0).toDouble());
+    minPeak_->setValue(s.value(QStringLiteral("passes/minPeak"), 5.0).toDouble());
     minPeak_->setToolTip(nadir::tr_("Passes whose highest elevation is below this are not listed"));
     opts->addWidget(minPeak_, 1, 1);
     onlyVisible_ = new QCheckBox(nadir::tr_("Visual passes only"));
     onlyVisible_->setToolTip(nadir::tr_("The satellite is sunlit while the station is in darkness (Sun below −6°)"));
-    onlyVisible_->setChecked(s.value(nadir::tr_("passes/onlyVisible"), false).toBool());
+    onlyVisible_->setChecked(s.value(QStringLiteral("passes/onlyVisible"), false).toBool());
     opts->addWidget(onlyVisible_, 2, 0, 1, 2);
     utc_ = new QCheckBox(nadir::tr_("Times in UTC"));
     utc_->setChecked(s.value(QStringLiteral("passes/utc"), false).toBool());
@@ -534,11 +534,11 @@ PassPage::PassPage(QWidget* parent) : QWidget(parent) {
         scheduleCompute();
     });
     connect(minPeak_, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this](double v) {
-        appSettings().setValue(nadir::tr_("passes/minPeak"), v);
+        appSettings().setValue(QStringLiteral("passes/minPeak"), v);
         scheduleCompute();
     });
     connect(onlyVisible_, &QCheckBox::toggled, this, [this](bool on) {
-        appSettings().setValue(nadir::tr_("passes/onlyVisible"), on);
+        appSettings().setValue(QStringLiteral("passes/onlyVisible"), on);
         fillTable();
     });
     connect(utc_, &QCheckBox::toggled, this, [this](bool on) {
@@ -596,9 +596,9 @@ PassPage::PassPage(QWidget* parent) : QWidget(parent) {
     freqMHz_->setRange(1, 100000);
     freqMHz_->setDecimals(4);
     freqMHz_->setSuffix(nadir::tr_(" MHz"));
-    freqMHz_->setValue(s.value(nadir::tr_("passes/freqMHz"), 137.1).toDouble());
+    freqMHz_->setValue(s.value(QStringLiteral("passes/freqMHz"), 137.1).toDouble());
     connect(freqMHz_, qOverload<double>(&QDoubleSpinBox::valueChanged), this, [this](double v) {
-        appSettings().setValue(nadir::tr_("passes/freqMHz"), v);
+        appSettings().setValue(QStringLiteral("passes/freqMHz"), v);
         liveTick();
     });
     fr->addWidget(freqMHz_, 1);
@@ -725,13 +725,13 @@ void PassPage::addTleFiles() {
     if (files.isEmpty()) return;
     for (const QString& f : files)
         if (!tleFiles_.contains(f)) tleFiles_ << f;
-    appSettings().setValue(nadir::tr_("passes/tleFiles"), tleFiles_);
+    appSettings().setValue(QStringLiteral("passes/tleFiles"), tleFiles_);
     reloadTle();
 }
 
 void PassPage::clearTleFiles() {
     tleFiles_.clear();
-    appSettings().setValue(nadir::tr_("passes/tleFiles"), tleFiles_);
+    appSettings().setValue(QStringLiteral("passes/tleFiles"), tleFiles_);
     reloadTle();
 }
 
@@ -1176,7 +1176,7 @@ void PassPage::updateTleOnline(bool force) {
     triedFallback_ = false;
     auto request = [this](const QString& url, const QString& kind, const QString& target) { startDownload(url, kind, target); };
 
-    const QStringList groups = appSettings().value(nadir::tr_("passes/onlineGroups"), kDefaultGroups).toStringList();
+    const QStringList groups = appSettings().value(QStringLiteral("passes/onlineGroups"), kDefaultGroups).toStringList();
     for (const QString& g : groups) {
         const QString file = QDir(tleCacheDir()).filePath(g + QStringLiteral(".txt"));
         if (!force && fresh(file)) { ++downloadsSkipped_; continue; }

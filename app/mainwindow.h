@@ -52,6 +52,8 @@ public:
     // against the service it came from. The satellite decides the symbol rate and the modulation,
     // and a mismatched selection decodes nothing.
     void selectSatelliteByName(const QString& name);
+    // Runs the pipeline or JSON chain with this id instead of the one the satellite would choose.
+    void setPipelineOverride(const QString& id);
     // Shows the page with this name -- processing, image, add, system, telemetry, settings. Used by
     // --page so a page can be opened without driving the interface, which the tabs do not allow.
     void showPageByName(const QString& name);

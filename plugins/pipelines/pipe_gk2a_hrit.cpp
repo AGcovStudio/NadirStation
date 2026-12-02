@@ -300,8 +300,8 @@ class Gk2aHritPlugin final : public QObject, public nadir::sdk::IPipelinePlugin 
 public:
     int abiVersion() const override { return nadir::sdk::kAbiVersion; }
     QList<nadir::sdk::PipelineInfo> pipelines() const override {
-        return {{QStringLiteral("gk2a-hrit"), QStringLiteral("GK-2A HRIT"),
-                 QStringLiteral("QPSK 3 Msym/s, r=1/2 K=7, RS(255,223), xRIT with AES key")}};
+        return {{QStringLiteral("gk2a-hrit"), NADIR_TEXT("GK-2A HRIT"),
+             NADIR_TEXT("QPSK 3 Msym/s, r=1/2 K=7, RS(255,223), xRIT with AES key")}};
     }
     nadir::sdk::IPipeline* createPipeline(const QString& id) override {
         if (id != QStringLiteral("gk2a-hrit")) return nullptr;

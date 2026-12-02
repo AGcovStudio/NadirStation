@@ -5,7 +5,7 @@
 # library: the plugin registry and the interface-text lookup.
 
 add_library(nadir_dsp SHARED
-    dsp/Dsp.cpp
+    "${PROJECT_SOURCE_DIR}/dsp/Dsp.cpp"
     "${PROJECT_SOURCE_DIR}/sdk/include/nadir/dsp/Dsp.h"
     "${PROJECT_SOURCE_DIR}/sdk/include/nadir/dsp/SpectrumTap.h")
 target_link_libraries(nadir_dsp PUBLIC nadir_sdk)
@@ -17,13 +17,16 @@ add_library(nadir_core SHARED
     src/ReceiverBridge.cpp
     src/IqFile.cpp
     src/JsonPipeline.cpp
-    "${PROJECT_SOURCE_DIR}/src/runtime_logger.cpp"
+    "${PROJECT_SOURCE_DIR}/app/support/runtime_logger.cpp"
     include/nadir/core/I18n.h
     include/nadir/core/PluginRegistry.h
     include/nadir/core/ReceiverBridge.h
     include/nadir/core/IqFile.h)
 target_include_directories(nadir_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include"
-    PRIVATE "${PROJECT_SOURCE_DIR}/src")
+    PRIVATE ${NADIR_APP_INCLUDE_DIRS})
+# Builds the classes marked NADIR_CORE_API as exports; consumers see them as imports. Without the
+# pair, a signal connection across the module boundary fails on Windows (see Export.h).
+target_compile_definitions(nadir_core PRIVATE NADIR_CORE_BUILD)
 target_link_libraries(nadir_core PUBLIC nadir_sdk nadir_dsp Qt6::Core Qt6::Gui Qt6::Widgets)
 set_target_properties(nadir_core PROPERTIES OUTPUT_NAME nadir_core)
 
@@ -37,4 +40,12 @@ set_target_properties(nadir_core nadir_dsp PROPERTIES
 # it directly. Its crash handler needs dbghelp on Windows.
 if(WIN32)
     target_link_libraries(nadir_core PRIVATE dbghelp)
+    # Naming an export (Export.h) turns MinGW's implicit "export every symbol" off, so the rest of
+    # the library -- the log, the IQ file helpers, everything the plugins call -- would disappear
+    # from the import library. Keep the previous behaviour alongside the explicit ones.
+    if(MSVC)
+        set_target_properties(nadir_core PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS TRUE)
+    else()
+        target_link_options(nadir_core PRIVATE "-Wl,--export-all-symbols")
+    endif()
 endif()

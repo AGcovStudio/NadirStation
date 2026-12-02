@@ -13,7 +13,7 @@ QWidget* MainWindow::makeImagePage() {
 
     // Left: the observations this session knows about.
     importSession_ = new QPushButton(nadir::tr_("Import…"));
-    importSession_->setToolTip(QStringLiteral("Open an observation's JSON manifest (FY2_Observation.json, GK2A_Observation.json, MetOp_Observation.json …)"));
+    importSession_->setToolTip(nadir::tr_("Open an observation's JSON manifest (FY2_Observation.json, GK2A_Observation.json, MetOp_Observation.json …)"));
     Card left = card(nadir::tr_("Observations"), importSession_);
     left.frame->setFixedWidth(280);
     sessions_ = new QListWidget;
@@ -124,9 +124,8 @@ QWidget* MainWindow::makeImagePage() {
     rgbFormula_ = new QLineEdit;
     rgbFormula_->setPlaceholderText(nadir::tr_("ch2, ch2, ch1"));
     rgbFormula_->setText(QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"))
-                             .value(nadir::tr_("images/rgbFormula"), nadir::tr_("ch2, ch2, ch1")).toString());
-    rgbFormula_->setToolTip(QStringLiteral(
-        "Red, green, blue: one expression each, separated by commas (one expression gives a grey picture).\n"
+                             .value(QStringLiteral("images/rgbFormula"), nadir::tr_("ch2, ch2, ch1")).toString());
+    rgbFormula_->setToolTip(nadir::tr_("Red, green, blue: one expression each, separated by commas (one expression gives a grey picture).\n"
         "Channels are named ch1, ch2 … as listed below and read as 0 … 1.\n"
         "Allowed: numbers, + − × ÷, parentheses, inv(x) = 1 − x, abs, min, max, clamp(x, lo, hi), pow(x, y).\n"
         "Examples: ch2, ch2, ch1 · ch3a, ch2, ch1 · inv(ch4), inv(ch4), inv(ch5) · ch4 − ch5, ch4, ch5"));
@@ -173,8 +172,7 @@ QWidget* MainWindow::makeImagePage() {
     rl->addWidget(regenerateGk2a);
     connect(regenerateGk2a, &QPushButton::clicked, this, &MainWindow::regenerateGk2aRegionalProducts);
     hritProjectButton_ = new QPushButton(nadir::tr_("HRIT 5-channel calibrated projection"));
-    hritProjectButton_->setToolTip(QStringLiteral(
-        "Converts the five channels of the current GK-2A HRIT observation to brightness temperature (K) or albedo (%) with each channel's calibration table, "
+    hritProjectButton_->setToolTip(nadir::tr_("Converts the five channels of the current GK-2A HRIT observation to brightness temperature (K) or albedo (%) with each channel's calibration table, "
         "projects them onto an equirectangular grid for the centre and extent above, and saves them in the Projection subfolder of the observation folder "
         "(per channel: one 16-bit image in 0.01 units and one image with a legend). Never generated automatically while receiving."));
     rl->addWidget(hritProjectButton_);
@@ -578,7 +576,7 @@ QWidget* MainWindow::makeImagePage() {
             .arg(title, outPath), 9000);
     });
     rl->addSpacing(8);
-    auto* note = label(QStringLiteral("Regional products use the selected satellite and its position from the TLE at observation time. "
+    auto* note = label(nadir::tr_("Regional products use the selected satellite and its position from the TLE at observation time. "
                                       "Numeric TBB images show the calibrated temperature under the cursor; display copies carry a grayscale legend."), "Note");
     note->setWordWrap(true);
     rl->addWidget(note);
@@ -724,14 +722,13 @@ void MainWindow::onImageReady(const QString& timestamp, const QList<QString>& pa
                 delete sessions_->takeItem(0);
             droppedSessionCount_ += removed;
             if (sessionsHint_ != nullptr) {
-                sessionsHint_->setText(QStringLiteral(
-                    "Showing the most recent %1 sessions; %2 older ones remain on disk.")
-                    .arg(kMaxSessionItems).arg(droppedSessionCount_));
+                sessionsHint_->setText(nadir::tr_("Showing the most recent %1 sessions; %2 older ones remain on disk.")
+                                           .arg(kMaxSessionItems).arg(droppedSessionCount_));
             }
         }
     }
     item->setText(timestamp);
-    if(hritSession)item->setToolTip(QStringLiteral("Raw HRIT segments: %1/{VI006,SW038,WV069,IR105,IR123}/IMG_FD_*.hrit")
+    if(hritSession)item->setToolTip(nadir::tr_("Raw HRIT segments: %1/{VI006,SW038,WV069,IR105,IR123}/IMG_FD_*.hrit")
         .arg(directory));
     item->setData(Qt::UserRole, imagePaths);
     item->setData(Qt::UserRole + 1, visPath);
@@ -1130,7 +1127,7 @@ void MainWindow::refreshRgbChannels() {
     }
     QStringList parts;
     for (const auto& [name, info] : files) parts << QStringLiteral("%1 %2").arg(name, info.second);
-    rgbChannels_->setText(nadir::tr_("Channels: ") + parts.join(QStringLiteral(" · ")));
+    rgbChannels_->setText(nadir::tr_("Channels: %1").arg(parts.join(QStringLiteral(" · "))));
 }
 
 void MainWindow::composeRgbFromFormula() {

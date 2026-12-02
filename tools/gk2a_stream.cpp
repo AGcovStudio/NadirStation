@@ -18,11 +18,11 @@
 // Usage: NadirStation_GK2AStream <file> --rate <Hz> [--format int16|float32]
 //                        [--symbol-rate 128000] [--sweep] [--block 1048576] [--verbose]
 
-#include "../src/dsp.h"
-#include "../src/gk2adecoder.h"
-#include "../src/des.h"
-#include "../src/gk2adatalink.h"
-#include "../src/lritadd.h"
+#include "dsp.h"
+#include "gk2adecoder.h"
+#include "des.h"
+#include "gk2adatalink.h"
+#include "lritadd.h"
 
 #include <QCoreApplication>
 #include <QDir>

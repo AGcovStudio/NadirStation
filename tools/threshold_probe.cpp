@@ -18,8 +18,8 @@
 // Output: one line per point,
 //   POINT <label> target=<dB> measured=<dB> snr=<decoder dB> <stage>=<passed>/<rejected> ...
 
-#include "../src/nadirstationdecoder.h"
-#include "../src/pipelinediag.h"
+#include "nadirstationdecoder.h"
+#include "pipelinediag.h"
 
 #include <QCoreApplication>
 #include <QDir>

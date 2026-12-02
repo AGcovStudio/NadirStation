@@ -78,6 +78,9 @@ public:
     // signal that looks locked while the frames never sync.
     void setSymbolRate(double symbolRate);
     double symbolRate() const { return symbolRate_; }
+    // Runs one pipeline by id even if it would not be selected for this spacecraft (a JSON chain
+    // being tried out, a recording measured through a different front end). Empty: normal choice.
+    void setForcedPipeline(const QString& id) { forcedPipeline_ = id; pipelineDirty_ = true; }
     void setIngressBackpressureEnabled(bool enabled);
     void setSourceLabel(const QString& label) { sourceLabel_ = label; }
     // Which spacecraft the operator selected. The decoder needs it to place its
@@ -171,6 +174,7 @@ private:
     std::unique_ptr<nadir::JsonPipeline> jsonPipeline_;
     nadir::sdk::IPipeline* activePipeline() const;   // defined where JsonPipeline is complete
     std::atomic<bool> pipelineDirty_{true};
+    QString forcedPipeline_;
 
     struct DeframedFrame {
         QByteArray bits;

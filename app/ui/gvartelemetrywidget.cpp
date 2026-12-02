@@ -255,7 +255,7 @@ GvarTelemetryWidget::GvarTelemetryWidget(QWidget* parent) : QWidget(parent) {
     head->addStretch();
     head->addWidget(statusLabel_);
     root->addLayout(head);
-    auto* note = new QLabel(QStringLiteral("GVAR has no forward error correction: about 0.3% symbol errors leave a few wrong bits in each 278-byte block 0."
+    auto* note = new QLabel(nadir::tr_("GVAR has no forward error correction: about 0.3% symbol errors leave a few wrong bits in each 278-byte block 0."
                                             "The Consensus column takes each field's most frequent value over the last 48 blocks 0 (fields that stay fixed within a frame); Latest is the raw decode of the last block. Where they differ, the latest block has bit errors."
                                             "Fields that change every scan (scan counts, times …) have no consensus; only the latest block is shown."));
     note->setWordWrap(true);
@@ -328,7 +328,7 @@ GvarTelemetryWidget::GvarTelemetryWidget(QWidget* parent) : QWidget(parent) {
     auto* prodPage = new QWidget;
     auto* pl = new QVBoxLayout(prodPage);
     pl->setContentsMargins(10, 12, 10, 10);
-    auto* pnote = new QLabel(QStringLiteral("Blocks other than block 0 and the imager blocks (block number ≥ 11). They are saved as received and shown in hexadecimal; their internal structure is not decoded field by field; "
+    auto* pnote = new QLabel(nadir::tr_("Blocks other than block 0 and the imager blocks (block number ≥ 11). They are saved as received and shown in hexadecimal; their internal structure is not decoded field by field; "
                                             "the latest of each kind is written to the Telemetry_… / Products folder of the output directory."));
     pnote->setWordWrap(true);
     pnote->setStyleSheet(QStringLiteral("color:#9a9ea5;font-size:12px;"));
@@ -426,38 +426,38 @@ void GvarTelemetryWidget::setTelemetry(const QByteArray& block0, const QByteArra
     // --- chips
     const uint8_t* b;
     b = best("SPCID");
-    chips_[0]->setText(QStringLiteral("Spacecraft SPCID / SPSID\n%1 / %2").arg(uval("SPCID", b)).arg(uval("SPSID", best("SPSID"))));
+    chips_[0]->setText(nadir::tr_("Spacecraft SPCID / SPSID\n%1 / %2").arg(uval("SPCID", b)).arg(uval("SPSID", best("SPSID"))));
     b = best("IMODE");
-    chips_[1]->setText(QStringLiteral("Imaging mode IMODE\n%1 · %2").arg(uval("IMODE", b)).arg(QString::fromUtf8(imodeName(int(uval("IMODE", b))))));
+    chips_[1]->setText(nadir::tr_("Imaging mode IMODE\n%1 · %2").arg(uval("IMODE", b)).arg(QString::fromUtf8(imodeName(int(uval("IMODE", b))))));
     {
         const DocTime cf = tval("CIFST", best("CIFST"));
-        chips_[2]->setText(QStringLiteral("Frame IFRAM · frame start CIFST\n%1 · %2").arg(uval("IFRAM", best("IFRAM"))).arg(cf.valid ? fromStd(formatTimeIso(cf)).left(19) + nadir::tr_(" UTC") : QStringLiteral("—")));
+        chips_[2]->setText(nadir::tr_("Frame IFRAM · frame start CIFST\n%1 · %2").arg(uval("IFRAM", best("IFRAM"))).arg(cf.valid ? fromStd(formatTimeIso(cf)).left(19) + nadir::tr_(" UTC") : QStringLiteral("—")));
     }
-    chips_[3]->setText(QStringLiteral("Sub-point SUBLA / SUBLO\n%1° / %2°").arg(fval("SUBLA", best("SUBLA")), 0, 'f', 3).arg(fval("SUBLO", best("SUBLO")), 0, 'f', 3));
-    chips_[4]->setText(QStringLiteral("Scan count RISCT / AISCT\n%1 / %2").arg(uval("RISCT", latest)).arg(uval("AISCT", latest)));
+    chips_[3]->setText(nadir::tr_("Sub-point SUBLA / SUBLO\n%1° / %2°").arg(fval("SUBLA", best("SUBLA")), 0, 'f', 3).arg(fval("SUBLO", best("SUBLO")), 0, 'f', 3));
+    chips_[4]->setText(nadir::tr_("Scan count RISCT / AISCT\n%1 / %2").arg(uval("RISCT", latest)).arg(uval("AISCT", latest)));
     const int west = int(uval("IWFPX", best("IWFPX"))), east = int(uval("IEFPX", best("IEFPX")));
     const int north = int(uval("INFLN", best("INFLN"))), south = int(uval("ISFLN", best("ISFLN")));
     const int insln = int(uval("INSLN", latest));
     {
         const double prog = south > north ? 100.0 * (insln - north) / double(south - north) : 0.0;
-        chips_[5]->setText(QStringLiteral("Current scan line INSLN\n%1 · %2% through the frame").arg(insln).arg(std::clamp(prog, 0.0, 100.0), 0, 'f', 1));
+        chips_[5]->setText(nadir::tr_("Current scan line INSLN\n%1 · %2% through the frame").arg(insln).arg(std::clamp(prog, 0.0, 100.0), 0, 'f', 1));
     }
-    chips_[6]->setText(QStringLiteral("Frame type · size (pixels × lines)\n%1 · %2 × %3").arg(QString::fromUtf8(frameKindName(west, east, north, south))).arg(east - west + 1).arg(south - north + 1));
+    chips_[6]->setText(nadir::tr_("Frame type · size (pixels × lines)\n%1 · %2 × %3").arg(QString::fromUtf8(frameKindName(west, east, north, south))).arg(east - west + 1).arg(south - north + 1));
     {
         const DocTime tc = tval("TCURR", latest);
-        chips_[7]->setText(QStringLiteral("Current time TCURR (latest block)\n%1").arg(tc.valid ? fromStd(formatTimeIso(tc)).left(23) : nadir::tr_("invalid BCD")));
+        chips_[7]->setText(nadir::tr_("Current time TCURR (latest block)\n%1").arg(tc.valid ? fromStd(formatTimeIso(tc)).left(23) : nadir::tr_("invalid BCD")));
     }
-    chips_[8]->setText(QStringLiteral("Block 0 received / parity ok\n%1 / %2").arg(blocks0).arg(parityOk));
+    chips_[8]->setText(nadir::tr_("Block 0 received / parity ok\n%1 / %2").arg(blocks0).arg(parityOk));
     if (compared > 0)
-        chips_[9]->setText(QStringLiteral("Telemetry bit errors (vs consensus)\n%1 / %2 bit ≈ %3").arg(errBits).arg(compared).arg(double(errBits) / double(compared), 0, 'e', 1));
+        chips_[9]->setText(nadir::tr_("Telemetry bit errors (vs consensus)\n%1 / %2 bit ≈ %3").arg(errBits).arg(compared).arg(double(errBits) / double(compared), 0, 'e', 1));
     else
-        chips_[9]->setText(QStringLiteral("Telemetry bit errors (vs consensus)\nneeds at least 4 blocks"));
+        chips_[9]->setText(nadir::tr_("Telemetry bit errors (vs consensus)\nneeds at least 4 blocks"));
     {
         const auto& d = defOf("ISCAN");
         const QString hexWord = QString::number(decodeU(latest + d.off, 4), 16).rightJustified(8, QLatin1Char('0')).toUpper();
-        chips_[10]->setText(QStringLiteral("Scan status ISCAN\n0x%1 · set: %2").arg(hexWord, fromStd(iscanBits(latest + d.off))));
+        chips_[10]->setText(nadir::tr_("Scan status ISCAN\n0x%1 · set: %2").arg(hexWord, fromStd(iscanBits(latest + d.off))));
     }
-    chips_[11]->setText(QStringLiteral("GVAR lines × pixels\n%1 × %2").arg(uval("IGVLN", best("IGVLN"))).arg(uval("IGVPX", best("IGVPX"))));
+    chips_[11]->setText(nadir::tr_("GVAR lines × pixels\n%1 × %2").arg(uval("IGVLN", best("IGVLN"))).arg(uval("IGVPX", best("IGVPX"))));
 
     // --- geometry
     GvarGeometryView::Data g;

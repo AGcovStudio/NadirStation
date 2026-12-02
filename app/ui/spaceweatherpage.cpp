@@ -294,8 +294,7 @@ SpaceWeatherPage::SpaceWeatherPage(QWidget* parent) : QWidget(parent) {
     }
     root->addLayout(grid, 1);
 
-    auto* note = new QLabel(QStringLiteral(
-        "Source  ELEKTRO-L N4 · GGAK · telemetry received at this station (165.8°E)    |    time  UTC    |    statistics  10-minute means; the median over the chosen window is the station baseline.\n"
+    auto* note = new QLabel(nadir::tr_("Source  ELEKTRO-L N4 · GGAK · telemetry received at this station (165.8°E)    |    time  UTC    |    statistics  10-minute means; the median over the chosen window is the station baseline.\n"
         "Particles / cosmic rays: count rates in s⁻¹, not calibrated fluxes, and not convertible to NOAA S levels. Magnetic field: 0.01 nT per count is an inferred scale; B1–B3 are instrument axes and only the change is shown.\n"
         "Station-relative indices: particles 1.5× / 3× / 10×, cosmic-ray decrease 3% / 6% / 10%, field disturbance 2× / 4× / 8×. The solar X-ray / UV channels are unverified and do not count towards the overall level."));
     note->setWordWrap(true);

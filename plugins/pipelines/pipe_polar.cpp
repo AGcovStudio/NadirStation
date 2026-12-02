@@ -497,8 +497,8 @@ class PolarPlugin final : public QObject, public nadir::sdk::IPipelinePlugin {
 public:
     int abiVersion() const override { return nadir::sdk::kAbiVersion; }
     QList<nadir::sdk::PipelineInfo> pipelines() const override {
-        return {{QStringLiteral("polar-hrpt"), QStringLiteral("MetOp AHRPT / METEOR HRPT"),
-                 QStringLiteral("QPSK 2.333 Msym/s rate 3/4, or METEOR 665.4 kbit/s residual carrier")}};
+        return {{QStringLiteral("polar-hrpt"), NADIR_TEXT("MetOp AHRPT / METEOR HRPT"),
+             NADIR_TEXT("QPSK 2.333 Msym/s rate 3/4, or METEOR 665.4 kbit/s residual carrier")}};
     }
     nadir::sdk::IPipeline* createPipeline(const QString& id) override {
         if (id != QStringLiteral("polar-hrpt")) return nullptr;

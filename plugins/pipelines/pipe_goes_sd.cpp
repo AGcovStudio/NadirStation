@@ -190,8 +190,8 @@ class GoesSdPlugin final : public QObject, public nadir::sdk::IPipelinePlugin {
 public:
     int abiVersion() const override { return nadir::sdk::kAbiVersion; }
     QList<nadir::sdk::PipelineInfo> pipelines() const override {
-        return {{QStringLiteral("goes-sd"), QStringLiteral("GOES SD"),
-                 QStringLiteral("Sensor Data 2.6208 Mbit/s, imager scans and sounder")}};
+        return {{QStringLiteral("goes-sd"), NADIR_TEXT("GOES SD"),
+             NADIR_TEXT("Sensor Data 2.6208 Mbit/s, imager scans and sounder")}};
     }
     nadir::sdk::IPipeline* createPipeline(const QString& id) override {
         if (id != QStringLiteral("goes-sd")) return nullptr;

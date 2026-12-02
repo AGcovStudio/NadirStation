@@ -204,7 +204,7 @@ SystemMonitorPage::SystemMonitorPage(QWidget* parent) : QWidget(parent) {
     stationState_->setObjectName(QStringLiteral("SystemValueSmall"));
     receiverInput_ = new QLabel(nadir::tr_("PlutoSDR · IP"));
     receiverInput_->setObjectName(QStringLiteral("SystemDetail"));
-    receiverConfig_ = new QLabel(QStringLiteral("2.000 MS/s   ·   2.000 MHz\nGain 35 dB"));
+    receiverConfig_ = new QLabel(nadir::tr_("2.000 MS/s   ·   2.000 MHz\nGain 35 dB"));
     receiverConfig_->setObjectName(QStringLiteral("SystemConfig"));
     decoderSummary_ = new QLabel(nadir::tr_("Decoder waiting for telemetry"));
     decoderSummary_->setObjectName(QStringLiteral("SystemDetail"));

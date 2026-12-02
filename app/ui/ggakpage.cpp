@@ -521,7 +521,7 @@ GgakPage::GgakPage(QWidget* parent) : QWidget(parent) {
     folder_ = new QLabel(QString());
     folder_->setStyleSheet(QStringLiteral("color:#6e737a;"));
     folder_->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    load_ = new QPushButton(QStringLiteral("Open .cadu…"));
+    load_ = new QPushButton(nadir::tr_("Open .cadu…"));
     clear_ = new QPushButton(nadir::tr_("Clear"));
     hl->addWidget(state_);
     hl->addWidget(counts_);
@@ -667,8 +667,7 @@ GgakPage::GgakPage(QWidget* parent) : QWidget(parent) {
         heading(nadir::tr_("Legacy SKIF-6 layout · frame ID 32: electrons E1-E10, protons P1-P10"), false);
         for (int c = 0; c < SkifChannelCount; ++c) small(skifSmall_, c);
         row += (SkifChannelCount + 2) / 3;
-        auto* note = new QLabel(QStringLiteral(
-            "L4: ID 28 tracks the independent GOES X-ray time series; the other instrument and field assignments are inferred. "
+        auto* note = new QLabel(nadir::tr_("L4: ID 28 tracks the independent GOES X-ray time series; the other instrument and field assignments are inferred. "
             "no per-instrument telemetry/calibration handbook was found. Count and magnetic-field scales are provisional; "
             "UV/X-ray and ISP-2M remain raw/relative because absolute coefficients are unavailable. L3: IDs 48/32 are "
             "SKL-E/SKIF-6; values use reverse-engineered transfer functions. Several SKIF channels are marked "
@@ -737,8 +736,7 @@ GgakPage::GgakPage(QWidget* parent) : QWidget(parent) {
             v->addWidget(plot);
             l4Plots_.push_back(plot);
         }
-        auto* note = new QLabel(QStringLiteral(
-            "Record lengths, counters and field positions were measured from ELEKTRO-L N4 frames received on "
+        auto* note = new QLabel(nadir::tr_("Record lengths, counters and field positions were measured from ELEKTRO-L N4 frames received on "
             "2026-10-18 and 2026-10-31; no layout is published. ID 28 follows GOES X-rays; names with '?' are inferences. Values are raw counts. "
             "Count channels are shown as one-minute running means. Raw records are saved as l4_id<N>.csv."));
         note->setWordWrap(true);
@@ -835,8 +833,7 @@ GgakPage::GgakPage(QWidget* parent) : QWidget(parent) {
             productPlots_[i]->setLogScale(false);
             v->addWidget(productPlots_[i]);
         }
-        auto* caveat = new QLabel(QStringLiteral(
-            "Instrument assignments are reverse-engineered. ID 28 tracks an independent X-ray series; other names are estimates. "
+        auto* caveat = new QLabel(nadir::tr_("Instrument assignments are reverse-engineered. ID 28 tracks an independent X-ray series; other names are estimates. "
             "Values are one-minute means of raw telemetry. The GALS half-word count and FM vector change are proxies, "
             "not calibrated flux or nT. Open the L4 instruments tab for individual fields."));
         caveat->setWordWrap(true);
@@ -868,8 +865,7 @@ GgakPage::GgakPage(QWidget* parent) : QWidget(parent) {
     logScale_ = new QCheckBox(nadir::tr_("Logarithmic"));
     logScale_->setChecked(true);
     foot->addWidget(logScale_);
-    auto* note = new QLabel(QStringLiteral(
-        "L3 transfer functions are reverse-engineered (see THIRD_PARTY_NOTICES.md); several SKIF channels are explicitly uncertain "
+    auto* note = new QLabel(nadir::tr_("L3 transfer functions are reverse-engineered (see THIRD_PARTY_NOTICES.md); several SKIF channels are explicitly uncertain "
         "and SI units are not defined. L4 values use provisional field/count scaling where documented in code; "
         "instrument ID assignments are inferred. Raw telemetry is retained. Select table rows to plot them."));
     note->setStyleSheet(QStringLiteral("color:#6e737a;"));
@@ -1069,7 +1065,7 @@ void GgakPage::setStatus(int syncState, double carrierOffsetHz, double carrierTo
         .arg(goodFrames).arg(badFrames).arg(lostFrames_)
         .arg(expectedFrames_ ? 100.0 * static_cast<double>(lostFrames_) / static_cast<double>(expectedFrames_) : 0.0, 0, 'f', 1)
         .arg(snrDb, 0, 'f', 1));
-    counts_->setToolTip(QStringLiteral("lost = gaps in the master counter of instrument frames (gaps over 1000, e.g. "
+    counts_->setToolTip(nadir::tr_("lost = gaps in the master counter of instrument frames (gaps over 1000, e.g. "
                                        "between sessions, are not counted)"));
     updateUnitLabel();
     carrier_->setText(carrierFound
@@ -1495,7 +1491,7 @@ void GgakPage::refreshSpectra() {
             h.push_back(&skifHistory_[static_cast<std::size_t>(from + i)]);
         }
         plot->setData(title, labels, last, lo, hi, logScale, seriesColour(colour));
-        gram->setData(title + nadir::tr_(" over time"), labels, h, window, logScale);
+        gram->setData(nadir::tr_("%1 over time").arg(title), labels, h, window, logScale);
     };
     skif(SkifE1, QStringLiteral("E"), electronSpectrum_, electronGram_, nadir::tr_("SKIF electrons E1-E10"), 2);
     skif(SkifP1, QStringLiteral("P"), protonSpectrum_, protonGram_, nadir::tr_("SKIF protons P1-P10"), 3);
@@ -1738,7 +1734,7 @@ void GgakPage::refreshL4() {
         std::vector<GgakTrendPlot::Series> series;
         auto r28 = recordsOf(28);
         auto r12 = recordsOf(12);
-        series.push_back({nadir::tr_("ID 28 byte 2 · ") + layoutName(28), seriesColour(0), fieldSeries(r28, 28, "byte 2")});
+        series.push_back({nadir::tr_("ID 28 byte 2 · %1").arg(layoutName(28)), seriesColour(0), fieldSeries(r28, 28, "byte 2")});
         series.push_back({nadir::tr_("ID 12 byte 3"), seriesColour(1), fieldSeries(r12, 12, "byte 3")});
         set(3, series);
     }
@@ -1811,7 +1807,8 @@ QString GgakPage::refreshN4Physical(double window) {
             const double med = medianOf(pts);
             for (auto& p : pts) p.second = (p.second - med) * ch.scale;
             // Raw magnetometer axes include the spacecraft field, so show departures from a local median.
-            name += ch.scale != 1.0 ? nadir::tr_(" from median") : QStringLiteral(" (median %1)").arg(med, 0, 'f', 0);
+            name += ch.scale != 1.0 ? nadir::tr_(" from median")
+                                : nadir::tr_(" (median %1)").arg(med, 0, 'f', 0);
         } else if (ch.mode == 2) {
             runningMean(pts, 60.0);
             if (ch.scale != 1.0) for (auto& p : pts) p.second *= ch.scale;

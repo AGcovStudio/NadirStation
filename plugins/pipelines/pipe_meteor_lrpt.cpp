@@ -222,8 +222,8 @@ class MeteorLrptPlugin final : public QObject, public nadir::sdk::IPipelinePlugi
 public:
     int abiVersion() const override { return nadir::sdk::kAbiVersion; }
     QList<nadir::sdk::PipelineInfo> pipelines() const override {
-        return {{QStringLiteral("meteor-lrpt"), QStringLiteral("METEOR-M LRPT"),
-                 QStringLiteral("QPSK 72 kBd at 137.9 MHz, six channels")}};
+        return {{QStringLiteral("meteor-lrpt"), NADIR_TEXT("METEOR-M LRPT"),
+             NADIR_TEXT("QPSK 72 kBd at 137.9 MHz, six channels")}};
     }
     nadir::sdk::IPipeline* createPipeline(const QString& id) override {
         if (id != QStringLiteral("meteor-lrpt")) return nullptr;

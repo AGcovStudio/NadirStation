@@ -312,8 +312,8 @@ public:
     int abiVersion() const override { return nadir::sdk::kAbiVersion; }
 
     QList<nadir::sdk::PipelineInfo> pipelines() const override {
-        return {{QStringLiteral("elektro-ggak"), QStringLiteral("ELEKTRO-L GGAK"),
-                 QStringLiteral("PM/BPSK 5 kBd space-weather telemetry at 1693 MHz")}};
+        return {{QStringLiteral("elektro-ggak"), NADIR_TEXT("ELEKTRO-L GGAK"),
+             NADIR_TEXT("PM/BPSK 5 kBd space-weather telemetry at 1693 MHz")}};
     }
 
     nadir::sdk::IPipeline* createPipeline(const QString& id) override {

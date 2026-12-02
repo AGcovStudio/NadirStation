@@ -1,4 +1,4 @@
-#include "../src/gk2aproducts.h"
+#include "gk2aproducts.h"
 
 #include <QCoreApplication>
 #include <QGuiApplication>

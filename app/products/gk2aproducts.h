@@ -35,7 +35,7 @@
 
 #pragma once
 
-#include "../src/gk2adatalink.h"
+#include "gk2adatalink.h"
 
 #include <QImage>
 #include <QString>

@@ -17,7 +17,7 @@
 //
 // Usage: NadirStation_GK2AE2E
 
-#include "../src/gk2adecoder.h"
+#include "gk2adecoder.h"
 
 #include <algorithm>
 #include <array>

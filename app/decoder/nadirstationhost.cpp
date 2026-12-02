@@ -43,6 +43,36 @@ void NadirStationDecoder::selectPipeline() {
     config.pllBandwidth = pllBandwidth_;
 
     auto& registry = nadir::PluginRegistry::instance();
+
+    // An id given on the command line wins over the match rules. It is how a chain described in JSON
+    // is run without pretending it decodes a spacecraft it does not match, and how a recording is
+    // measured through a front end other than the one its satellite would pick.
+    if (!forcedPipeline_.isEmpty()) {
+        for (const auto& info : registry.pipelines()) {
+            if (info.id != forcedPipeline_) continue;
+            auto candidate = registry.createPipeline(info.id);
+            if (candidate) {
+                candidate->configure(this, config);
+                candidate->start();
+                pipeline_ = std::move(candidate);
+                nadirstation::log::write(QStringLiteral("Pipeline: %1 (%2, forced)").arg(info.name, info.id));
+                return;
+            }
+        }
+        QStringList forcedErrors;
+        const QString forcedDir = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("pipelines"));
+        for (const auto& spec : nadir::loadJsonPipelines(forcedDir, &forcedErrors)) {
+            if (spec.id != forcedPipeline_) continue;
+            auto candidate = std::make_unique<nadir::JsonPipeline>(spec);
+            candidate->configure(this, config);
+            candidate->start();
+            nadirstation::log::write(QStringLiteral("Pipeline: %1 (json %2, forced)").arg(spec.name, spec.path));
+            jsonPipeline_ = std::move(candidate);
+            return;
+        }
+        nadirstation::log::write(QStringLiteral("Pipeline: no pipeline or chain named %1").arg(forcedPipeline_));
+    }
+
     for (const auto& info : registry.pipelines()) {
         auto candidate = registry.createPipeline(info.id);
         if (!candidate) continue;

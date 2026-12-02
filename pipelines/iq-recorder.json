@@ -1,0 +1,11 @@
+{
+  "id": "iq-recorder",
+  "name": "IQ recorder",
+  "note": "Writes the selected downlink to a WAV exactly as received, with no decoding. Run it with --pipeline iq-recorder; it matches no spacecraft on purpose, so it can never take over from a decoder by accident.",
+  "stages": [
+    {
+      "id": "output.iq.wav",
+      "params": { "dir": "iq", "name": "reception" }
+    }
+  ]
+}

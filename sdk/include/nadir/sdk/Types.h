@@ -14,12 +14,19 @@
 #include <memory>
 #include <vector>
 
+// Marks a string as interface text without translating it here. A plugin declares its display name
+// when it registers, which happens before any page exists; the page translates the name when it
+// shows it, because that is where the language is known. The marker exists so the extractor
+// (tools/extract_strings.py) can find these strings and put them in the language file -- without it
+// a translated name would silently fall back to English.
+#define NADIR_TEXT(text) text
+
 namespace nadir::sdk {
 
 // Bumped whenever a virtual interface in this directory changes in a way that breaks an existing
 // binary. The host refuses a plugin that reports a different number instead of calling through a
 // shifted vtable, which would crash somewhere unrelated several seconds later.
-inline constexpr int kAbiVersion = 2;
+inline constexpr int kAbiVersion = 3;
 
 // One block of baseband: interleaved I/Q as complex<float>, the unit every stage of the receive
 // chain works on. Shared because the capture thread, the ingress queue and the pipeline all hold

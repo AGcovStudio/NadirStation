@@ -25,15 +25,6 @@ else()
     set(NADIR_RUNTIME_DIR "${CMAKE_BINARY_DIR}/bin")
 endif()
 
-# Where the program expects its data beside it: plugins/, lang/, pipelines/, resources/. On Linux
-# that is bin/ (the executable's own folder); on Windows the executable sits at the build root, so
-# the folders go there. One variable, so the two layouts cannot drift apart.
-if(WIN32)
-    set(NADIR_RUNTIME_DIR "${CMAKE_BINARY_DIR}")
-else()
-    set(NADIR_RUNTIME_DIR "${CMAKE_BINARY_DIR}/bin")
-endif()
-
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -97,6 +88,17 @@ function(nadir_enable_libiio target)
     endif()
 endfunction()
 
+# The application's own sources, grouped by subsystem. The folders are also include paths, so a
+# file says #include "gk2adecoder.h" and does not have to know which folder it lives in -- moving a
+# file between subsystems does not rewrite every include that mentions it.
+set(NADIR_APP_INCLUDE_DIRS
+    "${PROJECT_SOURCE_DIR}/app"
+    "${PROJECT_SOURCE_DIR}/app/ui"
+    "${PROJECT_SOURCE_DIR}/app/decoder"
+    "${PROJECT_SOURCE_DIR}/app/payload"
+    "${PROJECT_SOURCE_DIR}/app/products"
+    "${PROJECT_SOURCE_DIR}/app/support")
+
 add_subdirectory(core)
 add_subdirectory(plugins)
 
@@ -130,83 +132,84 @@ set_target_properties(nadirstation_sgp4 PROPERTIES POSITION_INDEPENDENT_CODE ON)
 # Third-party code: left as-is, it does not build clean under -Wextra.
 
 set(SOURCES
-    src/main.cpp
-    src/mainwindow.cpp
-    src/mainwindow_shell.cpp
-    src/mainwindow_live.cpp
-    src/mainwindow_images.cpp
-    src/mainwindow_add.cpp
-    src/mainwindow_settings.cpp
-    src/fy4page.cpp src/fy4page.h
-    src/spectrumwidget.cpp
-    src/constellationwidget.cpp
-    src/imageview.cpp
-    src/systemmonitorpage.cpp
-    src/decoderpage.cpp
-    src/telemetrypage.cpp
-    src/gvartelemetrywidget.cpp
-    src/nadirstationdecoder.cpp
-    src/nadirstationhost.cpp
-    src/imageproducts.cpp
-    src/mcircolour.cpp
-    src/lritadd.cpp
-    src/des.cpp
-    src/des.h
-    src/gk2aproducts.cpp
-    src/gk2aproducts.h
-    src/orbit.cpp
-    src/gk2adecoder.cpp
-    src/gk2adatalink.cpp
-    src/ggak.cpp
-    src/ggakpage.cpp
-    src/globecore.cpp
-    src/globeview.cpp
-    src/passpredict.cpp
-    src/passpage.cpp
-    src/swcore.cpp
-    src/spaceweatherpage.cpp
-    src/nowcast.cpp
+    app/main.cpp
+    app/mainwindow.cpp
+    app/mainwindow_shell.cpp
+    app/mainwindow_live.cpp
+    app/mainwindow_images.cpp
+    app/mainwindow_add.cpp
+    app/mainwindow_settings.cpp
+    app/ui/fy4page.cpp app/ui/fy4page.h
+    app/ui/spectrumwidget.cpp
+    app/ui/constellationwidget.cpp
+    app/ui/imageview.cpp
+    app/ui/systemmonitorpage.cpp
+    app/ui/decoderpage.cpp
+    app/ui/telemetrypage.cpp
+    app/ui/gvartelemetrywidget.cpp
+    app/decoder/nadirstationdecoder.cpp
+    app/decoder/nadirstationhost.cpp
+    app/products/imageproducts.cpp
+    app/products/mcircolour.cpp
+    app/payload/lritadd.cpp
+    app/payload/des.cpp
+    app/payload/des.h
+    app/products/gk2aproducts.cpp
+    app/products/gk2aproducts.h
+    app/products/orbit.cpp
+    app/payload/gk2adecoder.cpp
+    app/payload/gk2adatalink.cpp
+    app/payload/ggak.cpp
+    app/ui/ggakpage.cpp
+    app/support/globecore.cpp
+    app/ui/globeview.cpp
+    app/support/passpredict.cpp
+    app/ui/passpage.cpp
+    app/support/swcore.cpp
+    app/ui/spaceweatherpage.cpp
+    app/support/nowcast.cpp
 )
 
 set(HEADERS
-    src/mainwindow.h
-    src/mainwindow_common.h
-    src/uikit.h
-    src/uitheme.h
-    src/snrtrend.h
-    src/loadingsplash.h
-    src/busyoverlay.h
-    src/spectrumwidget.h
-    src/constellationwidget.h
-    src/imageview.h
-    src/systemmonitorpage.h
-    src/decoderpage.h
-    src/telemetrypage.h
-    src/gvartelemetrywidget.h
-    src/gvardoc.h
-    src/iqmetatypes.h
-    src/nadirstationdecoder.h
-    src/imageproducts.h
-    src/mcircolour.h
-    src/lritadd.h
-    src/orbit.h
-    src/dsp.h
-    src/gk2adecoder.h
-    src/gk2adatalink.h
-    src/ggak.h
-    src/ggakpage.h
-    src/spectrumtap.h
-    src/iqrecorder.h
-    src/globecore.h
-    src/globeview.h
-    src/passpredict.h
-    src/passpage.h
-    src/swcore.h
-    src/spaceweatherpage.h
-    src/nowcast.h
+    app/mainwindow.h
+    app/mainwindow_common.h
+    app/ui/uikit.h
+    app/ui/uitheme.h
+    app/ui/snrtrend.h
+    app/ui/loadingsplash.h
+    app/ui/busyoverlay.h
+    app/ui/spectrumwidget.h
+    app/ui/constellationwidget.h
+    app/ui/imageview.h
+    app/ui/systemmonitorpage.h
+    app/ui/decoderpage.h
+    app/ui/telemetrypage.h
+    app/ui/gvartelemetrywidget.h
+    app/payload/gvardoc.h
+    app/decoder/iqmetatypes.h
+    app/decoder/nadirstationdecoder.h
+    app/products/imageproducts.h
+    app/products/mcircolour.h
+    app/payload/lritadd.h
+    app/products/orbit.h
+    app/decoder/dsp.h
+    app/payload/gk2adecoder.h
+    app/payload/gk2adatalink.h
+    app/payload/ggak.h
+    app/ui/ggakpage.h
+    app/decoder/spectrumtap.h
+    app/decoder/iqrecorder.h
+    app/support/globecore.h
+    app/ui/globeview.h
+    app/support/passpredict.h
+    app/ui/passpage.h
+    app/support/swcore.h
+    app/ui/spaceweatherpage.h
+    app/support/nowcast.h
 )
 
 add_executable(NadirStation ${SOURCES} ${HEADERS})
+target_include_directories(NadirStation PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 # The JSON chains are data too: copied beside the executable so a new chain is a file, not a build.
 add_custom_target(nadir_pipelines ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory
@@ -216,8 +219,8 @@ add_dependencies(NadirStation nadir_lang nadir_pipelines)
 
 # Pass prediction on the command line (no Qt): the same code as the Passes page, for checking
 # against Orbitron.  NadirStation_PassPredict <tle file> <lat> <lon> [alt_m] [days] [min_peak_deg]
-add_executable(NadirStation_PassPredict tools/pass_predict.cpp src/passpredict.cpp src/passpredict.h)
-target_include_directories(NadirStation_PassPredict PRIVATE src)
+add_executable(NadirStation_PassPredict tools/pass_predict.cpp app/support/passpredict.cpp app/support/passpredict.h)
+target_include_directories(NadirStation_PassPredict PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 target_link_libraries(NadirStation_PassPredict PRIVATE nadirstation_sgp4)
 # Application icon (resources/icon/nadirstation.ico) as the executable's IDI_ICON1 resource.
 if(WIN32)
@@ -228,36 +231,36 @@ endif()
 
 # GK-2A LRIT demodulation and framing, with a self test for the Viterbi decoder so a failure can
 # be attributed to the decoder or to the recording rather than guessed at.
-add_executable(NadirStation_GK2ADemod tools/gk2a_demod.cpp src/gk2adecoder.cpp src/gk2adecoder.h
+add_executable(NadirStation_GK2ADemod tools/gk2a_demod.cpp app/payload/gk2adecoder.cpp app/payload/gk2adecoder.h
     )
 target_link_libraries(NadirStation_GK2ADemod PRIVATE nadir_dsp)
-target_include_directories(NadirStation_GK2ADemod PRIVATE src)
+target_include_directories(NadirStation_GK2ADemod PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 
-add_executable(NadirStation_GK2ATest tools/gk2a_test.cpp src/gk2adecoder.cpp src/gk2adecoder.h)
-target_include_directories(NadirStation_GK2ATest PRIVATE src)
+add_executable(NadirStation_GK2ATest tools/gk2a_test.cpp app/payload/gk2adecoder.cpp app/payload/gk2adecoder.h)
+target_include_directories(NadirStation_GK2ATest PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 
-add_executable(NadirStation_GK2ADiag tools/gk2a_diag.cpp src/gk2adecoder.cpp src/gk2adecoder.h)
-target_include_directories(NadirStation_GK2ADiag PRIVATE src)
+add_executable(NadirStation_GK2ADiag tools/gk2a_diag.cpp app/payload/gk2adecoder.cpp app/payload/gk2adecoder.h)
+target_include_directories(NadirStation_GK2ADiag PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 
-add_executable(NadirStation_GK2ATrace tools/gk2a_trace.cpp src/gk2adecoder.cpp src/gk2adecoder.h)
-target_include_directories(NadirStation_GK2ATrace PRIVATE src)
+add_executable(NadirStation_GK2ATrace tools/gk2a_trace.cpp app/payload/gk2adecoder.cpp app/payload/gk2adecoder.h)
+target_include_directories(NadirStation_GK2ATrace PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 
-add_executable(NadirStation_GK2AE2E tools/gk2a_e2e.cpp src/gk2adecoder.cpp src/gk2adecoder.h)
-target_include_directories(NadirStation_GK2AE2E PRIVATE src)
+add_executable(NadirStation_GK2AE2E tools/gk2a_e2e.cpp app/payload/gk2adecoder.cpp app/payload/gk2adecoder.h)
+target_include_directories(NadirStation_GK2AE2E PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 
-add_executable(NadirStation_GK2ADatalink tools/gk2a_datalink_test.cpp src/gk2adatalink.cpp src/gk2adatalink.h src/gk2adecoder.cpp src/gk2adecoder.h)
-target_include_directories(NadirStation_GK2ADatalink PRIVATE src)
+add_executable(NadirStation_GK2ADatalink tools/gk2a_datalink_test.cpp app/payload/gk2adatalink.cpp app/payload/gk2adatalink.h app/payload/gk2adecoder.cpp app/payload/gk2adecoder.h)
+target_include_directories(NadirStation_GK2ADatalink PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 
-add_executable(NadirStation_GK2AStream tools/gk2a_stream.cpp  src/gk2adecoder.cpp src/gk2adecoder.h src/gk2adatalink.cpp src/gk2adatalink.h src/des.cpp src/des.h src/lritadd.cpp src/lritadd.h)
+add_executable(NadirStation_GK2AStream tools/gk2a_stream.cpp  app/payload/gk2adecoder.cpp app/payload/gk2adecoder.h app/payload/gk2adatalink.cpp app/payload/gk2adatalink.h app/payload/des.cpp app/payload/des.h app/payload/lritadd.cpp app/payload/lritadd.h)
 # Qt6::Gui is needed for QImage, which decodes the JPEG the payload carries.
 target_link_libraries(NadirStation_GK2AStream PRIVATE Qt6::Core Qt6::Gui nadir_dsp)
 target_compile_definitions(NadirStation_GK2AStream PRIVATE NADIRSTATION_QT_PLUGIN_DIR="/../../../plugins")
-target_include_directories(NadirStation_GK2AStream PRIVATE src)
+target_include_directories(NadirStation_GK2AStream PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 
 add_executable(NadirStation_GK2AMcir tools/gk2a_products_export.cpp
-    src/gk2aproducts.cpp src/gk2aproducts.h src/gk2adatalink.h
+    app/products/gk2aproducts.cpp app/products/gk2aproducts.h app/payload/gk2adatalink.h
 )
-target_include_directories(NadirStation_GK2AMcir PRIVATE src)
+target_include_directories(NadirStation_GK2AMcir PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 target_link_libraries(NadirStation_GK2AMcir PRIVATE Qt6::Core Qt6::Gui)
 target_compile_definitions(NadirStation_GK2AMcir PRIVATE NADIRSTATION_QT_PLUGIN_DIR="/../../../plugins")
 add_custom_command(TARGET NadirStation_GK2AMcir POST_BUILD
@@ -267,114 +270,114 @@ add_custom_command(TARGET NadirStation_GK2AMcir POST_BUILD
 
 add_executable(NadirStation_DecodeProbe
     tools/decode_probe.cpp
-    src/nadirstationdecoder.cpp src/nadirstationdecoder.h src/ggak.cpp src/ggak.h
-    src/imageproducts.cpp src/imageproducts.h
-    src/orbit.cpp src/orbit.h
+    app/decoder/nadirstationdecoder.cpp app/decoder/nadirstationdecoder.h app/payload/ggak.cpp app/payload/ggak.h
+    app/products/imageproducts.cpp app/products/imageproducts.h
+    app/products/orbit.cpp app/products/orbit.h
 
-    src/lritadd.cpp src/lritadd.h
-    src/gk2adecoder.cpp src/gk2adecoder.h
-    src/gk2adatalink.cpp src/gk2adatalink.h
-    src/des.cpp src/des.h
-    src/gk2aproducts.cpp src/gk2aproducts.h
-    ${PROJECT_SOURCE_DIR}/src/nadirstationhost.cpp
+    app/payload/lritadd.cpp app/payload/lritadd.h
+    app/payload/gk2adecoder.cpp app/payload/gk2adecoder.h
+    app/payload/gk2adatalink.cpp app/payload/gk2adatalink.h
+    app/payload/des.cpp app/payload/des.h
+    app/products/gk2aproducts.cpp app/products/gk2aproducts.h
+    ${PROJECT_SOURCE_DIR}/app/decoder/nadirstationhost.cpp
 )
-target_include_directories(NadirStation_DecodeProbe PRIVATE src)
+target_include_directories(NadirStation_DecodeProbe PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 target_link_libraries(NadirStation_DecodeProbe PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4 nadir_dsp nadir_core)
 
 # Decoding threshold of any link: adds calibrated noise to a recording and counts what each stage passes.
 add_executable(NadirStation_ThresholdProbe
     tools/threshold_probe.cpp
-    src/nadirstationdecoder.cpp src/nadirstationdecoder.h src/ggak.cpp src/ggak.h
-    src/imageproducts.cpp src/imageproducts.h
-    src/orbit.cpp src/orbit.h
+    app/decoder/nadirstationdecoder.cpp app/decoder/nadirstationdecoder.h app/payload/ggak.cpp app/payload/ggak.h
+    app/products/imageproducts.cpp app/products/imageproducts.h
+    app/products/orbit.cpp app/products/orbit.h
 
-    src/lritadd.cpp src/lritadd.h
-    src/gk2adecoder.cpp src/gk2adecoder.h
-    src/gk2adatalink.cpp src/gk2adatalink.h
-    src/des.cpp src/des.h
-    src/gk2aproducts.cpp src/gk2aproducts.h
-    ${PROJECT_SOURCE_DIR}/src/nadirstationhost.cpp
+    app/payload/lritadd.cpp app/payload/lritadd.h
+    app/payload/gk2adecoder.cpp app/payload/gk2adecoder.h
+    app/payload/gk2adatalink.cpp app/payload/gk2adatalink.h
+    app/payload/des.cpp app/payload/des.h
+    app/products/gk2aproducts.cpp app/products/gk2aproducts.h
+    ${PROJECT_SOURCE_DIR}/app/decoder/nadirstationhost.cpp
 )
-target_include_directories(NadirStation_ThresholdProbe PRIVATE src)
+target_include_directories(NadirStation_ThresholdProbe PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 target_link_libraries(NadirStation_ThresholdProbe PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4 nadir_dsp nadir_core)
 
 add_executable(NadirStation_Fy2SnrSweep
     tools/fy2_snr_sweep.cpp
-    src/nadirstationdecoder.cpp src/nadirstationdecoder.h src/ggak.cpp src/ggak.h
-    src/imageproducts.cpp src/imageproducts.h
-    src/orbit.cpp src/orbit.h
+    app/decoder/nadirstationdecoder.cpp app/decoder/nadirstationdecoder.h app/payload/ggak.cpp app/payload/ggak.h
+    app/products/imageproducts.cpp app/products/imageproducts.h
+    app/products/orbit.cpp app/products/orbit.h
 
-    src/lritadd.cpp src/lritadd.h
-    src/gk2adecoder.cpp src/gk2adecoder.h
-    src/gk2adatalink.cpp src/gk2adatalink.h
-    src/des.cpp src/des.h
-    src/gk2aproducts.cpp src/gk2aproducts.h
-    ${PROJECT_SOURCE_DIR}/src/nadirstationhost.cpp
+    app/payload/lritadd.cpp app/payload/lritadd.h
+    app/payload/gk2adecoder.cpp app/payload/gk2adecoder.h
+    app/payload/gk2adatalink.cpp app/payload/gk2adatalink.h
+    app/payload/des.cpp app/payload/des.h
+    app/products/gk2aproducts.cpp app/products/gk2aproducts.h
+    ${PROJECT_SOURCE_DIR}/app/decoder/nadirstationhost.cpp
 )
-target_include_directories(NadirStation_Fy2SnrSweep PRIVATE src)
+target_include_directories(NadirStation_Fy2SnrSweep PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 target_link_libraries(NadirStation_Fy2SnrSweep PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4 nadir_dsp nadir_core)
 
 add_executable(NadirStation_SnrProbe tools/snr_probe.cpp )
-target_include_directories(NadirStation_SnrProbe PRIVATE src)
+target_include_directories(NadirStation_SnrProbe PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 target_link_libraries(NadirStation_SnrProbe PRIVATE Qt6::Core nadir_dsp)
 
-add_executable(NadirStation_Decrypt tools/decrypt_lrit.cpp src/des.cpp src/des.h src/gk2adatalink.cpp src/gk2adatalink.h src/gk2adecoder.cpp src/gk2adecoder.h)
-target_include_directories(NadirStation_Decrypt PRIVATE src)
+add_executable(NadirStation_Decrypt tools/decrypt_lrit.cpp app/payload/des.cpp app/payload/des.h app/payload/gk2adatalink.cpp app/payload/gk2adatalink.h app/payload/gk2adecoder.cpp app/payload/gk2adecoder.h)
+target_include_directories(NadirStation_Decrypt PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 target_link_libraries(NadirStation_Decrypt PRIVATE Qt6::Core)
 
-add_executable(NadirStation_GK2ASplit tools/gk2a_split_test.cpp  src/gk2adecoder.cpp src/gk2adecoder.h)
+add_executable(NadirStation_GK2ASplit tools/gk2a_split_test.cpp  app/payload/gk2adecoder.cpp app/payload/gk2adecoder.h)
 target_link_libraries(NadirStation_GK2ASplit PRIVATE nadir_dsp)
-target_include_directories(NadirStation_GK2ASplit PRIVATE src)
+target_include_directories(NadirStation_GK2ASplit PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 
-add_executable(NadirStation_GK2APolarity tools/gk2a_polarity.cpp  src/gk2adecoder.cpp src/gk2adecoder.h)
+add_executable(NadirStation_GK2APolarity tools/gk2a_polarity.cpp  app/payload/gk2adecoder.cpp app/payload/gk2adecoder.h)
 target_link_libraries(NadirStation_GK2APolarity PRIVATE nadir_dsp)
-target_include_directories(NadirStation_GK2APolarity PRIVATE src)
+target_include_directories(NadirStation_GK2APolarity PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 
 # Low-SNR test benches (2026-11-01), no Qt: synthetic GK-2A LRIT link with known frames, a
 # recording runner that can add noise to a real capture, and the same for HRIT (QPSK 3 Mbaud).
-add_executable(NadirStation_GK2ASim tools/gk2a_sim.cpp  src/gk2adecoder.h)
+add_executable(NadirStation_GK2ASim tools/gk2a_sim.cpp  app/payload/gk2adecoder.h)
 target_link_libraries(NadirStation_GK2ASim PRIVATE nadir_dsp)
-target_include_directories(NadirStation_GK2ASim PRIVATE src)
-add_executable(NadirStation_GK2AFileAB tools/gk2a_file_ab.cpp  src/gk2adecoder.cpp src/gk2adecoder.h src/gk2adatalink.cpp src/gk2adatalink.h)
+target_include_directories(NadirStation_GK2ASim PRIVATE ${NADIR_APP_INCLUDE_DIRS})
+add_executable(NadirStation_GK2AFileAB tools/gk2a_file_ab.cpp  app/payload/gk2adecoder.cpp app/payload/gk2adecoder.h app/payload/gk2adatalink.cpp app/payload/gk2adatalink.h)
 target_link_libraries(NadirStation_GK2AFileAB PRIVATE nadir_dsp)
-target_include_directories(NadirStation_GK2AFileAB PRIVATE src)
-add_executable(NadirStation_HritSim tools/gk2a_hrit_sim.cpp  src/gk2adecoder.h)
+target_include_directories(NadirStation_GK2AFileAB PRIVATE ${NADIR_APP_INCLUDE_DIRS})
+add_executable(NadirStation_HritSim tools/gk2a_hrit_sim.cpp  app/payload/gk2adecoder.h)
 target_link_libraries(NadirStation_HritSim PRIVATE nadir_dsp)
-target_include_directories(NadirStation_HritSim PRIVATE src)
-add_executable(NadirStation_HritFile tools/gk2a_hrit_file.cpp  src/gk2adecoder.cpp src/gk2adecoder.h src/gk2adatalink.cpp src/gk2adatalink.h)
+target_include_directories(NadirStation_HritSim PRIVATE ${NADIR_APP_INCLUDE_DIRS})
+add_executable(NadirStation_HritFile tools/gk2a_hrit_file.cpp  app/payload/gk2adecoder.cpp app/payload/gk2adecoder.h app/payload/gk2adatalink.cpp app/payload/gk2adatalink.h)
 target_link_libraries(NadirStation_HritFile PRIVATE nadir_dsp)
-target_include_directories(NadirStation_HritFile PRIVATE src)
+target_include_directories(NadirStation_HritFile PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 
 # Offline RRC/PLL comparison helper. It only depends on the shared DSP code,
 # so it can process an IQ WAV without opening the GUI or Pluto device.
 add_executable(NadirStation_DemodSweep tools/demod_sweep.cpp )
 target_link_libraries(NadirStation_DemodSweep PRIVATE nadir_dsp)
-target_include_directories(NadirStation_DemodSweep PRIVATE src)
+target_include_directories(NadirStation_DemodSweep PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 
-add_executable(NadirStation_ProductPreview tools/product_preview.cpp src/imageproducts.cpp src/imageproducts.h src/orbit.cpp src/orbit.h)
+add_executable(NadirStation_ProductPreview tools/product_preview.cpp app/products/imageproducts.cpp app/products/imageproducts.h app/products/orbit.cpp app/products/orbit.h)
 target_link_libraries(NadirStation_ProductPreview PRIVATE Qt6::Core Qt6::Gui nadirstation_sgp4)
 
-add_executable(NadirStation_MCIRColour tools/mcir_colour_preview.cpp src/imageproducts.cpp src/imageproducts.h src/mcircolour.cpp src/mcircolour.h src/orbit.cpp src/orbit.h)
+add_executable(NadirStation_MCIRColour tools/mcir_colour_preview.cpp app/products/imageproducts.cpp app/products/imageproducts.h app/products/mcircolour.cpp app/products/mcircolour.h app/products/orbit.cpp app/products/orbit.h)
 
-add_executable(NadirStation_AddProbe tools/add_probe.cpp src/lritadd.cpp src/lritadd.h)
-target_include_directories(NadirStation_AddProbe PRIVATE src)
+add_executable(NadirStation_AddProbe tools/add_probe.cpp app/payload/lritadd.cpp app/payload/lritadd.h)
+target_include_directories(NadirStation_AddProbe PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 target_link_libraries(NadirStation_AddProbe PRIVATE Qt6::Core)
-target_include_directories(NadirStation_MCIRColour PRIVATE src)
+target_include_directories(NadirStation_MCIRColour PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 target_link_libraries(NadirStation_MCIRColour PRIVATE Qt6::Core Qt6::Gui nadirstation_sgp4)
-target_include_directories(NadirStation_ProductPreview PRIVATE src)
+target_include_directories(NadirStation_ProductPreview PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 target_link_libraries(NadirStation_ProductPreview PRIVATE Qt6::Core Qt6::Gui nadirstation_sgp4)
 add_custom_command(TARGET NadirStation_ProductPreview POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${PROJECT_SOURCE_DIR}/resources" "$<TARGET_FILE_DIR:NadirStation_ProductPreview>/resources"
             COMMENT "Copying FY-2 lookup tables for product preview")
 
-add_executable(NadirStation_DerivedProduct tools/derived_product_preview.cpp src/imageproducts.cpp src/imageproducts.h src/orbit.cpp src/orbit.h)
-target_include_directories(NadirStation_DerivedProduct PRIVATE src)
+add_executable(NadirStation_DerivedProduct tools/derived_product_preview.cpp app/products/imageproducts.cpp app/products/imageproducts.h app/products/orbit.cpp app/products/orbit.h)
+target_include_directories(NadirStation_DerivedProduct PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 target_link_libraries(NadirStation_DerivedProduct PRIVATE Qt6::Core Qt6::Gui nadirstation_sgp4)
 target_compile_options(NadirStation_DerivedProduct PRIVATE ${NADIRSTATION_WARNING_FLAGS})
 
-add_executable(NadirStation_RegionalProducts tools/regional_product_preview.cpp src/imageproducts.cpp src/imageproducts.h src/orbit.cpp src/orbit.h)
-target_include_directories(NadirStation_RegionalProducts PRIVATE src)
+add_executable(NadirStation_RegionalProducts tools/regional_product_preview.cpp app/products/imageproducts.cpp app/products/imageproducts.h app/products/orbit.cpp app/products/orbit.h)
+target_include_directories(NadirStation_RegionalProducts PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 target_link_libraries(NadirStation_RegionalProducts PRIVATE Qt6::Core Qt6::Gui nadirstation_sgp4)
 target_compile_options(NadirStation_RegionalProducts PRIVATE ${NADIRSTATION_WARNING_FLAGS})
 add_custom_command(TARGET NadirStation_RegionalProducts POST_BUILD
@@ -386,20 +389,20 @@ add_custom_command(TARGET NadirStation_RegionalProducts POST_BUILD
 # decoder rather than keeping a second copy of the rules.
 add_executable(NadirStation_L1BExport
     tools/l1b_export.cpp
-    src/nadirstationdecoder.cpp src/nadirstationdecoder.h src/ggak.cpp src/ggak.h
-    src/imageproducts.cpp src/imageproducts.h
-    src/orbit.cpp src/orbit.h
+    app/decoder/nadirstationdecoder.cpp app/decoder/nadirstationdecoder.h app/payload/ggak.cpp app/payload/ggak.h
+    app/products/imageproducts.cpp app/products/imageproducts.h
+    app/products/orbit.cpp app/products/orbit.h
 
-    src/lritadd.cpp src/lritadd.h
+    app/payload/lritadd.cpp app/payload/lritadd.h
     # nadirstationdecoder.cpp now carries the GK-2A LRIT chain, so these come with it. A target that
     # compiles the decoder needs them the same way it needs dsp.cpp.
-    src/gk2adecoder.cpp src/gk2adecoder.h
-    src/gk2adatalink.cpp src/gk2adatalink.h
-    src/des.cpp src/des.h
-    src/gk2aproducts.cpp src/gk2aproducts.h
-    ${PROJECT_SOURCE_DIR}/src/nadirstationhost.cpp
+    app/payload/gk2adecoder.cpp app/payload/gk2adecoder.h
+    app/payload/gk2adatalink.cpp app/payload/gk2adatalink.h
+    app/payload/des.cpp app/payload/des.h
+    app/products/gk2aproducts.cpp app/products/gk2aproducts.h
+    ${PROJECT_SOURCE_DIR}/app/decoder/nadirstationhost.cpp
 )
-target_include_directories(NadirStation_L1BExport PRIVATE src)
+target_include_directories(NadirStation_L1BExport PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 target_link_libraries(NadirStation_L1BExport PRIVATE Qt6::Core Qt6::Gui nadirstation_sgp4 nadir_dsp nadir_core)
 if(WIN32)
     target_link_libraries(NadirStation_L1BExport PRIVATE dbghelp)
@@ -411,20 +414,20 @@ target_compile_options(NadirStation_L1BExport PRIVATE ${NADIRSTATION_WARNING_FLA
 # a damaged block was found to pass the original range-count test.
 add_executable(NadirStation_CalibrationCheck
     tools/calibration_check.cpp
-    src/nadirstationdecoder.cpp src/nadirstationdecoder.h src/ggak.cpp src/ggak.h
-    src/imageproducts.cpp src/imageproducts.h
-    src/orbit.cpp src/orbit.h
+    app/decoder/nadirstationdecoder.cpp app/decoder/nadirstationdecoder.h app/payload/ggak.cpp app/payload/ggak.h
+    app/products/imageproducts.cpp app/products/imageproducts.h
+    app/products/orbit.cpp app/products/orbit.h
 
-    src/lritadd.cpp src/lritadd.h
+    app/payload/lritadd.cpp app/payload/lritadd.h
     # nadirstationdecoder.cpp now carries the GK-2A LRIT chain, so these come with it. A target that
     # compiles the decoder needs them the same way it needs dsp.cpp.
-    src/gk2adecoder.cpp src/gk2adecoder.h
-    src/gk2adatalink.cpp src/gk2adatalink.h
-    src/gk2aproducts.cpp src/gk2aproducts.h
-    src/des.cpp src/des.h
-    ${PROJECT_SOURCE_DIR}/src/nadirstationhost.cpp
+    app/payload/gk2adecoder.cpp app/payload/gk2adecoder.h
+    app/payload/gk2adatalink.cpp app/payload/gk2adatalink.h
+    app/products/gk2aproducts.cpp app/products/gk2aproducts.h
+    app/payload/des.cpp app/payload/des.h
+    ${PROJECT_SOURCE_DIR}/app/decoder/nadirstationhost.cpp
 )
-target_include_directories(NadirStation_CalibrationCheck PRIVATE src)
+target_include_directories(NadirStation_CalibrationCheck PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 target_link_libraries(NadirStation_CalibrationCheck PRIVATE Qt6::Core Qt6::Gui nadirstation_sgp4 nadir_dsp nadir_core)
 if(WIN32)
     # runtime_logger.cpp installs a crash handler that calls MiniDumpWriteDump.
@@ -445,7 +448,7 @@ add_custom_command(TARGET NadirStation POST_BUILD
             "${PROJECT_SOURCE_DIR}/resources" "$<TARGET_FILE_DIR:NadirStation>/resources"
     COMMENT "Copying bundled FY-2 S-VISSR lookup tables")
 
-target_include_directories(NadirStation PRIVATE src)
+target_include_directories(NadirStation PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 
 target_link_libraries(NadirStation PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network nadirstation_sgp4
     nadir_core nadir_dsp)
@@ -467,19 +470,19 @@ add_subdirectory(tests)
 # application does, so the rates at which it locks can be measured rather than argued.
 add_executable(NadirStation_LiveProbe
     tools/live_probe.cpp
-    src/nadirstationdecoder.cpp src/nadirstationdecoder.h src/ggak.cpp src/ggak.h
+    app/decoder/nadirstationdecoder.cpp app/decoder/nadirstationdecoder.h app/payload/ggak.cpp app/payload/ggak.h
     plugins/sdr/drivers/plutoreceiver.cpp plugins/sdr/drivers/plutoreceiver.h
-    src/imageproducts.cpp src/imageproducts.h
-    src/orbit.cpp src/orbit.h
+    app/products/imageproducts.cpp app/products/imageproducts.h
+    app/products/orbit.cpp app/products/orbit.h
 
-    src/lritadd.cpp src/lritadd.h
-    src/gk2adecoder.cpp src/gk2adecoder.h
-    src/gk2adatalink.cpp src/gk2adatalink.h
-    src/gk2aproducts.cpp src/gk2aproducts.h
-    src/des.cpp src/des.h
-    ${PROJECT_SOURCE_DIR}/src/nadirstationhost.cpp
+    app/payload/lritadd.cpp app/payload/lritadd.h
+    app/payload/gk2adecoder.cpp app/payload/gk2adecoder.h
+    app/payload/gk2adatalink.cpp app/payload/gk2adatalink.h
+    app/products/gk2aproducts.cpp app/products/gk2aproducts.h
+    app/payload/des.cpp app/payload/des.h
+    ${PROJECT_SOURCE_DIR}/app/decoder/nadirstationhost.cpp
 )
-target_include_directories(NadirStation_LiveProbe PRIVATE src "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/plugins/sdr")
+target_include_directories(NadirStation_LiveProbe PRIVATE ${NADIR_APP_INCLUDE_DIRS} "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/plugins/sdr/drivers")
 target_link_libraries(NadirStation_LiveProbe PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4 nadir_dsp nadir_core)
 if(TARGET PkgConfig::PLUTO_IIO)
     target_link_libraries(NadirStation_LiveProbe PRIVATE PkgConfig::PLUTO_IIO)
@@ -494,19 +497,19 @@ endif()
 add_executable(NadirStation_GgakProbe
     tools/ggak_probe.cpp
     plugins/sdr/drivers/wavreceiver.cpp plugins/sdr/drivers/wavreceiver.h
-    src/nadirstationdecoder.cpp src/nadirstationdecoder.h src/ggak.cpp src/ggak.h
+    app/decoder/nadirstationdecoder.cpp app/decoder/nadirstationdecoder.h app/payload/ggak.cpp app/payload/ggak.h
     plugins/sdr/drivers/plutoreceiver.cpp plugins/sdr/drivers/plutoreceiver.h
-    src/imageproducts.cpp src/imageproducts.h
-    src/orbit.cpp src/orbit.h
+    app/products/imageproducts.cpp app/products/imageproducts.h
+    app/products/orbit.cpp app/products/orbit.h
 
-    src/lritadd.cpp src/lritadd.h
-    src/gk2adecoder.cpp src/gk2adecoder.h
-    src/gk2adatalink.cpp src/gk2adatalink.h
-    src/gk2aproducts.cpp src/gk2aproducts.h
-    src/des.cpp src/des.h
-    ${PROJECT_SOURCE_DIR}/src/nadirstationhost.cpp
+    app/payload/lritadd.cpp app/payload/lritadd.h
+    app/payload/gk2adecoder.cpp app/payload/gk2adecoder.h
+    app/payload/gk2adatalink.cpp app/payload/gk2adatalink.h
+    app/products/gk2aproducts.cpp app/products/gk2aproducts.h
+    app/payload/des.cpp app/payload/des.h
+    ${PROJECT_SOURCE_DIR}/app/decoder/nadirstationhost.cpp
 )
-target_include_directories(NadirStation_GgakProbe PRIVATE src "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/plugins/sdr")
+target_include_directories(NadirStation_GgakProbe PRIVATE ${NADIR_APP_INCLUDE_DIRS} "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/plugins/sdr/drivers")
 target_link_libraries(NadirStation_GgakProbe PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4 nadir_dsp nadir_core)
 if(TARGET PkgConfig::PLUTO_IIO)
     target_link_libraries(NadirStation_GgakProbe PRIVATE PkgConfig::PLUTO_IIO)
@@ -519,7 +522,7 @@ endif()
 
 # Records IQ from the PlutoSDR through the application's PlutoReceiver (for offline analysis).
 add_executable(NadirStation_PlutoCapture tools/pluto_capture.cpp plugins/sdr/drivers/plutoreceiver.cpp plugins/sdr/drivers/plutoreceiver.h )
-target_include_directories(NadirStation_PlutoCapture PRIVATE src "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/plugins/sdr")
+target_include_directories(NadirStation_PlutoCapture PRIVATE ${NADIR_APP_INCLUDE_DIRS} "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/plugins/sdr/drivers")
 target_link_libraries(NadirStation_PlutoCapture PRIVATE Qt6::Core nadir_dsp nadir_core)
 if(TARGET PkgConfig::PLUTO_IIO)
     target_link_libraries(NadirStation_PlutoCapture PRIVATE PkgConfig::PLUTO_IIO)
@@ -608,8 +611,8 @@ add_library(nadir_turbojpeg STATIC IMPORTED)
 set_target_properties(nadir_turbojpeg PROPERTIES
     IMPORTED_LOCATION "${HRIT_JPEG_BINARY}/${CMAKE_STATIC_LIBRARY_PREFIX}turbojpeg${CMAKE_STATIC_LIBRARY_SUFFIX}")
 add_dependencies(nadir_turbojpeg nadir_jpeg_build)
-add_library(nadir_hrit STATIC src/gk2ahrit.cpp src/gk2ahritimages.cpp)
-target_include_directories(nadir_hrit PUBLIC src PRIVATE
+add_library(nadir_hrit STATIC app/products/gk2ahrit.cpp app/products/gk2ahritimages.cpp)
+target_include_directories(nadir_hrit PUBLIC ${NADIR_APP_INCLUDE_DIRS} PRIVATE
     third_party/openjpeg-2.5.3/src/lib/openjp2
     "${CMAKE_BINARY_DIR}/third_party/openjpeg-2.5.3/src/lib/openjp2"
     third_party/libjpeg-turbo-3.1.2/src "${HRIT_JPEG_BINARY}")
@@ -635,8 +638,8 @@ target_include_directories(nadir_pdwt PUBLIC
     third_party/PublicDecompWT/COMP/WT/Inc)
 target_compile_definitions(nadir_pdwt PUBLIC PUBLICDECOMPWT_NO_TIME)
 target_compile_options(nadir_pdwt PRIVATE -w)
-add_library(nadir_elektro STATIC src/elektroxrit.cpp src/elektroxrit.h src/elektrol2.cpp src/elektrol2.h)
-target_include_directories(nadir_elektro PUBLIC src)
+add_library(nadir_elektro STATIC app/products/elektroxrit.cpp app/products/elektroxrit.h app/products/elektrol2.cpp app/products/elektrol2.h)
+target_include_directories(nadir_elektro PUBLIC ${NADIR_APP_INCLUDE_DIRS})
 target_link_libraries(nadir_elektro PUBLIC nadir_pdwt Qt6::Core Qt6::Gui)
 set_target_properties(nadir_elektro nadir_pdwt PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
@@ -650,8 +653,9 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
     endforeach()
 endif()
 add_library(nadir_fy4 STATIC
-    src/fy4hrit.cpp src/fy4hrit.h src/fy4hrit_ldpc34.inc
-    src/fy4bhrit.cpp src/fy4bhrit.h src/fy4bhrit_ldpc89.inc)
+    app/payload/fy4hrit.cpp app/payload/fy4hrit.h app/payload/fy4hrit_ldpc34.inc
+    app/payload/fy4bhrit.cpp app/payload/fy4bhrit.h app/payload/fy4bhrit_ldpc89.inc)
+target_include_directories(nadir_fy4 PUBLIC ${NADIR_APP_INCLUDE_DIRS})
 target_link_libraries(nadir_fy4 PUBLIC Qt6::Core nadir_sdk)
 add_executable(NadirStation_Fy4HritFile tools/fy4_hrit_file.cpp)
 target_link_libraries(NadirStation_Fy4HritFile PRIVATE nadir_fy4)
@@ -659,21 +663,21 @@ target_link_libraries(NadirStation_Fy4HritFile PRIVATE nadir_fy4)
 get_property(nadir_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
 foreach(nadir_target IN LISTS nadir_targets)
     get_target_property(nadir_sources ${nadir_target} SOURCES)
-    if("src/nadirstationdecoder.cpp" IN_LIST nadir_sources)
-        target_sources(${nadir_target} PRIVATE src/nadirstationhrit.cpp
-            src/gvarengine.cpp src/nadirstationgvar.cpp src/goessd.cpp src/goessd.h src/nadirstationgoessd.cpp src/nadirstationelektro.cpp src/nadirstationdiag.cpp src/pipelinediag.h
-            src/polarhrpt.cpp src/polarhrpt.h src/meteorlrpt.cpp src/meteorlrpt.h src/nadirstationframes.cpp src/polarinstruments.cpp src/polarinstruments.h src/ascatl2.cpp src/ascatl2.h src/geomap.cpp src/geomap.h src/metopmaps.cpp src/nadirstationpolar.cpp src/snrmeter.h
-            src/nadirstationfy4.cpp)
-        if(NOT "src/passpredict.cpp" IN_LIST nadir_sources)
-            target_sources(${nadir_target} PRIVATE src/passpredict.cpp src/passpredict.h)
+    if("app/decoder/nadirstationdecoder.cpp" IN_LIST nadir_sources)
+        target_sources(${nadir_target} PRIVATE app/decoder/nadirstationhrit.cpp
+            app/payload/gvarengine.cpp app/decoder/nadirstationgvar.cpp app/payload/goessd.cpp app/payload/goessd.h app/decoder/nadirstationgoessd.cpp app/decoder/nadirstationelektro.cpp app/decoder/nadirstationdiag.cpp app/decoder/pipelinediag.h
+            app/payload/polarhrpt.cpp app/payload/polarhrpt.h app/payload/meteorlrpt.cpp app/payload/meteorlrpt.h app/decoder/nadirstationframes.cpp app/payload/polarinstruments.cpp app/payload/polarinstruments.h app/products/ascatl2.cpp app/products/ascatl2.h app/products/geomap.cpp app/products/geomap.h app/products/metopmaps.cpp app/decoder/nadirstationpolar.cpp app/ui/snrmeter.h
+            app/decoder/nadirstationfy4.cpp)
+        if(NOT "app/support/passpredict.cpp" IN_LIST nadir_sources)
+            target_sources(${nadir_target} PRIVATE app/support/passpredict.cpp app/support/passpredict.h)
         endif()
         target_link_libraries(${nadir_target} PRIVATE nadir_hrit nadir_elektro nadir_fy4 nadirstation_sgp4)
     endif()
 endforeach()
 add_executable(NadirStation_HritTest tools/gk2a_hrit_test.cpp
-     src/gk2adecoder.cpp src/gk2adatalink.cpp src/des.cpp)
+     app/payload/gk2adecoder.cpp app/payload/gk2adatalink.cpp app/payload/des.cpp)
 target_link_libraries(NadirStation_HritTest PRIVATE nadir_hrit nadir_dsp)
-target_include_directories(NadirStation_HritTest PRIVATE src
+target_include_directories(NadirStation_HritTest PRIVATE ${NADIR_APP_INCLUDE_DIRS}
     third_party/openjpeg-2.5.3/src/lib/openjp2
     "${CMAKE_BINARY_DIR}/third_party/openjpeg-2.5.3/src/lib/openjp2"
     third_party/libjpeg-turbo-3.1.2/src)
@@ -682,7 +686,7 @@ target_compile_definitions(NadirStation_HritTest PRIVATE OPJ_STATIC)
 if(BUILD_TESTING)
     file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/work")
     add_executable(NadirStation_IqRecorderTest tools/iq_recorder_test.cpp)
-    target_include_directories(NadirStation_IqRecorderTest PRIVATE src)
+    target_include_directories(NadirStation_IqRecorderTest PRIVATE ${NADIR_APP_INCLUDE_DIRS})
     target_link_libraries(NadirStation_IqRecorderTest PRIVATE Qt6::Core)
     add_executable(NadirStation_ElektroTest tools/elektro_products_test.cpp)
     target_link_libraries(NadirStation_ElektroTest PRIVATE nadir_elektro)

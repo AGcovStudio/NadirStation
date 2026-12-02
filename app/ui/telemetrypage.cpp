@@ -186,33 +186,33 @@ QString scanModeValue(int v) {
 }
 QStringList wordNames() {
     QStringList n(126, nadir::tr_("Reserved / spare"));
-    n[0]="Scan mode"; n[1]="Scan status bits"; n[2]="Frame flag"; n[3]="Picture flag";
-    n[4]="Picture flag set line (BCD high)"; n[5]="Picture flag set line (BCD low)";
-    n[6]="Picture flag reset line (BCD high)"; n[7]="Picture flag reset line (BCD low)";
-    n[8]="Scan count (BCD high)"; n[9]="Scan count (BCD low)";
-    n[10]="West horizon point (MSB nibble)"; n[11]="West horizon point (LSB)";
-    n[12]="East horizon point (MSB nibble)"; n[13]="East horizon point (LSB)";
-    n[14]="Sync lock / Q-D error"; n[15]="Bit error count (MSB nibble)"; n[16]="Bit error count (LSB)";
-    n[17]="Observation year (BCD high)"; n[18]="Observation year (BCD low)";
-    n[19]="Observation month"; n[20]="Observation day"; n[21]="Observation hour"; n[22]="Observation minute"; n[23]="Observation second"; n[24]="Observation centisecond";
-    n[25]="Calibration table ID (MSB)"; n[26]="Calibration table ID (LSB)";
-    n[27]="MANAM revision (MSB)"; n[28]="MANAM revision (LSB)"; n[29]="Data source";
-    n[30]="Electrometer 1"; n[31]="Electrometer 2";
+    n[0]=nadir::tr_("Scan mode"); n[1]=nadir::tr_("Scan status bits"); n[2]=nadir::tr_("Frame flag"); n[3]=nadir::tr_("Picture flag");
+    n[4]=nadir::tr_("Picture flag set line (BCD high)"); n[5]=nadir::tr_("Picture flag set line (BCD low)");
+    n[6]=nadir::tr_("Picture flag reset line (BCD high)"); n[7]=nadir::tr_("Picture flag reset line (BCD low)");
+    n[8]=nadir::tr_("Scan count (BCD high)"); n[9]=nadir::tr_("Scan count (BCD low)");
+    n[10]=nadir::tr_("West horizon point (MSB nibble)"); n[11]=nadir::tr_("West horizon point (LSB)");
+    n[12]=nadir::tr_("East horizon point (MSB nibble)"); n[13]=nadir::tr_("East horizon point (LSB)");
+    n[14]=nadir::tr_("Sync lock / Q-D error"); n[15]=nadir::tr_("Bit error count (MSB nibble)"); n[16]=nadir::tr_("Bit error count (LSB)");
+    n[17]=nadir::tr_("Observation year (BCD high)"); n[18]=nadir::tr_("Observation year (BCD low)");
+    n[19]=nadir::tr_("Observation month"); n[20]=nadir::tr_("Observation day"); n[21]=nadir::tr_("Observation hour"); n[22]=nadir::tr_("Observation minute"); n[23]=nadir::tr_("Observation second"); n[24]=nadir::tr_("Observation centisecond");
+    n[25]=nadir::tr_("Calibration table ID (MSB)"); n[26]=nadir::tr_("Calibration table ID (LSB)");
+    n[27]=nadir::tr_("MANAM revision (MSB)"); n[28]=nadir::tr_("MANAM revision (LSB)"); n[29]=nadir::tr_("Data source");
+    n[30]=nadir::tr_("Electrometer 1"); n[31]=nadir::tr_("Electrometer 2");
     for(int i=32;i<=63;++i) n[i]=nadir::tr_("Spare (%1)").arg(i+1);
-    n[64]="Scanner select"; n[65]="Scan count (binary MSB nibble)"; n[66]="Scan count (binary LSB)";
-    n[67]="Sensor select mask"; n[68]="Sensor patch"; n[69]="Beta count (MSB)"; n[70]="Beta count"; n[71]="Beta count (LSB)";
-    n[72]="Spin period count (MSB)"; n[73]="Spin period count"; n[74]="Spin period count (LSB)";
-    n[75]="Scan SYNC detect angle (MSB)"; n[76]="Scan SYNC detect angle"; n[77]="Scan SYNC detect angle (LSB)";
-    n[78]="Spacecraft clock count (MSB)"; n[79]="Spacecraft clock count"; n[80]="Spacecraft clock count (LSB)";
-    n[81]="Earth pulse angle 1 (MSB)"; n[82]="Earth pulse angle 1"; n[83]="Earth pulse angle 1 (LSB)";
-    n[84]="Earth pulse angle 2 (MSB)"; n[85]="Earth pulse angle 2"; n[86]="Earth pulse angle 2 (LSB)";
-    n[87]="Resampling mode"; n[88]="DPL status"; n[89]="Satellite ID";
-    n[90]="Analog sun pulse angle (MSB)"; n[91]="Analog sun pulse angle"; n[92]="Analog sun pulse angle (LSB)";
-    n[93]="DPL tracking error (MSB)"; n[94]="DPL tracking error"; n[95]="DPL tracking error (LSB)";
-    n[96]="Scanner expanded mode"; n[97]="Bit / frame sync flags"; n[98]="Navigation update flag";
+    n[64]=nadir::tr_("Scanner select"); n[65]=nadir::tr_("Scan count (binary MSB nibble)"); n[66]=nadir::tr_("Scan count (binary LSB)");
+    n[67]=nadir::tr_("Sensor select mask"); n[68]=nadir::tr_("Sensor patch"); n[69]=nadir::tr_("Beta count (MSB)"); n[70]=nadir::tr_("Beta count"); n[71]=nadir::tr_("Beta count (LSB)");
+    n[72]=nadir::tr_("Spin period count (MSB)"); n[73]=nadir::tr_("Spin period count"); n[74]=nadir::tr_("Spin period count (LSB)");
+    n[75]=nadir::tr_("Scan SYNC detect angle (MSB)"); n[76]=nadir::tr_("Scan SYNC detect angle"); n[77]=nadir::tr_("Scan SYNC detect angle (LSB)");
+    n[78]=nadir::tr_("Spacecraft clock count (MSB)"); n[79]=nadir::tr_("Spacecraft clock count"); n[80]=nadir::tr_("Spacecraft clock count (LSB)");
+    n[81]=nadir::tr_("Earth pulse angle 1 (MSB)"); n[82]=nadir::tr_("Earth pulse angle 1"); n[83]=nadir::tr_("Earth pulse angle 1 (LSB)");
+    n[84]=nadir::tr_("Earth pulse angle 2 (MSB)"); n[85]=nadir::tr_("Earth pulse angle 2"); n[86]=nadir::tr_("Earth pulse angle 2 (LSB)");
+    n[87]=nadir::tr_("Resampling mode"); n[88]=nadir::tr_("DPL status"); n[89]=nadir::tr_("Satellite ID");
+    n[90]=nadir::tr_("Analog sun pulse angle (MSB)"); n[91]=nadir::tr_("Analog sun pulse angle"); n[92]=nadir::tr_("Analog sun pulse angle (LSB)");
+    n[93]=nadir::tr_("DPL tracking error (MSB)"); n[94]=nadir::tr_("DPL tracking error"); n[95]=nadir::tr_("DPL tracking error (LSB)");
+    n[96]=nadir::tr_("Scanner expanded mode"); n[97]=nadir::tr_("Bit / frame sync flags"); n[98]=nadir::tr_("Navigation update flag");
     for(int i=99;i<=105;++i) n[i]=nadir::tr_("Navigation update time BCD (%1)").arg(i-98);
-    n[106]="Ground scan line count (MSB)"; n[107]="Ground scan line count (LSB)";
-    n[108]="Focusing criterion (MSB)"; n[109]="Focusing criterion (LSB)";
+    n[106]=nadir::tr_("Ground scan line count (MSB)"); n[107]=nadir::tr_("Ground scan line count (LSB)");
+    n[108]=nadir::tr_("Focusing criterion (MSB)"); n[109]=nadir::tr_("Focusing criterion (LSB)");
     for(int i=110;i<126;++i) n[i]=nadir::tr_("Spare (%1)").arg(i+1);
     return n;
 }
@@ -232,7 +232,7 @@ QStringList interpretations(const QByteArray& b) {
         out[start]=val<0?nadir::tr_("Invalid BCD"):QStringLiteral("%1 = %2").arg(name).arg(val);
         if(start+1<out.size()) out[start+1]=nadir::tr_("Continuation of %1").arg(name);
     };
-    bcdDescription(4,"Picture flag set line",bcd2(b,4)); bcdDescription(6,"Picture flag reset line",bcd2(b,6)); bcdDescription(8,"Scan count",bcd2(b,8));
+    bcdDescription(4,nadir::tr_("Picture flag set line"),bcd2(b,4)); bcdDescription(6,nadir::tr_("Picture flag reset line"),bcd2(b,6)); bcdDescription(8,nadir::tr_("Scan count"),bcd2(b,8));
     const int west=((raw(10)&0x0f)<<8)|raw(11), east=((raw(12)&0x0f)<<8)|raw(13);
     out[10]=west==0xfff?"FFFF sentinel: horizon unavailable / Q-D error":nadir::tr_("12-bit pixel coordinate = %1 (%2)").arg(west).arg(hx(west,3)); out[11]="Continuation of west horizon point";
     out[12]=east==0xfff?"FFFF sentinel: horizon unavailable / Q-D error":nadir::tr_("12-bit pixel coordinate = %1 (%2)").arg(east).arg(hx(east,3)); out[13]="Continuation of east horizon point";
@@ -250,19 +250,19 @@ QStringList interpretations(const QByteArray& b) {
     out[30]=nadir::tr_("Raw electrometer reading %1").arg(hx(raw(30))); out[31]=nadir::tr_("Raw electrometer reading %1").arg(hx(raw(31)));
     switch(raw(64)) {case 0xff:out[64]="Mirror 1-A";break;case 0xf0:out[64]="Mirror 1-B";break;case 0x00:out[64]="Mirror 2-A";break;case 0x0f:out[64]="Mirror 2-B";break;default:out[64]=nadir::tr_("Unmapped scanner (%1)").arg(hx(raw(64)));}
     const int scan2=((raw(65)&15)<<8)|raw(66); out[65]=scan2==0xfff?"FFFF sentinel: Q/D error":nadir::tr_("12-bit scan count = %1").arg(scan2); out[66]="Continuation of binary scan count";
-    QStringList selected; const QStringList sensors={"IR1","IR2","IR3","IR4","VIS1","VIS2","VIS3","VIS4"};
+    QStringList selected; const QStringList sensors={"IR1",nadir::tr_("IR2"),"IR3",nadir::tr_("IR4"),"VIS1",nadir::tr_("VIS2"),"VIS3","VIS4"};
     for(int bit=0;bit<8;++bit) selected<<QStringLiteral("%1:%2").arg(sensors[bit],(raw(67)&(1<<bit))?QStringLiteral("primary"):QStringLiteral("redundant"));
     out[67]=selected.join(QStringLiteral(" · "));
     const int patch=raw(68);QStringList patchLabels;
-    for(int pair=0;pair<4;++pair){const int code=(patch>>(6-pair*2))&3;const QStringList sources={"V1","V2","V3","V4"};const QString slot=nadir::tr_("VIS%1").arg(4-pair);patchLabels<<QStringLiteral("%1←%2 (%3)").arg(slot,sources[code],QString::number(code,2).rightJustified(2,'0'));}
+    for(int pair=0;pair<4;++pair){const int code=(patch>>(6-pair*2))&3;const QStringList sources={"V1",nadir::tr_("V2"),"V3","V4"};const QString slot=nadir::tr_("VIS%1").arg(4-pair);patchLabels<<QStringLiteral("%1←%2 (%3)").arg(slot,sources[code],QString::number(code,2).rightJustified(2,'0'));}
     out[68]=patchLabels.join(QStringLiteral(" · "))+nadir::tr_(" · raw %1").arg(hx(patch));
     const int beta=int(u24(b,69)); out[69]=nadir::tr_("β count = %1 µrad (%2 rad)").arg(beta).arg(beta/1.0e6,0,'f',6); out[70]=out[71]="Continuation of beta count";
     const int spin=int(u24(b,72)); out[72]=nadir::tr_("24-bit reference-clock count = %1 (%2 ms at 20 MHz)").arg(spin).arg(spin/20000.0,0,'f',3); out[73]=out[74]="Continuation of spin period count";
-    const QStringList triples={"Scan SYNC detect angle","Spacecraft clock count","Earth pulse angle 1","Earth pulse angle 2"};
+    const QStringList triples={"Scan SYNC detect angle",nadir::tr_("Spacecraft clock count"),"Earth pulse angle 1","Earth pulse angle 2"};
     const int starts[]={75,78,81,84};
     for(int j=0;j<4;++j){const quint32 value=u24(b,starts[j]);out[starts[j]]=value==0xffffff?nadir::tr_("FFFFFF sentinel: Q/D error"):nadir::tr_("24-bit count = %1 (%2)").arg(value).arg(hx(value,6));out[starts[j]+1]=out[starts[j]+2]=nadir::tr_("Continuation of %1").arg(triples[j]);}
     const int resample=raw(87); out[87]=nadir::tr_("Nearest=%1 · linear=%2 · cubic=%3 (%4)").arg(bool(resample&0x80)).arg(bool(resample&0x40)).arg(bool(resample&0x20)).arg(hx(resample));
-    const int dplStatus=raw(88), dplMode=dplStatus&15;const QStringList dplModes={"unknown","SSD auto","Analog sun pulse auto","Earth pulse auto","SSD manual","Analog sun pulse manual","Earth pulse manual"};
+    const int dplStatus=raw(88), dplMode=dplStatus&15;const QStringList dplModes={"unknown",nadir::tr_("SSD auto"),"Analog sun pulse auto",nadir::tr_("Earth pulse auto"),"SSD manual",nadir::tr_("Analog sun pulse manual"),"Earth pulse manual"};
     out[88]=nadir::tr_("Time constant code %1 · %2 · raw %3").arg((dplStatus>>4)&15).arg(dplMode<dplModes.size()?dplModes[dplMode]:nadir::tr_("unmapped tracking mode"),hx(dplStatus));
     out[89]=nadir::tr_("Satellite ID = %1").arg(raw(89));
     const quint32 sun=u24(b,90);out[90]=nadir::tr_("24-bit angle count = %1 (%2)").arg(sun).arg(hx(sun,6));out[91]=out[92]="Continuation of analog sun pulse angle";
@@ -293,18 +293,18 @@ TelemetryPage::TelemetryPage(QWidget* parent) : QWidget(parent) {
     auto* overview=new QWidget;auto* ov=new QVBoxLayout(overview);ov->setContentsMargins(10,12,10,10);ov->setSpacing(10);
     auto* progress=new QFrame;progress->setObjectName("ScanProgress");progress->setStyleSheet("QFrame#ScanProgress{background:#232427;border:1px solid #35373c;border-radius:2px;}");auto* ph=new QHBoxLayout(progress);ph->setContentsMargins(14,8,14,8);
     progressLabel_=new QLabel(nadir::tr_("Image scan position   —"));progressLabel_->setStyleSheet("color:#eceef0;font-weight:600;font-size:14px;");timeLabel_=new QLabel(nadir::tr_("Satellite time: —"));timeLabel_->setStyleSheet("color:#9a9ea5;");ph->addWidget(progressLabel_);ph->addStretch();ph->addWidget(timeLabel_);ov->addWidget(progress);
-    const QStringList names={"Satellite ID","Scan mode","Scan direction / step","Frame flag","Picture flag","Set line","Reset line","Scan count","West horizon","East horizon","Sync lock / Q-D","Bit errors","Calibration table","MANAM revision","Data source","Scanner select"};
+    const QStringList names={nadir::tr_("Satellite ID"),nadir::tr_("Scan mode"),"Scan direction / step",nadir::tr_("Frame flag"),"Picture flag",nadir::tr_("Set line"),"Reset line",nadir::tr_("Scan count"),"West horizon",nadir::tr_("East horizon"),"Sync lock / Q-D",nadir::tr_("Bit errors"),"Calibration table",nadir::tr_("MANAM revision"),"Data source","Scanner select"};
     auto* grid=new QGridLayout;grid->setSpacing(8);for(int i=0;i<names.size();++i){values_[i]=makeValue(names[i],overview);grid->addWidget(values_[i],i/4,i%4);}ov->addLayout(grid);
-    auto* charts=new QHBoxLayout;charts->setSpacing(10);auto* scan=new TrendChart("Image line position · last 120 DOC blocks","lines",QColor("#7cc6bb"));auto* err=new TrendChart("DOC line bit errors · last 120 DOC blocks","bits",QColor("#f08f7f"));scanChart_=scan;errorChart_=err;charts->addWidget(scan);charts->addWidget(err);ov->addLayout(charts,1);
+    auto* charts=new QHBoxLayout;charts->setSpacing(10);auto* scan=new TrendChart("Image line position · last 120 DOC blocks",nadir::tr_("lines"),QColor("#7cc6bb"));auto* err=new TrendChart("DOC line bit errors · last 120 DOC blocks",nadir::tr_("bits"),QColor("#f08f7f"));scanChart_=scan;errorChart_=err;charts->addWidget(scan);charts->addWidget(err);ov->addLayout(charts,1);
     auto* tablePage=new QWidget;auto* tl=new QVBoxLayout(tablePage);auto* explanation=new QLabel(nadir::tr_("Every byte of the 126-byte S/C & CDAS status block is listed below (Table 8, words 1–126). Values are shown as received; interpretations follow the published field definitions."));explanation->setWordWrap(true);explanation->setStyleSheet("color:#9a9ea5;padding:8px;");tl->addWidget(explanation);
-    table_=new QTableWidget(126,4);table_->setHorizontalHeaderLabels({"Word","Field","Raw byte","Decoded / meaning"});table_->verticalHeader()->hide();table_->setEditTriggers(QAbstractItemView::NoEditTriggers);table_->setSelectionBehavior(QAbstractItemView::SelectRows);table_->setAlternatingRowColors(true);
+    table_=new QTableWidget(126,4);table_->setHorizontalHeaderLabels({"Word",nadir::tr_("Field"),"Raw byte","Decoded / meaning"});table_->verticalHeader()->hide();table_->setEditTriggers(QAbstractItemView::NoEditTriggers);table_->setSelectionBehavior(QAbstractItemView::SelectRows);table_->setAlternatingRowColors(true);
     table_->horizontalHeader()->setSectionResizeMode(0,QHeaderView::ResizeToContents);table_->horizontalHeader()->setSectionResizeMode(1,QHeaderView::ResizeToContents);table_->horizontalHeader()->setSectionResizeMode(2,QHeaderView::ResizeToContents);table_->horizontalHeader()->setSectionResizeMode(3,QHeaderView::Stretch);tl->addWidget(table_);
     auto* manamPage=new QWidget;auto* ml=new QVBoxLayout(manamPage);ml->setContentsMargins(12,12,12,12);ml->setSpacing(10);
     auto* manamIntro=new QLabel(nadir::tr_("MANAM is the spacecraft's weekly operations schedule inside the batch-02 DOC file segment. The receiver collects its 25 blocks by sub-commutation number; each block is 410 bytes of 5 ASCII lines, repeated over consecutive scan lines. A complete table needs every block (usually about 200 scan lines)."));manamIntro->setWordWrap(true);manamIntro->setStyleSheet("color:#9a9ea5;background:#232427;border:1px solid #35373c;border-radius:2px;padding:10px;");ml->addWidget(manamIntro);
     auto* mh=new QHBoxLayout;manamProgressLabel_=new QLabel(nadir::tr_("Waiting for MANAM blocks · 0 / 25"));manamProgressLabel_->setStyleSheet("color:#eceef0;font-weight:600;font-size:15px;");auto* exportManam=new QPushButton(nadir::tr_("Save received MANAM…"));mh->addWidget(manamProgressLabel_);mh->addStretch();mh->addWidget(exportManam);ml->addLayout(mh);
     manamBlocks_=new QTableWidget(1,25);manamBlocks_->verticalHeader()->hide();manamBlocks_->horizontalHeader()->hide();manamBlocks_->setFixedHeight(42);manamBlocks_->setEditTriggers(QAbstractItemView::NoEditTriggers);manamBlocks_->setSelectionMode(QAbstractItemView::NoSelection);manamBlocks_->setFocusPolicy(Qt::NoFocus);manamBlocks_->setShowGrid(false);manamBlocks_->setStyleSheet("QTableWidget{background:#1c1d20;border:0;}");for(int i=0;i<25;++i){auto* cell=new QTableWidgetItem(QString::number(i));cell->setTextAlignment(Qt::AlignCenter);cell->setBackground(QColor("#35373c"));cell->setForeground(QColor("#9a9ea5"));manamBlocks_->setItem(0,i,cell);manamBlocks_->setColumnWidth(i,28);}ml->addWidget(manamBlocks_);
     manamText_=new QPlainTextEdit;manamText_->setReadOnly(true);manamText_->setLineWrapMode(QPlainTextEdit::NoWrap);manamText_->setPlaceholderText(nadir::tr_("Waiting for the spacecraft to broadcast the full MANAM table…"));manamText_->setStyleSheet("QPlainTextEdit{background:#141517;color:#d6d8db;border:1px solid #35373c;border-radius:2px;padding:10px;font-family:Consolas,monospace;font-size:12px;selection-background-color:#22384d;}");ml->addWidget(manamText_,1);
-    connect(exportManam,&QPushButton::clicked,this,[this]{if(manamText_->toPlainText().isEmpty())return;const QString path=QFileDialog::getSaveFileName(this,QStringLiteral("Save the broadcast MANAM"),QStringLiteral("NadirStation_MANAM.txt"),QStringLiteral("Text (*.txt);;All files (*.*)"));if(path.isEmpty())return;QFile f(path);if(!f.open(QIODevice::WriteOnly|QIODevice::Truncate|QIODevice::Text)){QMessageBox::warning(this,QStringLiteral("Save failed"),f.errorString());return;}f.write(manamText_->toPlainText().toUtf8());});
+    connect(exportManam,&QPushButton::clicked,this,[this]{if(manamText_->toPlainText().isEmpty())return;const QString path=QFileDialog::getSaveFileName(this,nadir::tr_("Save the broadcast MANAM"),QStringLiteral("NadirStation_MANAM.txt"),nadir::tr_("Text (*.txt);;All files (*.*)"));if(path.isEmpty())return;QFile f(path);if(!f.open(QIODevice::WriteOnly|QIODevice::Truncate|QIODevice::Text)){QMessageBox::warning(this,nadir::tr_("Save failed"),f.errorString());return;}f.write(manamText_->toPlainText().toUtf8());});
     tabs->addTab(overview,"Overview");tabs->addTab(tablePage,"All 126 status words");tabs->addTab(manamPage,"MANAM Plan");
     tabs->addTab(makeSourceVisualization(tabs,&sourceStatus_,&geometryStatus_,&sourcePayload_,
         &longitudeChart_,&orbitTrackChart_,&orbitDetails_,&calibrationStatus_,&calibrationChart_,&calibrationChannel_),nadir::tr_("Live FY-2 Data & Geometry"));root->addWidget(tabs,1);
@@ -375,7 +375,7 @@ void TelemetryPage::updateSatelliteGeometry(int satelliteId,double longitudeDeg,
     if(confirmed){longitudeHistory_.append(longitudeDeg);if(longitudeHistory_.size()>120)longitudeHistory_.remove(0,longitudeHistory_.size()-120);}
     static_cast<LiveLongitudeChart*>(longitudeChart_)->setValues(longitudeHistory_);
     const QString name=satelliteId==8?nadir::tr_("FY-2G"):satelliteId==9?nadir::tr_("FY-2H"):QStringLiteral("ID %1").arg(satelliteId);
-    geometryStatus_->setText(QStringLiteral("Live CRC-checked DOC fields · %1 · reported sub-satellite longitude %2° · consistent frames %3 · identity %4\n"
+    geometryStatus_->setText(nadir::tr_("Live CRC-checked DOC fields · %1 · reported sub-satellite longitude %2° · consistent frames %3 · identity %4\n"
         "Once the identity is confirmed, the chart plots the last %5 longitude samples in reception order. DOC carries no sub-satellite latitude, altitude / ECEF position or orbit normal, so none is filled in from a local TLE or model.")
         .arg(name).arg(longitudeDeg,0,'f',3).arg(confirmations)
         .arg(confirmed?QStringLiteral("confirmed"):QStringLiteral("unconfirmed"))

@@ -29,6 +29,8 @@
 // registry before the first block, so a mis-wired file says which stage does not fit instead of
 // failing silently somewhere in the middle.
 
+#include <nadir/core/Export.h>
+
 #include <nadir/core/PluginRegistry.h>
 #include <nadir/sdk/IPipeline.h>
 
@@ -47,7 +49,7 @@ struct StageSpec {
     QJsonObject params;
 };
 
-struct JsonPipelineSpec {
+struct NADIR_CORE_API JsonPipelineSpec {
     QString id;
     QString name;
     QString note;
@@ -65,9 +67,9 @@ struct JsonPipelineSpec {
 
 // Every *.json in `directory`, sorted by name. Files that do not parse are skipped and reported in
 // `errors`, so one bad file cannot stop the others from loading.
-QVector<JsonPipelineSpec> loadJsonPipelines(const QString& directory, QStringList* errors);
+NADIR_CORE_API QVector<JsonPipelineSpec> loadJsonPipelines(const QString& directory, QStringList* errors);
 
-class JsonPipeline final : public nadir::sdk::IPipeline {
+class NADIR_CORE_API JsonPipeline final : public nadir::sdk::IPipeline {
 public:
     explicit JsonPipeline(JsonPipelineSpec spec);
 

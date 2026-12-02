@@ -15,7 +15,7 @@
 // A .cs8 file is raw signed 8-bit I/Q (two bytes a sample); anything else is 16-bit.
 // For an FY-2 S-VISSR recording: --satellite FY-2G --symbol-rate 660000 --rate <file's rate>.
 
-#include "../src/nadirstationdecoder.h"
+#include "nadirstationdecoder.h"
 
 #include <QCoreApplication>
 #include <QDir>

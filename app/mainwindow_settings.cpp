@@ -55,7 +55,7 @@ QWidget* MainWindow::makeSettingsPage() {
             }
         });
         form.row(nadir::tr_("Interface language"), combo);
-        auto* note = new QLabel(QStringLiteral("Text lives in lang/*.json; edit the file, or add a translation, and the interface follows."));
+        auto* note = new QLabel(nadir::tr_("Text lives in lang/*.json; edit the file, or add a translation, and the interface follows."));
         note->setObjectName(QStringLiteral("Note"));
         note->setWordWrap(true);
         language.body->addWidget(row);
@@ -141,10 +141,10 @@ QWidget* MainWindow::makeSettingsPage() {
             sp->setValue(s.value(key, def).toDouble());
             return sp;
         };
-        stationLat_ = makeSpin(-90.0, 90.0, 6, QStringLiteral("°"), nadir::tr_("station/latDeg"), 0.0);
-        stationLon_ = makeSpin(-180.0, 180.0, 6, QStringLiteral("°"), nadir::tr_("station/lonDeg"), 0.0);
-        stationAlt_ = makeSpin(-500.0, 9000.0, 0, QStringLiteral(" m"), nadir::tr_("station/altM"), 0.0);
-        stationHorizon_ = makeSpin(0.0, 30.0, 1, QStringLiteral("°"), nadir::tr_("station/horizonDeg"), 0.0);
+        stationLat_ = makeSpin(-90.0, 90.0, 6, QStringLiteral("°"), QStringLiteral("station/latDeg"), 0.0);
+        stationLon_ = makeSpin(-180.0, 180.0, 6, QStringLiteral("°"), QStringLiteral("station/lonDeg"), 0.0);
+        stationAlt_ = makeSpin(-500.0, 9000.0, 0, QStringLiteral(" m"), QStringLiteral("station/altM"), 0.0);
+        stationHorizon_ = makeSpin(0.0, 30.0, 1, QStringLiteral("°"), QStringLiteral("station/horizonDeg"), 0.0);
         stationLat_->setToolTip(nadir::tr_("Latitude in decimal degrees, north positive, south negative"));
         stationLon_->setToolTip(nadir::tr_("Longitude in decimal degrees, east positive, west negative"));
         stationAlt_->setToolTip(nadir::tr_("Altitude above sea level (metres)"));
@@ -168,10 +168,10 @@ QWidget* MainWindow::makeSettingsPage() {
         sl->addWidget(stHint);
         auto applyStation = [this, stHint] {
             QSettings st(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-            st.setValue(nadir::tr_("station/latDeg"), stationLat_->value());
-            st.setValue(nadir::tr_("station/lonDeg"), stationLon_->value());
-            st.setValue(nadir::tr_("station/altM"), stationAlt_->value());
-            st.setValue(nadir::tr_("station/horizonDeg"), stationHorizon_->value());
+            st.setValue(QStringLiteral("station/latDeg"), stationLat_->value());
+            st.setValue(QStringLiteral("station/lonDeg"), stationLon_->value());
+            st.setValue(QStringLiteral("station/altM"), stationAlt_->value());
+            st.setValue(QStringLiteral("station/horizonDeg"), stationHorizon_->value());
             st.setValue(QStringLiteral("station/set"), true);
             stHint->setText(nadir::tr_("Used for orbit prediction on the Passes page. Changes are saved automatically and passes are recalculated in the background."));
             if (passPage_)
@@ -204,7 +204,7 @@ QWidget* MainWindow::makeSettingsPage() {
     outputLayout->addWidget(pathHint);
     auto* exportFrames = new QCheckBox(nadir::tr_("Save decoded frames (CADU or native format)"));
     exportFrames->setChecked(QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"))
-                                 .value(nadir::tr_("record/decodedFrames"), false).toBool());
+                                 .value(QStringLiteral("record/decodedFrames"), false).toBool());
     exportFrames->setToolTip(nadir::tr_("Writes frame files for the next decode session, alongside observation products."));
     connect(exportFrames, &QCheckBox::toggled, this, [](bool enabled) {
         QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation")).setValue(QStringLiteral("record/decodedFrames"), enabled);
@@ -262,8 +262,7 @@ QWidget* MainWindow::makeSettingsPage() {
         // Rich text so the three parts read as sections. Kept in step with THIRD_PARTY_NOTICES.md:
         // what is someone else's data, what is someone else's code,
         // and what this station does not promise.
-        auto* creditBody = new QLabel(QStringLiteral(
-            "<p style='margin:0 0 4px 0;color:#d6d8db;'><b>Data attribution</b></p>"
+        auto* creditBody = new QLabel(nadir::tr_("<p style='margin:0 0 4px 0;color:#d6d8db;'><b>Data attribution</b></p>"
             "<p style='margin:0 0 8px 0;'>"
             "FY-2G / FY-2H data belong to the CMA National Satellite Meteorological Center.<br>"
             "GK-2A LRIT imagery and ADD products belong to the Korea Meteorological Administration (KMA) and are subject to its terms. "
@@ -351,7 +350,7 @@ QWidget* MainWindow::makeSettingsPage() {
         outputRootPath_ = QFileInfo(path).absoluteFilePath();
         outputPathEdit_->setText(QDir::toNativeSeparators(outputRootPath_));
         QSettings settings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-        settings.setValue(nadir::tr_("paths/outputRoot"), outputRootPath_);
+        settings.setValue(QStringLiteral("paths/outputRoot"), outputRootPath_);
         NadirStationDecoder* decoder = decoder_.get();
         const QString appliedPath = outputRootPath_;
         QMetaObject::invokeMethod(decoder, [decoder, appliedPath] { decoder->setOutputRoot(appliedPath); }, Qt::QueuedConnection);
@@ -372,7 +371,7 @@ QWidget* MainWindow::makeSettingsPage() {
         const bool receiving = (receiver_ && receiver_->isRunning()) || (wavReceiver_ && wavReceiver_->isRunning()) ||
                                (rtlReceiver_ && rtlReceiver_->isRunning()) || (hackrfReceiver_ && hackrfReceiver_->isRunning());
         const bool decoding = decoder_ && decoder_->enabled();
-        stationSettingsStatus_->setText(QStringLiteral("RX %1   ·   Decode %2\n%3")
+        stationSettingsStatus_->setText(nadir::tr_("RX %1   ·   Decode %2\n%3")
             .arg(receiving ? nadir::tr_("RUNNING") : nadir::tr_("IDLE"),
                  decoding ? QStringLiteral("ON") : nadir::tr_("OFF"),
                  connLabel_ ? connLabel_->text() : nadir::tr_("Pluto status unavailable")));
@@ -403,10 +402,10 @@ QWidget* MainWindow::makeSettingsPage() {
 
         const QStorageInfo storage(outputRootPath_);
         storageSettingsStatus_->setText(storage.isValid() && storage.isReady()
-            ? QStringLiteral("%1 available\n%2")
+            ? nadir::tr_("%1 available\n%2")
                 .arg(QLocale().formattedDataSize(storage.bytesAvailable()),
                      QDir::toNativeSeparators(outputRootPath_))
-            : QStringLiteral("Storage status unavailable\n%1").arg(QDir::toNativeSeparators(outputRootPath_)));
+            : nadir::tr_("Storage status unavailable\n%1").arg(QDir::toNativeSeparators(outputRootPath_)));
 
         const QString logPath = nadirstation::log::path();
         const QFileInfo logInfo(logPath);

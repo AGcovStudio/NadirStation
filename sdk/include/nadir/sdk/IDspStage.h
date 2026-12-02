@@ -43,15 +43,22 @@ struct Buffer {
 
 const char* kindName(Buffer::Kind kind);
 
+// Where a stage belongs in a chain. A processing stage hands data on; an output stage is where the
+// chain ends -- it writes a file, a picture or a log line and produces nothing. The distinction
+// exists so a future editor can offer outputs as the sink of a wire without having to guess from
+// the payload types, and so the settings page can list the two kinds apart.
+enum class StageRole : int { Processing = 0, Output = 1 };
+
 // What a stage offers the chain builder. `accepts`/`produces` are the contract the JSON validator
 // checks; `sink` marks the last stage of a chain (it consumes and produces nothing).
 struct StageInfo {
-    QString id;                     // "fir.rrc", "costas.bpsk", "fec.bcjr.k7"
+    QString id;                     // "fir.rrc", "costas.bpsk", "output.image.png"
     QString name;
     QString note;                   // one sentence: what it does and where it comes from
     Buffer::Kind accepts = Buffer::Kind::Iq;
     Buffer::Kind produces = Buffer::Kind::Iq;
     bool sink = false;
+    StageRole role = StageRole::Processing;
 };
 
 class IDspStage {
@@ -66,6 +73,10 @@ public:
     // Returns false when the input is not what the stage declared it accepts, so a mis-wired chain
     // stops at the stage that noticed rather than somewhere downstream.
     virtual bool process(const Buffer& in, Buffer& out) = 0;
+
+    // Called once when the stream ends: close a file, patch a header, write the trailer. An output
+    // stage that holds an open file needs it; a processing stage has nothing to do.
+    virtual void finish() {}
 
     // Optional: lock measure, carrier offset, iterations used. Merged into the diagnostics snapshot.
     virtual QJsonObject metrics() const { return {}; }
