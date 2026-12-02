@@ -12,6 +12,12 @@ foreach(_receiver sdr_pluto sdr_rtlsdr sdr_hackrf sdr_satdump sdr_file)
 endforeach()
 # The SatDump server is a TCP stream.
 target_link_libraries(sdr_satdump PRIVATE Qt6::Network)
+# Reading a recording and writing the log are core services, not driver code. On Linux an
+# unresolved symbol in a module is tolerated and resolves against the executable at load time; on
+# Windows the linker refuses it, and relying on the host's exports was wrong either way.
+foreach(_receiver sdr_pluto sdr_rtlsdr sdr_hackrf sdr_satdump sdr_file)
+    target_link_libraries(${_receiver} PRIVATE nadir_core)
+endforeach()
 
 # The drivers load their own library at run time (RTL-SDR, HackRF), but PlutoSDR is linked when
 # libiio is available. nadir_enable_libiio() is defined in the top-level file.

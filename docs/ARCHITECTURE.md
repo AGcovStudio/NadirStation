@@ -128,20 +128,22 @@ claims an id, so a development build of one chain shadows the shipped one.
 | Chain | Where it lives now |
 |---|---|
 | ELEKTRO-L GGAK | `pipe_ggak` (plugin) |
+| FY-4B / FY-4C HRIT | `pipe_fy4` (plugin) |
+| GOES GVAR | `pipe_gvar` (plugin) |
+| GOES SD | `pipe_goes_sd` (plugin) |
+| ELEKTRO-L LRIT / HRIT | `pipe_elektro` (plugin) |
+| GK-2A HRIT | `pipe_gk2a_hrit` (plugin) |
+| MetOp AHRPT / METEOR HRPT | `pipe_polar` (plugin) |
+| METEOR LRPT | `pipe_meteor_lrpt` (plugin) |
 | FY-2G/H S-VISSR | decoder (still the default path) |
-| GK-2A LRIT / HRIT | decoder |
-| ELEKTRO-L LRIT / HRIT | decoder |
-| FY-4B / FY-4C HRIT | decoder |
-| GOES GVAR | decoder |
-| GOES SD | decoder |
-| MetOp AHRPT | decoder |
-| METEOR HRPT / LRPT | decoder |
+| GK-2A LRIT | decoder (still the default path) |
 
-The remaining chains sit in `nadirstationdecoder.cpp` and the `nadirstation*.cpp` split files. Their
-size is the reason they are not ported yet: FY-2 carries the S-VISSR frame locker, calibration and
-image assembly (about 1,500 lines of glue), GK-2A about 800, the rest 100–400 each. The seam they
-need is in place and demonstrated; the work is mechanical but it is a lot of lines, and each one has
-to keep its behaviour exactly, because these are the paths that produce the imagery.
+The two that remain are the ones that share the S-VISSR picture assembler: frame locker, calibration,
+line assembly and the manifest writer (about 2,300 lines between them). Moving them means first
+lifting that assembler into `core` as a product service, because it is the same code for both --
+`tryCompleteImage`, `feedLine`, `writeSessionManifest` and the strip/disc bookkeeping. Until that is
+done they keep running exactly as before: the plugin registry is asked first, and a downlink no
+plugin claims falls through to the chain compiled into the decoder, which is what the two above do.
 
 ## Building
 

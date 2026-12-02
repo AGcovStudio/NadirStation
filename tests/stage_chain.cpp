@@ -1,4 +1,5 @@
-// Part of NADIR Station, distributed under the GNU AGPL v3.0. See LICENSE.
+// Part of NADIR Station (https://github.com/AGcovStudio/NadirStation), AGPL-3.0. See LICENSE.
+// Original work Copyright (C) 2026 AGcov (BI2QYN); plugin architecture changes Copyright (C) 2026 6467.
 // A chain written as JSON, run over a signal built in the test.
 //
 // The transmitter side is built here (bits -> rectangular BPSK at 4 samples a symbol), then handed to

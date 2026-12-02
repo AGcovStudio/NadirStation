@@ -108,6 +108,8 @@ interface text is described in [Interface languages](docs/LANGUAGES.md).
 
 Copyright (C) 2026 AGcov (BI2QYN). The application is distributed under the [GNU Affero General Public License v3.0](LICENSE). See [Third-party notices](THIRD_PARTY_NOTICES.md) for the licences of bundled code and assets.
 
+The plugin architecture, the DSP stage split and the interface language files were contributed by **6467** (2026).
+
 Satellite data belong to their operators. NADIR Station is intended for amateur reception and research. Consult official products, forecasts and alerts for safety and operational decisions.
 
 Report problems and request features through [GitHub Issues](https://github.com/AGcovStudio/NadirStation/issues).

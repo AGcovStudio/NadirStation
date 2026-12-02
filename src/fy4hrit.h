@@ -24,6 +24,8 @@
 // Output (<root>/FY-4C HRIT/<UTC start>/): FY4C_HRIT.ts (every non-null TS packet), FY4C_HRIT_MPE.pcap
 // (IP datagrams from MPE sections, link type RAW), FY4C_HRIT_Session.json (link, rescue and PSI/MPE
 // statistics, per-flow byte entropy as an encryption hint), rewritten every 30 s and at the end.
+#include <nadir/sdk/Events.h>
+
 #include <QList>
 #include <QMetaType>
 #include <QString>
@@ -46,29 +48,9 @@ constexpr int kN = 64800, kK = 48600, kKbch = 48408, kPayload = 21600, kPlh = 90
 
 class Ts;   // transport stream / MPE / pcap side (fy4hrit.cpp)
 
-// Everything the packet page shows, copied out under the engine's locks (cheap: tens of rows).
-struct Snapshot {
-    bool configured = false, locked = false;
-    double symbolRate = 0, esn0Header = 0, esn0Payload = 0, carrierHz = 0, lockMeasure = 0;
-    int modcod = -1;
-    quint64 seen = 0, acquisition = 0, fill = 0, decoded = 0, direct = 0, meanPrior = 0, emPrior = 0, nullPrior = 0, failed = 0, dropped = 0;
-    quint64 tsPackets = 0, nullPackets = 0, crcErrors = 0, sections = 0, sectionCrcErrors = 0, datagrams = 0;
-    QString pat, pmt, sdt, sessionDir;
-    struct Pid { int pid = 0; quint64 packets = 0; quint64 tsc[4] = {0, 0, 0, 0}; QString role; };
-    QList<Pid> pids;
-    quint64 mpePayloadScr[4] = {0, 0, 0, 0}, mpeAddrScr[4] = {0, 0, 0, 0};
-    QStringList tableIds;                          // "0x3E × 12"
-    struct Flow { QString flow; quint64 packets = 0, bytes = 0; double entropy = 0; QString hint; };
-    QList<Flow> flows;
-    QStringList macs;
-    struct Packet { QString time; quint64 frame = 0; int pid = 0; int cc = 0; int tsc = 0; bool pusi = false; QString hex; };
-    QList<Packet> recent;                          // newest last, non-null packets only
-    // CCSDS layer carried in the UDP datagrams (FY-4B HRIT; empty for FY-4C)
-    QString link;                                  // "FY-4C HRIT", "FY-4B HRIT-II"
-    quint64 cadus = 0, sourcePackets = 0, hritFiles = 0, keyFiles = 0, clearFiles = 0, partialFiles = 0;
-    QStringList vcids, apids;                      // "VCID 1 × 272"
-    QStringList hritLog;                           // newest last: file headers seen, files written
-};
+// Everything the packet page shows. The type lives in the plugin SDK (Events.h) because the
+// pipeline that produces it is a plugin now; the name stays for the pages that already use it.
+using Snapshot = nadir::sdk::Fy4Snapshot;
 
 // What NadirStation needs from an FY-4 HRIT receiver (FY-4C 8PSK 3/4: fy4hrit::Engine;
 // FY-4B HRIT-II QPSK 8/9: fy4bhrit::Engine).
@@ -245,4 +227,4 @@ private:
 
 }  // namespace nadirstation::fy4hrit
 
-Q_DECLARE_METATYPE(nadirstation::fy4hrit::Snapshot)
+// The metatype is declared with the type in nadir/sdk/Events.h.

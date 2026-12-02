@@ -3892,6 +3892,13 @@ void NadirStationDecoder::tryCompleteImage(bool finalPass) {
 }
 
 void NadirStationDecoder::finishDecoding() {
+    // A ported downlink closes its observation inside the plugin; nothing in the chains below
+    // applies to it, and running them would finalize state that was never fed.
+    if (auto* active = activePipeline()) {
+        drainQueuedSamples();
+        active->flush();
+        return;
+    }
     if (isMeteorLrpt()) {
         finishMeteorLrpt();
         return;

@@ -147,6 +147,7 @@ signals:
 private:
     // ---- nadir::sdk::IHost: what a pipeline plugin may use ----
     void status(nadir::sdk::Level level, const QString& text) override;
+    void log(const QString& text) override;
     QString sessionDirectory() override;
     void constellation(const nadir::sdk::SampleBlockPtr& symbols) override;
     void statistics(int lock, int goodFrames, int badFrames, float softQuality, float carrierOffsetHz) override;

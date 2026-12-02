@@ -17,16 +17,24 @@ add_library(nadir_core SHARED
     src/ReceiverBridge.cpp
     src/IqFile.cpp
     src/JsonPipeline.cpp
+    "${PROJECT_SOURCE_DIR}/src/runtime_logger.cpp"
     include/nadir/core/I18n.h
     include/nadir/core/PluginRegistry.h
     include/nadir/core/ReceiverBridge.h
     include/nadir/core/IqFile.h)
-target_include_directories(nadir_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_include_directories(nadir_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    PRIVATE "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(nadir_core PUBLIC nadir_sdk nadir_dsp Qt6::Core Qt6::Gui Qt6::Widgets)
 set_target_properties(nadir_core PROPERTIES OUTPUT_NAME nadir_core)
 
 # Keep the libraries beside the executable so the program starts from the build tree without an
 # install step (and Windows finds them without a PATH change).
 set_target_properties(nadir_core nadir_dsp PROPERTIES
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
-    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+    RUNTIME_OUTPUT_DIRECTORY "${NADIR_RUNTIME_DIR}"
+    LIBRARY_OUTPUT_DIRECTORY "${NADIR_RUNTIME_DIR}")
+
+# The run log is a core service: plugins write to it through IHost, and a receiver plugin writes to
+# it directly. Its crash handler needs dbghelp on Windows.
+if(WIN32)
+    target_link_libraries(nadir_core PRIVATE dbghelp)
+endif()

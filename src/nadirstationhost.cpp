@@ -1,3 +1,5 @@
+// Part of NADIR Station (https://github.com/AGcovStudio/NadirStation), AGPL-3.0. See LICENSE.
+// Original work Copyright (C) 2026 AGcov (BI2QYN); plugin architecture changes Copyright (C) 2026 6467.
 // The host side of the plugin boundary.
 //
 // NadirStationDecoder owns the ingress queue, the DSP thread and the GUI signals; a pipeline plugin
@@ -72,6 +74,10 @@ void NadirStationDecoder::status(nadir::sdk::Level level, const QString& text) {
     emit statusMessage(text);
 }
 
+void NadirStationDecoder::log(const QString& text) {
+    nadirstation::log::write(text);
+}
+
 QString NadirStationDecoder::sessionDirectory() {
     // <root>/<satellite>/<UTC stamp>/, created on first use and stable for the session.
     if (!sessionDir_.isEmpty()) return sessionDir_;
@@ -118,24 +124,75 @@ void NadirStationDecoder::diagnostics(const QVariant& snapshot) {
 }
 
 void NadirStationDecoder::event(const QString& topic, const QVariant& payload) {
-    if (topic == QLatin1String(nadir::sdk::topic::kGgakFrames)) {
+    // Every page payload a plugin can produce has a topic, and every topic maps to the signal the
+    // page already subscribes to. That is what lets a chain move into a plugin without the windows
+    // changing: the plugin sends the payload, the host forwards it exactly as the built-in chain did.
+    using namespace nadir::sdk;
+
+    if (topic == QLatin1String(topic::kGgakFrames)) {
         emit ggakFrames(payload.toByteArray());
         return;
     }
-    if (topic == QLatin1String(nadir::sdk::topic::kGgakStatus)) {
-        const auto status = payload.value<nadir::sdk::GgakStatus>();
+    if (topic == QLatin1String(topic::kGgakStatus)) {
+        const auto status = payload.value<GgakStatus>();
         emit ggakStatus(status.syncState, status.carrierOffsetHz, status.carrierToNoiseDb, status.carrierFound,
                         status.snrDb, status.goodFrames, status.badFrames, status.outputDir);
         return;
     }
-    if (topic == QLatin1String(nadir::sdk::topic::kDemodSnr)) {
+    if (topic == QLatin1String(topic::kDemodSnr)) {
         const auto values = payload.toList();
         if (values.size() == 3)
             emit demodSnrMetricsReady(values.at(0).toFloat(), values.at(1).toFloat(), values.at(2).toFloat());
         return;
     }
-    if (topic == QLatin1String(nadir::sdk::topic::kDiagnostics)) {
+    if (topic == QLatin1String(topic::kDiagnostics)) {
         diagnostics(payload);
+        return;
+    }
+    if (topic == QLatin1String(topic::kFy4State)) {
+        emit fy4Snapshot(payload.value<Fy4Snapshot>());
+        return;
+    }
+    if (topic == QLatin1String(topic::kGvarTelemetry)) {
+        const auto view = payload.value<GvarTelemetry>();
+        emit gvarTelemetryUpdated(view.block0, view.consensus, view.votes, view.stats, view.productInfo,
+                                  view.productPayloads);
+        return;
+    }
+    if (topic == QLatin1String(topic::kTelemetryBlock)) {
+        emit telemetryUpdated(payload.toByteArray());
+        return;
+    }
+    if (topic == QLatin1String(topic::kDocPayload)) {
+        const auto doc = payload.value<DocPayload>();
+        emit docPayloadUpdated(doc.payload, doc.crcPassed);
+        return;
+    }
+    if (topic == QLatin1String(topic::kOrbitAttitude)) {
+        emit orbitAttitudeUpdated(payload.toByteArray());
+        return;
+    }
+    if (topic == QLatin1String(topic::kSatelliteIdentity)) {
+        const auto identity = payload.value<SatelliteIdentity>();
+        emit satelliteIdentityUpdated(identity.satelliteId, identity.longitudeDeg, identity.confirmations,
+                                      identity.confirmed);
+        return;
+    }
+    if (topic == QLatin1String(topic::kCalibration2)) {
+        const auto calibration = payload.value<CalibrationUpdate>();
+        if (calibration.reset) emit calibration2Reset();
+        else if (!calibration.block.isEmpty()) emit calibration2Updated(calibration.block);
+        return;
+    }
+    if (topic == QLatin1String(topic::kManam)) {
+        const auto manam = payload.value<ManamUpdate>();
+        if (manam.reset) {
+            emit manamReset();
+        } else if (manam.complete) {
+            emit manamUpdated(manam.revision, manam.scheduleText);
+        } else {
+            emit manamProgress(manam.revision, manam.receivedGroups);
+        }
         return;
     }
     // A topic no page subscribes to yet is not an error: the pipeline that sent it is simply ahead

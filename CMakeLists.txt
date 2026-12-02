@@ -16,6 +16,24 @@ if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
+# Where the program expects its data beside it: plugins/, lang/, pipelines/, resources/. On Linux
+# that is bin/ (the executable's own folder); on Windows the executable sits at the build root, so
+# the folders go there. One variable, so the two layouts cannot drift apart.
+if(WIN32)
+    set(NADIR_RUNTIME_DIR "${CMAKE_BINARY_DIR}")
+else()
+    set(NADIR_RUNTIME_DIR "${CMAKE_BINARY_DIR}/bin")
+endif()
+
+# Where the program expects its data beside it: plugins/, lang/, pipelines/, resources/. On Linux
+# that is bin/ (the executable's own folder); on Windows the executable sits at the build root, so
+# the folders go there. One variable, so the two layouts cannot drift apart.
+if(WIN32)
+    set(NADIR_RUNTIME_DIR "${CMAKE_BINARY_DIR}")
+else()
+    set(NADIR_RUNTIME_DIR "${CMAKE_BINARY_DIR}/bin")
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -39,7 +57,7 @@ add_library(nadir_sdk INTERFACE)
 target_include_directories(nadir_sdk INTERFACE "${PROJECT_SOURCE_DIR}/sdk/include")
 
 # Where every plugin lands, next to the executable's plugins/ folder.
-set(NADIRSTATION_PLUGIN_DIR "${CMAKE_BINARY_DIR}/bin/plugins" CACHE PATH "Plugin output directory")
+set(NADIRSTATION_PLUGIN_DIR "${NADIR_RUNTIME_DIR}/plugins" CACHE PATH "Plugin output directory")
 
 
 # libiio is only needed by the PlutoSDR input, which is a plugin now. Called for the plugin and,
@@ -86,7 +104,7 @@ add_subdirectory(plugins)
 # enough to change the wording (docs/LANGUAGES.md).
 add_custom_target(nadir_lang ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${PROJECT_SOURCE_DIR}/lang" "${CMAKE_BINARY_DIR}/bin/lang"
+            "${PROJECT_SOURCE_DIR}/lang" "${NADIR_RUNTIME_DIR}/lang"
     COMMENT "Copying language files")
 
 # One warning set for every target. Applying it only to NadirStation made
@@ -107,6 +125,8 @@ add_library(nadirstation_sgp4 STATIC
     ${SGP4_DIR}/TimeSpan.cpp ${SGP4_DIR}/Tle.cpp ${SGP4_DIR}/TleException.cpp
     ${SGP4_DIR}/Util.cpp ${SGP4_DIR}/Vector.cpp)
 target_include_directories(nadirstation_sgp4 PUBLIC ${SGP4_DIR})
+# Linked into pipeline plugins as well as the executable; a shared module needs PIC.
+set_target_properties(nadirstation_sgp4 PROPERTIES POSITION_INDEPENDENT_CODE ON)
 # Third-party code: left as-is, it does not build clean under -Wextra.
 
 set(SOURCES
@@ -135,7 +155,6 @@ set(SOURCES
     src/gk2aproducts.cpp
     src/gk2aproducts.h
     src/orbit.cpp
-    src/runtime_logger.cpp
     src/gk2adecoder.cpp
     src/gk2adatalink.cpp
     src/ggak.cpp
@@ -191,7 +210,7 @@ add_executable(NadirStation ${SOURCES} ${HEADERS})
 # The JSON chains are data too: copied beside the executable so a new chain is a file, not a build.
 add_custom_target(nadir_pipelines ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${PROJECT_SOURCE_DIR}/pipelines" "${CMAKE_BINARY_DIR}/bin/pipelines"
+            "${PROJECT_SOURCE_DIR}/pipelines" "${NADIR_RUNTIME_DIR}/pipelines"
     COMMENT "Copying JSON pipeline chains")
 add_dependencies(NadirStation nadir_lang nadir_pipelines)
 
@@ -237,7 +256,7 @@ target_include_directories(NadirStation_GK2AStream PRIVATE src)
 
 add_executable(NadirStation_GK2AMcir tools/gk2a_products_export.cpp
     src/gk2aproducts.cpp src/gk2aproducts.h src/gk2adatalink.h
-    src/runtime_logger.cpp src/runtime_logger.h)
+)
 target_include_directories(NadirStation_GK2AMcir PRIVATE src)
 target_link_libraries(NadirStation_GK2AMcir PRIVATE Qt6::Core Qt6::Gui)
 target_compile_definitions(NadirStation_GK2AMcir PRIVATE NADIRSTATION_QT_PLUGIN_DIR="/../../../plugins")
@@ -257,7 +276,6 @@ add_executable(NadirStation_DecodeProbe
     src/gk2adatalink.cpp src/gk2adatalink.h
     src/des.cpp src/des.h
     src/gk2aproducts.cpp src/gk2aproducts.h
-    src/runtime_logger.cpp
     ${PROJECT_SOURCE_DIR}/src/nadirstationhost.cpp
 )
 target_include_directories(NadirStation_DecodeProbe PRIVATE src)
@@ -275,7 +293,6 @@ add_executable(NadirStation_ThresholdProbe
     src/gk2adatalink.cpp src/gk2adatalink.h
     src/des.cpp src/des.h
     src/gk2aproducts.cpp src/gk2aproducts.h
-    src/runtime_logger.cpp
     ${PROJECT_SOURCE_DIR}/src/nadirstationhost.cpp
 )
 target_include_directories(NadirStation_ThresholdProbe PRIVATE src)
@@ -292,7 +309,6 @@ add_executable(NadirStation_Fy2SnrSweep
     src/gk2adatalink.cpp src/gk2adatalink.h
     src/des.cpp src/des.h
     src/gk2aproducts.cpp src/gk2aproducts.h
-    src/runtime_logger.cpp
     ${PROJECT_SOURCE_DIR}/src/nadirstationhost.cpp
 )
 target_include_directories(NadirStation_Fy2SnrSweep PRIVATE src)
@@ -381,7 +397,6 @@ add_executable(NadirStation_L1BExport
     src/gk2adatalink.cpp src/gk2adatalink.h
     src/des.cpp src/des.h
     src/gk2aproducts.cpp src/gk2aproducts.h
-    src/runtime_logger.cpp
     ${PROJECT_SOURCE_DIR}/src/nadirstationhost.cpp
 )
 target_include_directories(NadirStation_L1BExport PRIVATE src)
@@ -407,7 +422,6 @@ add_executable(NadirStation_CalibrationCheck
     src/gk2adatalink.cpp src/gk2adatalink.h
     src/gk2aproducts.cpp src/gk2aproducts.h
     src/des.cpp src/des.h
-    src/runtime_logger.cpp
     ${PROJECT_SOURCE_DIR}/src/nadirstationhost.cpp
 )
 target_include_directories(NadirStation_CalibrationCheck PRIVATE src)
@@ -463,7 +477,6 @@ add_executable(NadirStation_LiveProbe
     src/gk2adatalink.cpp src/gk2adatalink.h
     src/gk2aproducts.cpp src/gk2aproducts.h
     src/des.cpp src/des.h
-    src/runtime_logger.cpp
     ${PROJECT_SOURCE_DIR}/src/nadirstationhost.cpp
 )
 target_include_directories(NadirStation_LiveProbe PRIVATE src "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/plugins/sdr")
@@ -491,7 +504,6 @@ add_executable(NadirStation_GgakProbe
     src/gk2adatalink.cpp src/gk2adatalink.h
     src/gk2aproducts.cpp src/gk2aproducts.h
     src/des.cpp src/des.h
-    src/runtime_logger.cpp
     ${PROJECT_SOURCE_DIR}/src/nadirstationhost.cpp
 )
 target_include_directories(NadirStation_GgakProbe PRIVATE src "${PROJECT_SOURCE_DIR}/core/include" "${PROJECT_SOURCE_DIR}/plugins/sdr")
@@ -588,7 +600,7 @@ ExternalProject_Add(nadir_jpeg_build
     CMAKE_GENERATOR "${CMAKE_GENERATOR}"
     CMAKE_ARGS -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
         -DCMAKE_MAKE_PROGRAM=${CMAKE_MAKE_PROGRAM} -DENABLE_SHARED=OFF -DENABLE_STATIC=ON
-        -DWITH_SIMD=OFF -DWITH_TURBOJPEG=ON
+        -DWITH_SIMD=OFF -DWITH_TURBOJPEG=ON -DCMAKE_POSITION_INDEPENDENT_CODE=ON
     BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target turbojpeg-static --parallel 4
     INSTALL_COMMAND ""
     BUILD_BYPRODUCTS "${HRIT_JPEG_BINARY}/${CMAKE_STATIC_LIBRARY_PREFIX}turbojpeg${CMAKE_STATIC_LIBRARY_SUFFIX}")
@@ -604,6 +616,9 @@ target_include_directories(nadir_hrit PUBLIC src PRIVATE
 target_compile_definitions(nadir_hrit PRIVATE OPJ_STATIC)
 target_compile_options(nadir_hrit PRIVATE ${NADIRSTATION_WARNING_FLAGS})
 target_link_libraries(nadir_hrit PUBLIC Qt6::Core Qt6::Gui openjp2 nadir_turbojpeg)
+# A pipeline plugin links these archives into a shared module, so they have to be position
+# independent. The executable links them too; PIC costs a register and changes nothing else.
+set_target_properties(nadir_hrit openjp2 PROPERTIES POSITION_INDEPENDENT_CODE ON)
 # ELEKTRO-L LRIT / HRIT images: EUMETSAT PublicDecompWT (Apache-2.0) for the wavelet and JPEG data
 # fields, built without its time classes (PUBLICDECOMPWT_NO_TIME, see third_party/PublicDecompWT).
 file(GLOB NADIR_PDWT_SOURCES
@@ -623,6 +638,7 @@ target_compile_options(nadir_pdwt PRIVATE -w)
 add_library(nadir_elektro STATIC src/elektroxrit.cpp src/elektroxrit.h src/elektrol2.cpp src/elektrol2.h)
 target_include_directories(nadir_elektro PUBLIC src)
 target_link_libraries(nadir_elektro PUBLIC nadir_pdwt Qt6::Core Qt6::Gui)
+set_target_properties(nadir_elektro nadir_pdwt PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
     # PublicDecompWT uses __FILE__ in error messages and inline headers.
     foreach(target IN ITEMS nadir_pdwt nadir_elektro)
@@ -636,7 +652,7 @@ endif()
 add_library(nadir_fy4 STATIC
     src/fy4hrit.cpp src/fy4hrit.h src/fy4hrit_ldpc34.inc
     src/fy4bhrit.cpp src/fy4bhrit.h src/fy4bhrit_ldpc89.inc)
-target_link_libraries(nadir_fy4 PUBLIC Qt6::Core)
+target_link_libraries(nadir_fy4 PUBLIC Qt6::Core nadir_sdk)
 add_executable(NadirStation_Fy4HritFile tools/fy4_hrit_file.cpp)
 target_link_libraries(NadirStation_Fy4HritFile PRIVATE nadir_fy4)
 
@@ -668,7 +684,7 @@ if(BUILD_TESTING)
     add_executable(NadirStation_IqRecorderTest tools/iq_recorder_test.cpp)
     target_include_directories(NadirStation_IqRecorderTest PRIVATE src)
     target_link_libraries(NadirStation_IqRecorderTest PRIVATE Qt6::Core)
-    add_executable(NadirStation_ElektroTest tools/elektro_products_test.cpp src/runtime_logger.cpp)
+    add_executable(NadirStation_ElektroTest tools/elektro_products_test.cpp)
     target_link_libraries(NadirStation_ElektroTest PRIVATE nadir_elektro)
     if(WIN32)
         target_link_libraries(NadirStation_ElektroTest PRIVATE dbghelp)
@@ -683,3 +699,15 @@ if(UNIX AND NOT APPLE)
     # Bundled OpenJPEG also configures CPack. Write the station's config last.
     include(CPack)
 endif()
+
+# Every command-line tool links the core library: the run log, the interface text and the plugin
+# registry live there, and a tool that compiles a shared source (the GK-2A product code, the
+# decoder) needs them exactly as the executable does. Doing it here keeps the per-target lists from
+# having to repeat it, and a new tool cannot forget it.
+get_property(_nadir_all_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+foreach(_nadir_target IN LISTS _nadir_all_targets)
+    get_target_property(_nadir_type ${_nadir_target} TYPE)
+    if(_nadir_type STREQUAL "EXECUTABLE")
+        target_link_libraries(${_nadir_target} PRIVATE nadir_core)
+    endif()
+endforeach()

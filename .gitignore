@@ -47,3 +47,6 @@ docs/media/
 
 # assistant workspace data
 .workbuddy/
+
+# Windows build tree (MinGW + Qt)
+build-win/

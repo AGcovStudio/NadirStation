@@ -1,4 +1,5 @@
-// Part of NADIR Station, distributed under the GNU AGPL v3.0. See LICENSE.
+// Part of NADIR Station (https://github.com/AGcovStudio/NadirStation), AGPL-3.0. See LICENSE.
+// Original work Copyright (C) 2026 AGcov (BI2QYN); plugin architecture changes Copyright (C) 2026 6467.
 #pragma once
 // The DSP primitives live in the sdk because a receiver or pipeline plugin is where they are used.
 // Moved from src/dsp.h; namespace nadirstation::dsp is kept as an alias (see src/dsp.h).

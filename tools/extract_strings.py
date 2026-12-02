@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Part of NADIR Station (https://github.com/AGcovStudio/NadirStation), AGPL-3.0. See LICENSE.
+# Original work Copyright (C) 2026 AGcov (BI2QYN); plugin architecture changes Copyright (C) 2026 6467.
 """Writes the translation skeleton from the source.
 
 Every interface string goes through tr_("..."), so the source is the list: this script collects
@@ -26,10 +28,34 @@ IDENTIFIER = re.compile(r'^[A-Za-z0-9_.\-]+$')
 REGEX = re.compile(r'\^|\$|\||\\[rdwstn(]|\(\?')
 
 
+UNITS = {"kHz", "MHz", "MS/s", "kS/s", "GS/s", "Hz", "dB", "dBm", "UTC", "s", "K", "°C", "%", "px"}
+
+
 def is_text(value):
     """Whether a literal can be interface text a person translates."""
     value = value.strip()
     if not value:
+        return False
+    # Styling and units are not text: a stylesheet has braces, a unit is one token, and a fragment
+    # starting with a bullet or a placeholder is the tail of a line built elsewhere.
+    if "{" in value or "}" in value:
+        return False
+    if value in UNITS:
+        return False
+    if value[0] in "·%&":
+        return False
+    # A leading space, comma or colon means the literal is a fragment of a line assembled from
+    # several pieces, not a sentence a translator can work on.
+    if value[0] in " ,:;":
+        return False
+    # Date and time patterns are formatting, not language: Qt's own names render them per locale.
+    if "yyyy" in value or "HH:mm" in value or "MM-dd" in value:
+        return False
+    # Instrument and product codes (CLC, CLD4, SKL, TSC, ...) are read as codes in every language.
+    if value.isupper() and " " not in value and len(value) <= 6:
+        return False
+    if value in {"PNG", "JPEG", "GIF", "WAV", "Consolas", "Segoe UI", "DejaVu Sans",
+                 "DejaVu Sans Mono", "JetBrains Mono", "Bahnschrift", "Cascadia Mono"}:
         return False
     if value[0] in '_*^$()[]{}|\\':
         return False

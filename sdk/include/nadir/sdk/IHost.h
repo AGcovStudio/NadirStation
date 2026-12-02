@@ -1,9 +1,11 @@
-// Part of NADIR Station, distributed under the GNU AGPL v3.0. See LICENSE.
+// Part of NADIR Station (https://github.com/AGcovStudio/NadirStation), AGPL-3.0. See LICENSE.
+// Original work Copyright (C) 2026 AGcov (BI2QYN); plugin architecture changes Copyright (C) 2026 6467.
 #pragma once
 // The services a plugin may use. The host (the application) implements this and hands it to the
 // pipeline at configure() time; a plugin never links against the application, so this interface is
 // the only way it can reach the log, the product folder or the displays.
 
+#include "Events.h"
 #include "Types.h"
 
 #include <QByteArray>
@@ -43,6 +45,9 @@ public:
     virtual ~IHost() = default;
 
     virtual void status(Level level, const QString& text) = 0;
+    // The same line, also written to the run log. status() only puts it on the status bar, which is
+    // what a per-block message wants; a completed observation or a failure wants both.
+    virtual void log(const QString& text) = 0;
 
     // Where products go. sessionDirectory() creates <root>/<satellite>/<UTC stamp>/ on first call
     // and returns the same path for the rest of the session.

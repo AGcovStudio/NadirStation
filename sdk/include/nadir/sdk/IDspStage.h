@@ -1,4 +1,5 @@
-// Part of NADIR Station, distributed under the GNU AGPL v3.0. See LICENSE.
+// Part of NADIR Station (https://github.com/AGcovStudio/NadirStation), AGPL-3.0. See LICENSE.
+// Original work Copyright (C) 2026 AGcov (BI2QYN); plugin architecture changes Copyright (C) 2026 6467.
 #pragma once
 // One DSP stage: the unit a receive chain is built from.
 //
