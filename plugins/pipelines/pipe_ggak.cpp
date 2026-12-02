@@ -148,6 +148,11 @@ private:
         host_->event(nadir::sdk::topic::kGgakStatus, QVariant::fromValue(status));
 
         carrierOffsetHz_ = status.carrierOffsetHz;
+        // The SNR meter on the Live page reads this; the demodulator reports one figure for the
+        // whole block, so peak and average are the same number.
+        host_->event(nadir::sdk::topic::kDemodSnr,
+                     QVariantList{static_cast<float>(st.snrDb), static_cast<float>(st.snrDb),
+                                  static_cast<float>(st.snrDb)});
         host_->statistics(state == 2 ? 100 : (state == 1 ? 50 : 0), static_cast<int>(good_),
                           static_cast<int>(bad_), static_cast<float>(std::clamp(st.snrDb / 20.0, 0.0, 1.0)),
                           carrierOffsetHz_);

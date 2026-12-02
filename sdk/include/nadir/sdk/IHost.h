@@ -32,6 +32,7 @@ inline constexpr auto kGgakFrames = "ggak.frames";             // QByteArray, ra
 inline constexpr auto kGgakStatus = "ggak.status";             // GgakStatus
 inline constexpr auto kGk2aLive = "gk2a.preview";              // LivePreview
 inline constexpr auto kPolarProgress = "polar.progress";       // QJsonObject
+inline constexpr auto kDemodSnr = "demod.snr";                 // QVector3D-like: {snr, peak, average}
 }  // namespace topic
 
 // A status line for the log pane and the status bar. The host decides where it lands and adds the

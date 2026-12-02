@@ -106,6 +106,12 @@ void NadirStationDecoder::event(const QString& topic, const QVariant& payload) {
                         status.snrDb, status.goodFrames, status.badFrames, status.outputDir);
         return;
     }
+    if (topic == QLatin1String(nadir::sdk::topic::kDemodSnr)) {
+        const auto values = payload.toList();
+        if (values.size() == 3)
+            emit demodSnrMetricsReady(values.at(0).toFloat(), values.at(1).toFloat(), values.at(2).toFloat());
+        return;
+    }
     if (topic == QLatin1String(nadir::sdk::topic::kDiagnostics)) {
         diagnostics(payload);
         return;
