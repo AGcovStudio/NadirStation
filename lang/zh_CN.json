@@ -6,6 +6,10 @@
     "note": "Key 是界面上的英文原文；改动这条中文不需要重新编译。没有条目的字符串按英文显示。"
   },
   "strings": {
+    "&File": "&文件",
+    "&Help": "&帮助",
+    "&Receiver": "&接收机",
+    "&View": "&视图",
     "10 min": "10 分钟",
     "A new path applies from the next observation; existing observation files are not moved.": "新路径从下一次观测开始生效；已有观测文件不会被移动。",
     "About NADIR STATION": "关于 NADIR STATION",
@@ -88,6 +92,7 @@
     "Compose": "合成",
     "Compute passes": "计算过境",
     "Consensus": "一致值",
+    "Constellation · no satellite selected": "星座图 · 未选择卫星",
     "Content": "内容",
     "Convective cloud / overshooting-top candidates": "对流云 / 上冲云顶候选",
     "Copy all": "全部复制",
@@ -194,6 +199,7 @@
     "GOES GVAR": "GOES GVAR",
     "GOES GVAR telemetry (block 0 documentation and other non-imager blocks)": "GOES GVAR 遥测（block 0 文档与成像仪以外的块）",
     "GOES SD": "GOES SD",
+    "Good": "良好",
     "Graticule": "经纬网",
     "Ground station": "地面站",
     "Ground station location": "地面站位置",
@@ -304,6 +310,7 @@
     "No observation yet": "暂无观测",
     "No passes (or not computed yet)": "无过境（或尚未计算）",
     "No satellite selected": "未选择卫星",
+    "No signal": "无信号",
     "No spectrum": "无频谱",
     "No symbols": "无符号",
     "No values yet": "暂无数值",
@@ -338,6 +345,7 @@
     "Pause": "暂停",
     "Pause list": "暂停列表",
     "Payload bytes": "载荷字节",
+    "Peak %1   ·   1 s avg %2": "峰值 %1   ·   1 秒均值 %2",
     "Peak hold": "峰值保持",
     "Physical": "物理量",
     "Physical data": "物理数据",
@@ -396,6 +404,7 @@
     "Record IQ on / off": "录制 IQ 开 / 关",
     "Record length": "录制长度",
     "RECORDING / REPLAY": "录制 / 回放",
+    "Refreshes automatically · trimmed beyond 30 MB": "自动刷新 · 超过 30 MB 后截断",
     "Region": "区域",
     "Regional CLC · experimental cloud grouping": "区域 CLC · 试验性云分类",
     "Regional CLD · multispectral cloud candidates": "区域 CLD · 多光谱云候选",
@@ -513,6 +522,7 @@
     "Stopped": "已停止",
     "STOPPED": "已停止",
     "Stretch each colour": "各通道拉伸",
+    "Strong": "强",
     "Sub-point": "星下点",
     "Sub-point SUBLA / SUBLO": "星下点 SUBLA / SUBLO",
     "Sun elevation": "太阳高度角",
@@ -540,6 +550,7 @@
     "TLE age": "TLE 年龄",
     "TLE epoch": "TLE 历元",
     "TLE source": "TLE 来源",
+    "Too weak": "过弱",
     "Total header length": "头总长度",
     "Trend window": "趋势窗口",
     "True-colour base + cloud": "真彩底图 + 云",
@@ -594,6 +605,7 @@
     "Word (bit)": "字（位）",
     "Words": "字",
     "X-ray response: baseline accumulating": "X 射线响应：正在累积基线",
-    "© 2026 AGcov (BI2QYN)": "© 2026 AGcov (BI2QYN)"
+    "© 2026 AGcov (BI2QYN)": "© 2026 AGcov (BI2QYN)",
+    "© AGcov (BI2QYN)\nAll rights reserved\nDeveloper: AGcov (BI2QYN)\n\nFY-2 S-VISSR satellite ground station\nReceive · Decode · Calibrate · Image · Regional products": "© AGcov (BI2QYN)\n保留所有权利\n开发：AGcov (BI2QYN)\n\nFY-2 S-VISSR 气象卫星地面站\n接收 · 解码 · 定标 · 成像 · 区域产品"
   }
 }

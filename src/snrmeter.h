@@ -7,6 +7,8 @@
 //   weak .. good         amber   -- decoding, with little margin
 //   good .. strong       green   -- solid (strong = good + 6 unless the link sets it)
 //   above strong         teal    -- strong
+#include <nadir/core/I18n.h>
+
 #include <QColor>
 #include <QPainter>
 #include <QWidget>
@@ -29,11 +31,11 @@ struct SnrZones {
         return teal();
     }
     QString word(float db) const {
-        if (!std::isfinite(db)) return QStringLiteral("No signal");
-        if (db < weak) return QStringLiteral("Too weak");
-        if (db < good) return QStringLiteral("Marginal");
-        if (db < strongAt()) return QStringLiteral("Good");
-        return QStringLiteral("Strong");
+        if (!std::isfinite(db)) return nadir::tr_("No signal");
+        if (db < weak) return nadir::tr_("Too weak");
+        if (db < good) return nadir::tr_("Marginal");
+        if (db < strongAt()) return nadir::tr_("Good");
+        return nadir::tr_("Strong");
     }
 };
 }  // namespace nadirstation::ui
@@ -130,7 +132,7 @@ protected:
         // Peak and average.
         p.setFont(unit);
         p.setPen(QColor(154, 158, 165));
-        const QString foot = QStringLiteral("Peak %1   ·   1 s avg %2")
+        const QString foot = nadir::tr_("Peak %1   ·   1 s avg %2")
             .arg(std::isfinite(peak_) ? QStringLiteral("%1 dB").arg(threeDigits(peak_)) : QStringLiteral("—"),
                  std::isfinite(avg_) ? QStringLiteral("%1 dB").arg(threeDigits(avg_)) : QStringLiteral("—"));
         p.drawText(QRectF(10, 72, w - 20, 18), Qt::AlignLeft | Qt::AlignVCenter, foot);

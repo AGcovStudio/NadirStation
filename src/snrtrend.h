@@ -9,6 +9,8 @@
 #include <deque>
 #include "snrmeter.h"
 
+#include <nadir/core/I18n.h>
+
 class SnrTrend : public QWidget {
 public:
     explicit SnrTrend(QWidget* parent = nullptr) : QWidget(parent) {
@@ -59,7 +61,7 @@ protected:
         p.drawText(QRectF(plot.left(), plot.bottom() + 1, plot.width(), 12), Qt::AlignRight | Qt::AlignVCenter,
                    QStringLiteral("now · dB"));
         if (!any) {
-            p.drawText(plot, Qt::AlignCenter, QStringLiteral("No signal"));
+            p.drawText(plot, Qt::AlignCenter, nadir::tr_("No signal"));
             return;
         }
         // Faint zone bands behind the line, and each step of the line in its zone's colour.

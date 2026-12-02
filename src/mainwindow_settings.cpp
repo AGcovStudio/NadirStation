@@ -329,9 +329,7 @@ QWidget* MainWindow::makeSettingsPage() {
     makeStatusCard(nadir::tr_("Calibration-2"), calibrationSettingsStatus_, nadir::tr_("Waiting for calibration data"));
     makeStatusCard(nadir::tr_("Output storage"), storageSettingsStatus_, QStringLiteral("—"));
 
-    auto* about = new QLabel(QStringLiteral(
-        "© AGcov (BI2QYN)\nAll rights reserved\nDeveloper: AGcov (BI2QYN)\n\n"
-        "FY-2 S-VISSR satellite ground station\nReceive · Decode · Calibrate · Image · Regional products"));
+    auto* about = new QLabel(nadir::tr_("© AGcov (BI2QYN)\nAll rights reserved\nDeveloper: AGcov (BI2QYN)\n\nFY-2 S-VISSR satellite ground station\nReceive · Decode · Calibrate · Image · Regional products"));
     about->setAlignment(Qt::AlignCenter);
     about->setWordWrap(true);
     about->setObjectName(QStringLiteral("Note"));

@@ -42,7 +42,7 @@ def is_text(value):
         return False
     if value in UNITS:
         return False
-    if value[0] in "·%&":
+    if value[0] in "·%":
         return False
     # A leading space, comma or colon means the literal is a fragment of a line assembled from
     # several pieces, not a sentence a translator can work on.
