@@ -13,6 +13,8 @@
 // FY-2 recordings, and moving it is not an invitation to tune it.
 
 #include <QByteArray>
+#include <QDateTime>
+#include <QVector>
 
 #include <array>
 #include <cstddef>
@@ -22,9 +24,37 @@
 namespace nadirstation::svissr {
 
 constexpr std::size_t SVISSR_DATA_BITS = 354848;   // one scan line's data field, bits
+constexpr int SVISSR_SCAN_LINES = 2291;            // rows in a full disk
+constexpr int SVISSR_IR_SAMPLES = 2291;            // infrared samples on a row
+constexpr int SVISSR_VIS_SAMPLES = 9164;           // visible: four sensors of 2291
 constexpr int MAX_SYNC_MARKER_BIT_ERRORS = 8;
 constexpr uint64_t SYNC_MARKER =
     0b0100101110111011101110011001100110010101010101010111111111111111ULL;
+
+// One decoded scan line: five channels of samples plus the DOC fields that place it.
+//
+// This is the S-VISSR line as the frame's sectors define it, so it lives beside the frame locker
+// rather than in the decoder. The picture assembler, the products and the manifest all take this
+// type and nothing else about the application.
+struct Line {
+    int lineNumber = -1;
+    int reportedDocLineNumber = -1;
+    uint64_t syncSymbolPosition = 0;   // PN sync position in the symbol stream, for numbering
+    QDateTime time;
+    std::array<QVector<quint16>, 4> vis;
+    std::array<QVector<quint16>, 4> ir;
+    std::array<bool, 4> irValid{{false, false, false, false}};
+    bool valid = false;
+    bool lineNumberEstimated = false;
+    bool documentCounterValid = false;
+    int crcGood = 0;
+    int crcTotal = 0;
+    int crcCorrected = 0;
+    int scanMode = -1, scanStatus = -1, frameFlag = -1, pictureFlag = -1;
+    int setLine = -1, resetLine = -1, scanCount = -1, westHorizon = -1, eastHorizon = -1;
+    int syncStatus = -1, bitErrors = -1, satelliteId = -1, calibrationId = -1;
+    int sensorMask = -1;
+};
 
 // One frame as it came out of the stream.
 struct DeframedFrame {

@@ -11,6 +11,7 @@
 #include "dsp.h"
 #include "imageproducts.h"
 #include "svissrsoft.h"
+#include "PictureCycle.h"
 #include "SvissrLink.h"
 #include "gvarengine.h"
 #include "goessd.h"
@@ -59,10 +60,10 @@ namespace {
 // The S-VISSR frame format and the locker that finds frames live in app/payload/svissr; the
 // constants are shared so the parser and the locker cannot disagree about a frame's length.
 using nadirstation::svissr::SVISSR_DATA_BITS;
+using nadirstation::svissr::SVISSR_IR_SAMPLES;
+using nadirstation::svissr::SVISSR_SCAN_LINES;
+using nadirstation::svissr::SVISSR_VIS_SAMPLES;
 constexpr std::size_t SVISSR_SYNC_BITS = 10000;
-constexpr int SVISSR_SCAN_LINES = 2291;
-constexpr int SVISSR_IR_SAMPLES = 2291;
-constexpr int SVISSR_VIS_SAMPLES = 9164;
 // The sync marker is still exact. Inside an acquired frame, permit more local
 // noise in the known zero-fill and sector ID so usable scan lines survive weak
 // fades. The DOC sector remains mandatory; other sectors are blanked separately
@@ -3126,51 +3127,8 @@ void NadirStationDecoder::tryCompleteImage(bool finalPass) {
         if (maxLine <= lastBuiltLine_) return;
         if (maxLine < SVISSR_SCAN_LINES && (maxLine - lastBuiltLine_) < QUICKLOOK_STEP && lastBuiltLine_ > 0) return;
 
-        // Keep a full-disk square canvas and place every quicklook row at its
-        // actual scan position. Since FY-2 scans north-to-south, the circular
-        // Earth disk appears from its top limb and fills downward over time.
-        QImage preview(PREVIEW_WIDTH, PREVIEW_WIDTH, QImage::Format_Grayscale8);
-        preview.fill(0);
-        const double diskCenter = (PREVIEW_WIDTH - 1) * 0.5;
-        const double diskRadius = PREVIEW_WIDTH * 0.5;
-        for (int py = 0; py < PREVIEW_WIDTH; ++py) {
-            const double normalizedY = (py - diskCenter) / diskRadius;
-            if (std::abs(normalizedY) > 1.0) continue;
-            const int halfWidth = static_cast<int>(std::floor(diskRadius *
-                std::sqrt(std::max(0.0, 1.0 - normalizedY * normalizedY))));
-            const int left = std::max(0, static_cast<int>(std::ceil(diskCenter - halfWidth)));
-            const int right = std::min(PREVIEW_WIDTH - 1, static_cast<int>(std::floor(diskCenter + halfWidth)));
-
-            // Map the square preview to the complete 4x VIS scan-line grid.
-            // Unreceived future rows stay black instead of being stretched over
-            // the current image, which creates the familiar slowly filling disk.
-            const int visLine = static_cast<int>(std::lround(
-                static_cast<double>(py) * (SVISSR_VIS_SAMPLES - 1) / (PREVIEW_WIDTH - 1)));
-            const int wantedLine = visLine / 4 + 1;
-            const int sensor = visLine % 4;
-            auto it = std::lower_bound(recentLines_.begin(), recentLines_.end(), wantedLine,
-                [](const Line& line, int number) { return line.lineNumber < number; });
-            if (it == recentLines_.end()) {
-                if (recentLines_.empty()) continue;
-                --it;
-            } else if (it != recentLines_.begin()) {
-                const auto previous = std::prev(it);
-                if (std::abs(previous->lineNumber - wantedLine) <= std::abs(it->lineNumber - wantedLine))
-                    it = previous;
-            }
-            if (std::abs(it->lineNumber - wantedLine) > 8) continue;
-            const auto& vis = it->vis[static_cast<std::size_t>(sensor)];
-            const int visSize = static_cast<int>(vis.size());
-            if (visSize <= 0) continue;
-            uchar* row = preview.scanLine(py);
-            for (int x = left; x <= right; ++x) {
-                const int srcX = std::clamp(static_cast<int>((static_cast<double>(x) / PREVIEW_WIDTH) * visSize), 0, visSize - 1);
-                row[x] = static_cast<uchar>((vis[static_cast<std::size_t>(srcX)] * 255u) / 63u);
-            }
-        }
-
-        preview = nadirstation::products::repairMissingLines(preview, 8);
-        preview = nadirstation::products::medianBlurPreservingFormat(preview, 3);
+        const QImage preview = nadirstation::products::buildQuicklook(recentLines_, PREVIEW_WIDTH);
+        if (preview.isNull()) return;
         if (sessionDir_.isEmpty()) beginObservation();
         QDir dir(sessionDir_);
         dir.mkpath(".");

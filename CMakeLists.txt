@@ -152,6 +152,7 @@ set(SOURCES
     app/payload/svissr/SvissrLink.cpp
     app/decoder/nadirstationhost.cpp
     app/products/imageproducts.cpp
+    app/products/PictureCycle.cpp
     app/products/mcircolour.cpp
     app/payload/lritadd.cpp
     app/payload/des.cpp
@@ -192,6 +193,7 @@ set(HEADERS
     app/decoder/nadirstationdecoder.h
     app/payload/svissr/SvissrLink.h
     app/products/imageproducts.h
+    app/products/PictureCycle.h
     app/products/mcircolour.h
     app/payload/lritadd.h
     app/products/orbit.h

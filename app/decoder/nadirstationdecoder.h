@@ -195,25 +195,10 @@ private:
         bool softRecovered = false;  // payload replaced by the soft-decision estimate
     };
 
-    struct Line {
-        int lineNumber = -1;
-        int reportedDocLineNumber = -1;
-        uint64_t syncSymbolPosition = 0;   // PN sync position in the symbol stream, for numbering
-        QDateTime time;
-        std::array<QVector<quint16>, 4> vis;
-        std::array<QVector<quint16>, 4> ir;
-        std::array<bool, 4> irValid{{false, false, false, false}};
-        bool valid = false;
-        bool lineNumberEstimated = false;
-        bool documentCounterValid = false;
-        int crcGood = 0;
-        int crcTotal = 0;
-        int crcCorrected = 0;
-        int scanMode = -1, scanStatus = -1, frameFlag = -1, pictureFlag = -1;
-        int setLine = -1, resetLine = -1, scanCount = -1, westHorizon = -1, eastHorizon = -1;
-        int syncStatus = -1, bitErrors = -1, satelliteId = -1, calibrationId = -1;
-        int sensorMask = -1;
-    };
+    // One decoded scan line: the unit both the picture assembler and the products work on. It moved
+    // to the S-VISSR module with the frame format; the name stays so the rest of this class reads
+    // as it did.
+    using Line = nadirstation::svissr::Line;
 
     void resetDecoderState();
     void configurePsk();
