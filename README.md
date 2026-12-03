@@ -61,9 +61,9 @@ Use Qt 6 with the MinGW 64-bit kit and CMake 3.21 or later. [libiio](https://git
 
 ```bat
 rem Set QT_DIR, MINGW_DIR and LIBIIO_ROOT for your installation if needed.
-build_windows.bat
+scripts\build_windows.bat
 rem Requires Inno Setup.
-build_installer_2.2.0.bat
+scripts\build_installer_2.2.0.bat
 ```
 
 The build produces `build\NADIR_Station.exe` with the Qt runtime and `resources\`. The installer is written to `dist\`.
@@ -73,8 +73,8 @@ The build produces `build\NADIR_Station.exe` with the Qt runtime and `resources\
 ```sh
 sudo apt install build-essential cmake qt6-base-dev qt6-qpa-plugins libgl-dev pkg-config dpkg-dev
 sudo apt install libiio-dev librtlsdr0 libhackrf0  # optional receiver support
-./build_linux.sh
-./build_linux.sh --deb
+./scripts/build_linux.sh
+./scripts/build_linux.sh --deb
 ```
 
 The prebuilt DEB targets Ubuntu 24.04 amd64. The default data directory is `$XDG_DATA_HOME/NadirStationDATA`, or `~/.local/share/NadirStationDATA` when `XDG_DATA_HOME` is unset. RTL-SDR and HackRF load their libraries at runtime. For USB permissions, install the udev rules from the `rtl-sdr` and `hackrf` packages as applicable.

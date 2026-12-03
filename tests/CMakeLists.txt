@@ -30,6 +30,17 @@ set_tests_properties(dsp.json_chain_bpsk PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     LABELS "dsp")
 
+# The stages that turn a signal into bits, one at a time: what each of them exists to do, checked on
+# a signal the test builds. A stage that is declared but does not work is caught here rather than in
+# a chain three stages later.
+add_executable(stages stages.cpp)
+target_link_libraries(stages PRIVATE nadir_core)
+add_dependencies(stages dsp_stages)
+add_test(NAME dsp.individual_stages COMMAND stages)
+set_tests_properties(dsp.individual_stages PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    LABELS "dsp")
+
 # The output stages and every chain in pipelines/. The plugins are built into the same folder, so a
 # stage that fails to register is caught here rather than by an operator.
 add_executable(outputs outputs.cpp)

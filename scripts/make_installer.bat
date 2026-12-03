@@ -4,9 +4,9 @@ rem ============================================================================
 rem  NADIR Station - Windows installer. Run build_windows.bat first.
 rem  Needs Inno Setup 6.3+ (https://jrsoftware.org/isdl.php). Output: dist\NADIR_Station_*_setup.exe
 rem ===========================================================================================
-cd /d "%~dp0"
-set "BUILD=%~dp0build"
-set "STAGE=%~dp0dist\stage"
+cd /d "%~dp0.."
+set "BUILD=%~dp0..\build"
+set "STAGE=%~dp0..\dist\stage"
 if not exist "%BUILD%\NADIR_Station.exe" (
   echo build\NADIR_Station.exe not found. Run build_windows.bat first.
   goto :fail
@@ -19,12 +19,12 @@ if not defined ISCC (
 )
 
 echo [1/2] Stage the program files
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0installer\stage-release.ps1" -Build "%BUILD%" || goto :fail
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\installer\stage-release.ps1" -Build "%BUILD%" || goto :fail
 
 echo [2/2] Compile the installer
 "%ISCC%" /Q "installer\nadirstation.iss" || goto :fail
 echo.
-for %%F in ("%~dp0dist\NADIR_Station_*_setup.exe") do echo Installer: %%~fF
+for %%F in ("%~dp0..\dist\NADIR_Station_*_setup.exe") do echo Installer: %%~fF
 goto :end
 
 :fail

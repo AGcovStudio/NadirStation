@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 build_dir="${NADIR_BUILD_DIR:-build}"
 jobs="${NADIR_JOBS:-4}"
 cmake -S . -B "$build_dir" -DCMAKE_BUILD_TYPE=Release -DNADIRSTATION_BUILD_PLUTO="${NADIR_BUILD_PLUTO:-ON}"

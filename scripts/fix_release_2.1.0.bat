@@ -8,7 +8,7 @@ set "TAG=v2.1.0"
 set "SETUP=dist\NADIR_Station_2.1.0_win10_x64_setup.exe"
 set "OLD=NADIR-Station-2.0.0-Windows-x64-Setup.exe"
 set "NOTES=installer\RELEASE_NOTES_2.1.0.md"
-cd /d "%~dp0"
+cd /d "%~dp0.."
 if not exist "%SETUP%" (echo 找不到 %SETUP% & goto :fail)
 
 where gh >nul 2>&1

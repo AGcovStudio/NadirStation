@@ -4,7 +4,7 @@ chcp 65001 >nul
 rem 一键编译并打包 NADIR Station 2.1.2 安装包：先 build_windows.bat，再 make_installer.bat。
 rem 需要 Qt 6 + MinGW（和 build_windows.bat 一样）以及 Inno Setup 6.3+。
 rem 输出：dist\NADIR_Station_2.1.2_win10_x64_setup.exe（旧版本安装包不动）。
-cd /d "%~dp0"
+cd /d "%~dp0.."
 set "NO_PAUSE=1"
 echo [1/2] 编译程序
 call build_windows.bat || goto :fail

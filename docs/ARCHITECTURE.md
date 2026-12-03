@@ -8,7 +8,7 @@ sdk/include/nadir/sdk/     the contract (IPipeline, IReceiver, IDspStage, IHost,
 core/                      nadir_core: PluginRegistry, ReceiverBridge, I18n, IqFile
 dsp/                       nadir_dsp: the DSP primitives (Qt-free)
 plugins/sdr/               one module per input, each with its driver in drivers/
-plugins/dsp/               the default DSP module: one entry per stage
+plugins/dsp/               the default DSP module: stages/ by family, one table entry per stage
 plugins/pipelines/         one module per downlink that needs its own code
 plugins/outputs/           where a chain ends: files, text, IQ recordings, xRIT images
 pipelines/                 chains that are just wiring, as JSON
@@ -19,6 +19,7 @@ app/                       the application itself
   payload/                 link layers (CCSDS, Viterbi, xRIT, GVAR, LRPT, HRPT)
   products/                calibration, projections, colour maps, image products
   support/                 orbit prediction, logging, globe, space weather
+scripts/                   build, installer and release scripts (run from anywhere)
 lang/                      interface text (see docs/LANGUAGES.md)
 tests/                     what can be decided without a device or a recording
 ```
@@ -37,8 +38,8 @@ casts it to the interface. That keeps the existing `QObject`/signal style, needs
 number rather than crashing through a shifted vtable.
 
 The price is that a plugin must be built with the same compiler and Qt version as the host. For an
-application distributed as one package that is already true; `build_windows.bat` and
-`build_linux.sh` build host and plugins together.
+application distributed as one package that is already true; `scripts/build_windows.bat` and
+`scripts/build_linux.sh` build host and plugins together.
 
 Objects are created and destroyed through the plugin (`createReceiver`/`destroyReceiver`), not with
 `delete` across the boundary, so a plugin built with a static runtime still frees its own memory.
@@ -80,19 +81,36 @@ function.
 
 ## The default DSP module
 
-`plugins/dsp` is the "big DSP DLL": every stage a chain is built from, addressed by id.
+`plugins/dsp` is the "big DSP DLL": every stage a chain is built from, addressed by id. The stages
+are one file per part of a chain -- `stages/Filters.cpp`, `Timing.cpp`, `Carrier.cpp`, `Mapping.cpp`,
+`Fec.cpp`, `Demod.cpp` -- and `DspPlugin.cpp` only concatenates their registration tables. A new
+stage is a class and one `push_back` in the file it belongs to.
 
 | Stage | What it is |
 |---|---|
 | `fir.rrc` | root-raised cosine matched filter, tap spacing from the sample and symbol rates |
+| `fir.integrate` | integrate and dump: rectangular matched filter, one sample per symbol |
+| `fir.dcblock` | one-pole high-pass, removes the tuner's own DC spike |
+| `manchester.mf` | half-symbol +1/−1 correlation, for PM/Manchester links |
 | `agc.power` | power normalisation |
 | `mixer.nco` | fixed frequency shift, for a known tuning offset |
 | `timing.mm` | Mueller & Muller symbol clock, from the decisions |
-| `costas.bpsk` | decision-directed BPSK carrier loop, second order |
+| `timing.gardner` | Gardner clock on two samples per symbol, tolerant of a carrier offset |
+| `costas.bpsk`, `costas.qpsk` | decision-directed carrier loops, second order |
 | `slicer.soft`, `slicer.bits` | symbols to soft values or hard bits |
+| `map.bpsk`, `map.qpsk` | transmitters, for loopback tests |
+| `diff.decode.soft`, `diff.decode.bits` | differential detection (z·conj(z−1)) and NRZ-M / NRZ-S |
+| `sync.marker` | drops bits until a known marker, then passes the frame |
 | `demod.psk`, `demod.qpsk` | the measured composite demodulators, kept whole |
 | `fec.viterbi.r12`, `fec.bcjr.k7` | the CCSDS rate-1/2 K=7 decoders |
-| `map.bpsk`, `conv.k7.enc`, `interleave.block`, `deinterleave.block` | transmitter side, for loopback tests |
+| `fec.randomize` | CCSDS additive randomiser; scrambles and descrambles alike |
+| `fec.rs.255.223` | the interleaved CCSDS Reed-Solomon code, the one the live receiver corrects with |
+| `conv.k7.enc`, `interleave.block`, `deinterleave.block` | transmitter side of the coding chain |
+
+Timing, carrier, mapping and FEC are checked one at a time in `tests/stages.cpp`: the Gardner loop
+has to recover a clock from a shaped signal delayed by 1.3 samples, the QPSK loop has to remove a 40
+degree offset, the randomiser has to be its own inverse, and Reed-Solomon has to repair a corrupted
+CADU. Each check asserts the property the stage exists for, not a golden sample.
 
 `demod.psk` and `demod.qpsk` stay whole on purpose: their carrier and timing loops share state, and
 splitting one object into two stages that each own half a loop would be a worse design than the one
@@ -227,7 +245,7 @@ Plugins land in `build/bin/plugins`, language files in `build/bin/lang`. `QT_QPA
 runs the interface and the tests on a machine with no display.
 
 Verified in this change on Windows 11 (MinGW 13.1, Qt 6.8.3) and Ubuntu 26.04 (WSL, Qt 6.10): host,
-19 command-line tools, 5 input plugins, one DSP module (15 stages), 8 pipeline plugins, 3 output
+19 command-line tools, 5 input plugins, one DSP module (25 stages), 8 pipeline plugins, 3 output
 modules (9 stages) and 11/11 tests.
 
 One Windows detail worth knowing: a class in `nadir_core` that a page connects a signal to must be

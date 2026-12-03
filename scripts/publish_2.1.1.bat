@@ -12,7 +12,7 @@ set "TAG=v2.1.1"
 set "SETUP=dist\NADIR_Station_2.1.1_win10_x64_setup.exe"
 set "NOTES=installer\RELEASE_NOTES_2.1.1.md"
 set "BRANCH=main"
-cd /d "%~dp0"
+cd /d "%~dp0.."
 
 where git >nul 2>&1 || (echo 没有找到 git。& goto :fail)
 if not exist "%SETUP%" (

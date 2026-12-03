@@ -11,8 +11,8 @@ rem Optional, for ADALM-PLUTO support. Leave as is if you do not have libiio.
 if "%LIBIIO_ROOT%"=="" set "LIBIIO_ROOT=C:\libiio"
 if "%NADIR_JOBS%"=="" set "NADIR_JOBS=4"
 
-cd /d "%~dp0"
-set "BUILD=%~dp0build"
+cd /d "%~dp0.."
+set "BUILD=%~dp0..\build"
 
 if not exist "%QT_DIR%\bin\qmake.exe" (
   echo Qt not found at "%QT_DIR%". Set QT_DIR to your Qt 6 MinGW kit, e.g. C:\Qt\6.8.3\mingw_64

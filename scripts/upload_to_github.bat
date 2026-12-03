@@ -12,7 +12,7 @@ set "GH_REPO=NadirStation"
 set "BRANCH=main"
 set "VISIBILITY=public"
 
-cd /d "%~dp0"
+cd /d "%~dp0.."
 if not exist "README.md" (
   echo 请把本脚本放在项目根目录（和 README.md 同一层）再运行。
   goto :fail
