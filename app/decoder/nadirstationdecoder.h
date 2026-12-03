@@ -37,7 +37,9 @@
 #include "ggak.h"
 #include "pipelinediag.h"
 #include "Gk2aLritCycle.h"
+#include "gk2alink.h"
 #include "SvissrLink.h"
+#include "SvissrReceiver.h"
 
 #include <nadir/sdk/IqMetaTypes.h>
 
@@ -183,18 +185,6 @@ private:
     using DeframedFrame = nadirstation::svissr::DeframedFrame;
     using SvissrFrameLocker = nadirstation::svissr::FrameLocker;
 
-    struct DecodedSector {
-        uint32_t id = 0;
-        std::vector<uint8_t> dataBits;
-        uint16_t receivedCrc = 0;
-        uint16_t calculatedCrc = 0;
-        bool crcOk = false;
-        bool idOk = false;
-        bool fillerOk = false;
-        int fillerErrors = 0;
-        bool strongFiller = false;   // the known-zero filler is far from random: the sector is aligned
-        bool softRecovered = false;  // payload replaced by the soft-decision estimate
-    };
 
     // One decoded scan line: the unit both the picture assembler and the products work on. It moved
     // to the S-VISSR module with the frame format; the name stays so the rest of this class reads
@@ -204,39 +194,19 @@ private:
     void resetDecoderState();
     void configurePsk();
     void resetGk2aLinkForRetune();
+    // Turns a link update into the signals and demodulator actions the rest of the chain needs.
+    void applyGk2aUpdate(const nadirstation::gk2a::LritLink::Update& update);
     void setEnabledImpl(bool enabled);
     void processSamplesCore(const std::shared_ptr<std::vector<std::complex<float>>>& samples);
     void beginObservation();
 
     // The per-spacecraft folder products land under.
     QString spacecraftFolder() const;
-    void processBits(const std::vector<uint8_t>& bits);
-    void processBitsWithDeframer(const std::vector<uint8_t>& bits,
-                                 const std::vector<uint8_t>& reliability,
-                                 SvissrFrameLocker& locker,
-                                 const std::vector<float>* soft = nullptr);
-    bool decodeFrame(const DeframedFrame& frame, Line& line, QString* detail);
-    bool parseFrame(const QByteArray& raw, const std::vector<uint8_t>& reliability,
-                    uint64_t syncSymbolPosition, Line& line, QString* detail,
-                    const std::vector<float>* soft = nullptr);
-    void feedLine(Line&& line);
-    void renumberLinesBySync();
-    void startPictureCycle(Line& firstLine);
-    void finishPictureCycle();
-    void resetManamAssembly();
-    void resetCalibrationAssembly();
-    void writeCalibrationProductsToSession();
-    void tryCompleteImage(bool finalPass);
+    // FY-2 S-VISSR: the frame parse, the DOC state and the picture cycle are app/payload/svissr/
+    // SvissrReceiver, which the pipeline plugin uses as well. What is left here is the demodulator
+    // and the signals the windows subscribe to.
+    void applySvissrUpdate(const nadirstation::svissr::Receiver::Update& update);
 
-    static uint8_t getBit(const QByteArray& data, std::size_t bitPos);
-    static uint32_t readBits(const QByteArray& data, std::size_t bitPos, int bitCount);
-    static void appendBitsToByteArray(const std::vector<uint8_t>& bits, QByteArray& out);
-    static uint16_t crc16_1021(const std::vector<uint8_t>& bits);
-    static QVector<quint16> unpackSamples(const std::vector<uint8_t>& bits, int count, int bitsPerSample);
-    static QDateTime parseDocTime(const std::vector<uint8_t>& doc);
-    static int parseReportedLineNumber(const std::vector<uint8_t>& doc);
-
-    QByteArray derandomize(const QByteArray& frame) const;
 
     // Continuous demodulation state across IQ blocks.
     uint8_t nrzmLastBit_ = 0;
@@ -293,37 +263,6 @@ private:
     // Which spacecraft the operator selected, so products land under a folder naming it.
     QString satelliteName_;
 
-    SvissrFrameLocker frameLocker_[2];
-    std::array<QByteArray, 25> manamChunks_{};
-    std::array<QByteArray, 25> orbitAttitudeChunks_{};
-    std::array<bool, 25> orbitAttitudeChunkSeen_{};
-    int orbitAttitudeGroupsSeen_ = 0;
-    std::array<int, 25> manamChunkScores_{};
-    std::array<bool, 25> manamChunkSeen_{};
-    std::array<std::array<QByteArray, 8>, 25> calibrationCopies_{};
-    std::array<std::array<bool, 8>, 25> calibrationCopySeen_{};
-    std::array<int, 25> calibrationCopyCounts_{};
-    std::array<QVector<float>, 5> calibrationLuts_{}; // VIS, IR1, IR2, IR3, IR4
-    std::array<QImage, 4> finalizedIrCounts10_{}; // retained in memory for late LUT arrival; never emitted as PNG
-    QByteArray calibrationBlock_;
-    int calibrationGroupsSeen_ = 0;
-    bool calibrationLutReady_ = false;
-    // Where the active table came from: "live" (all 25 DOC groups this run),
-    // "backup" (a previously validated block), or "factory" (the bundled copy).
-    // Low SNR can lose Calibration-2 groups, and without a table no brightness
-    // temperature can be produced at all, so a fallback is always available.
-    QString calibrationSource_;
-    QByteArray validatedCalibrationBlock_;
-    bool loadFallbackCalibration();
-    void rememberValidatedCalibrationBlock(const QByteArray& block);
-    QString calibrationBackupPath() const;
-    int manamRevision_ = -1;
-    int satelliteIdentityCandidateId_ = -1;
-    double satelliteIdentityCandidateLongitude_ = 0.0;
-    int satelliteIdentityConfirmations_ = 0;
-    int manamGroupCount_ = 0;
-    quint32 manamGroupMask_ = 0;
-    QByteArray lastCompleteManam_;
     std::vector<std::complex<float>> constellationBuffer_;
     int goodFrames_ = 0;
     int badFrames_ = 0;
@@ -334,8 +273,9 @@ private:
     // badge read NOSYNC forever. This is that path.
     // The disk, the keys and the products: app/products/Gk2aLritCycle.
     nadirstation::products::Gk2aLritCycle gk2aLritProducts_;
-    nadirstation::gk2a::LritDecoder gk2aLrit_;
-    nadirstation::gk2a::LritFileAssembler gk2aLritAssembler_;
+    // The link below it -- Viterbi, CADU, reassembly, re-acquisition -- is one class so that the
+    // plugin and this chain cannot implement the recovery policy twice.
+    nadirstation::gk2a::LritLink gk2aLritLink_{gk2aLritProducts_};
 
     // ELEKTRO-L GGAK service (selected by satellite name). Independent of the FY-2 / GK-2A chain.
     bool isGgak() const { return satelliteName_.contains(QStringLiteral("GGAK"), Qt::CaseInsensitive); }
@@ -418,13 +358,6 @@ private:
     nadirstation::ggak::UnitIdentifier ggakUnit_;   // which ELEKTRO-L unit, from the frame-ID fingerprint
     std::string ggakUnitLogged_;            // last unit label written to the runtime log
     bool ggakLoggedTracking_ = false;  // last acquisition state written to the runtime log
-    qint64 lastGk2aSyncMs_ = 0;        // when a CADU last carried its sync marker
-    qint64 lastGk2aRsOkMs_ = 0;        // when one last passed its parity check
-    // When the "dropped before reassembly" line was last written. A frame that fails its parity
-    // check is not fed to the packet layer; the count is worth having, once every ten seconds of
-    // stream time rather than once per block.
-    qint64 lastGk2aParityRejectLogMs_ = 0;
-    qint64 gk2aLastFrameMs_ = 0;       // when a frame was last found, for the re-acquire timer
     // The link timers run on stream time, not wall-clock time. Processing a file takes far less
     // than the signal it contains -- this recording is 134.9 seconds of signal in about 19 seconds
     // of wall clock -- so timers measured against the wall clock expire about seven times too
@@ -432,11 +365,6 @@ private:
     qint64 gk2aStreamMs_ = 0;
     double gk2aStreamMsExact_ = 0.0;
     double gk2aSampleRate_ = 0.0;
-    bool gk2aEverHadFrame_ = false;
-    bool gk2aReacquired_ = false;      // reported once, so the log says when it happened
-    int gk2aRecoveryAttempt_ = 0;      // FEC resync, then bounded carrier reacquisition
-    float gk2aRecoveryReferenceCfoHz_ = 0.0f;
-    float gk2aLastGoodCfoHz_ = 0.0f;   // carrier estimate captured while CADU sync was healthy
     // The decryption keys, loaded on first use, and the disk being assembled strip by strip. The
     // service sends the full disk as ten horizontal strips of 220 lines, each its own file, so a
     // picture only exists once they are stacked.
@@ -519,7 +447,6 @@ private:
     void configureGk2aProducts();
     // Evaluates the link state from the frame timestamps. Called for every block, including those
     // that produced no symbols, because a silent receiver is the case this has to notice.
-    void refreshGk2aLinkState(qint64 now);
     // Publishes a symbol set to the constellation display.
     void publishConstellation(const std::vector<std::complex<float>>& symbols);
     float softQuality_ = 0.0f;
@@ -559,42 +486,8 @@ private:
     double hritSnrY1_ = 0.0, hritSnrY2_ = 0.0;
     std::deque<std::pair<qint64, float>> demodSnrHistory_;
 
-    std::vector<Line> recentLines_;
-    int sequenceLineNumber_ = 1;
-    int lastBuiltLine_ = 0;
-    int lastReportedLine_ = 0;
-    int lineNumberOffset_ = 0;
-    bool docCounterSeen_ = false;
-    std::deque<int> docLineContinuityWindow_;
-    uint64_t lastReliableDocSyncSymbolPosition_ = 0;
-    int lastReliableDocLineNumber_ = -1;
-    uint64_t lastAcceptedSyncSymbolPosition_ = 0;
-    double lineSymbolPeriodEstimate_ = 401408.0;
-    std::deque<double> lineSymbolPeriodHistory_;
-    int lineSymbolPeriodObservations_ = 0;
-    qint64 lastGoodFrameMs_ = 0;
-    uint64_t lastGoodSyncSymbol_ = 0;   // sync position of the last line that passed, for the badge
+    nadirstation::svissr::Receiver svissr_;
     bool observationFinalized_ = false;
-    bool pictureCycleActive_ = false;
-    int pictureOffFrameCount_ = 0;
 };
 
-// Calibration-2 block decoding and validation. These sit in namespace nadirstation at
-// file scope rather than inside the class because the L1B export tool and the
-// verification tool both need to judge a block, and a second copy of the rules
-// would drift apart from the receiver's.
-//
-// decodeCalibration2() rejects a block that is malformed, truncated, implausible
-// as a table (non-monotonic, or with implausibly large jumps), or that disagrees
-// with the verified reference shipped in resources/orbits. The last test is what
-// makes a low signal-to-noise live capture safe to use: sparse damage that a
-// range count cannot see shows up immediately as a deviation from the reference.
-namespace nadirstation {
-bool decodeCalibration2(const QByteArray& block, std::array<QVector<float>, 5>& luts);
-
-// The same parse without the checks, used to load the reference itself.
-void parseCalibration2Tables(const QByteArray& block, std::array<QVector<float>, 5>& luts);
-
-// The reference tables, or nullptr when the resource is missing. Loaded once.
-const std::array<QVector<float>, 5>* referenceCalibrationTables();
-} // namespace nadirstation
+#include "Calibration2.h"

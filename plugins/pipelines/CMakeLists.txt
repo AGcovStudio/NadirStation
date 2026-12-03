@@ -53,6 +53,38 @@ nadir_add_plugin(pipe_gk2a_hrit SOURCES pipe_gk2a_hrit.cpp
 target_include_directories(pipe_gk2a_hrit PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 target_link_libraries(pipe_gk2a_hrit PRIVATE nadir_hrit nadir_dsp nadir_core)
 
+# GK-2A LRIT: the same link layer as HRIT but a different modulation and a different product --
+# ten strips stacked into a disk, decrypted with the operator's DES key. The link itself
+# (Viterbi, ASM, Reed-Solomon, reassembly, re-acquisition) is one unit in app/payload/gk2alink,
+# and the disk is app/products/Gk2aLritCycle, so this module is a modem and a session.
+nadir_add_plugin(pipe_gk2a_lrit SOURCES pipe_gk2a_lrit.cpp
+    "${PROJECT_SOURCE_DIR}/app/payload/gk2adecoder.cpp"
+    "${PROJECT_SOURCE_DIR}/app/payload/gk2adecoder.h"
+    "${PROJECT_SOURCE_DIR}/app/payload/gk2adatalink.cpp"
+    "${PROJECT_SOURCE_DIR}/app/payload/gk2alink.cpp"
+    "${PROJECT_SOURCE_DIR}/app/payload/des.cpp"
+    "${PROJECT_SOURCE_DIR}/app/payload/lritadd.cpp"
+    "${PROJECT_SOURCE_DIR}/app/products/Gk2aLritCycle.cpp"
+    "${PROJECT_SOURCE_DIR}/app/products/gk2aproducts.cpp"
+    "${PROJECT_SOURCE_DIR}/app/products/imageproducts.cpp"
+    "${PROJECT_SOURCE_DIR}/app/products/orbit.cpp")
+target_include_directories(pipe_gk2a_lrit PRIVATE ${NADIR_APP_INCLUDE_DIRS})
+# The disk's geolocation uses the same SGP4 tracker as the Passes page.
+target_link_libraries(pipe_gk2a_lrit PRIVATE nadirstation_sgp4 nadir_dsp nadir_core)
+
+# FY-2G/H S-VISSR: the frame parse, DOC state and picture cycle are app/payload/svissr/
+# SvissrReceiver, shared with the decoder's own chain. This module is the modem in front of it and
+# the differential decoder between the two, so the two routes cannot drift apart.
+nadir_add_plugin(pipe_fy2 SOURCES pipe_fy2.cpp
+    "${PROJECT_SOURCE_DIR}/app/payload/svissr/SvissrLink.cpp"
+    "${PROJECT_SOURCE_DIR}/app/payload/svissr/SvissrReceiver.cpp"
+    "${PROJECT_SOURCE_DIR}/app/products/PictureCycle.cpp"
+    "${PROJECT_SOURCE_DIR}/app/products/calibration2.cpp"
+    "${PROJECT_SOURCE_DIR}/app/products/imageproducts.cpp"
+    "${PROJECT_SOURCE_DIR}/app/products/orbit.cpp")
+target_include_directories(pipe_fy2 PRIVATE ${NADIR_APP_INCLUDE_DIRS})
+target_link_libraries(pipe_fy2 PRIVATE nadirstation_sgp4 nadir_dsp nadir_core)
+
 # ELEKTRO-L LRIT and HRIT share the GK-2A link layer and the EUMETSAT wavelet/JPEG image layer.
 nadir_add_plugin(pipe_elektro SOURCES pipe_elektro.cpp
     "${PROJECT_SOURCE_DIR}/app/payload/gk2adecoder.cpp"

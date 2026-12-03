@@ -1511,6 +1511,9 @@
     "Δ   %1  %2 dB": "",
     "Δvector from first 30 min · raw counts, not nT": "",
     "−%1 min": "",
-    "● REC  %1 MB  %2:%3": ""
+    "● REC  %1 MB  %2:%3": "",
+    "BPSK 128 ksym/s, r=1/2 K=7, RS(255,223), ten-strip disk": "BPSK 128 ksym/s, r=1/2 K=7, RS(255,223), ten-strip disk",
+    "BPSK 660 kbaud, NRZ-M, twelve sectors, 2291-line disk": "BPSK 660 kbaud, NRZ-M, twelve sectors, 2291-line disk",
+    "FY-2G/H S-VISSR": "FY-2G/H S-VISSR"
   }
 }

@@ -231,8 +231,8 @@ claims an id, so a development build of one chain shadows the shipped one.
 | GK-2A HRIT | `pipe_gk2a_hrit` (plugin) |
 | MetOp AHRPT / METEOR HRPT | `pipe_polar` (plugin) |
 | METEOR LRPT | `pipe_meteor_lrpt` (plugin) |
-| FY-2G/H S-VISSR | link layer in `app/payload/svissr`, picture in `app/products/PictureCycle`, chain in the decoder |
-| GK-2A LRIT | decoder (still the default path) |
+| FY-2G/H S-VISSR | `pipe_fy2` (plugin), over `app/payload/svissr/SvissrReceiver` |
+| GK-2A LRIT | `pipe_gk2a_lrit` (plugin), over `app/payload/gk2alink` |
 
 The S-VISSR link layer is now its own module. `app/payload/svissr/SvissrLink.{h,cpp}` holds the
 15-bit scrambler, the symbol correlation that starts it, the marker search in the generator's own
@@ -248,12 +248,25 @@ quicklook, the full-disk test, the calibration lookup table, the 8-bit PNGs and 
 It owns no decoder state and holds no window, so FY-2 and GK-2A LRIT cannot drift apart in the way
 one of them names a folder, rounds a calibration value or decides that a disk is complete.
 
-What is still inside the decoder for both chains is the part that needs the application: line
-parsing and sector decoding from the frame, `feedLine`, the strip and disc bookkeeping while an
-observation is still arriving, and the GK-2A encrypted-file path. Those are the pipeline's business,
-and they are what `pipe_fy2` and `pipe_gk2a_lrit` still have to take over. Until they do, a downlink
-no plugin claims falls through to the chain compiled into the decoder, so both run exactly as
-before.
+The last two chains are ported, and the shape is the same for both: the work between the demodulator
+and the products is one unit, and the plugin is a modem plus a session in front of it.
+
+- `app/payload/gk2alink.{h,cpp}` -- `gk2a::LritLink`: the concatenated Viterbi/ASM/Reed-Solomon
+  decoder, the CADU-to-file reassembly, the product service (`Gk2aLritCycle`) and the
+  re-acquisition policy. Its `feed()` returns what the caller should show and, when the link is
+  dead, which carrier offset to seed the demodulator with; the demodulator itself stays with the
+  caller, because on a retune the application resets its constellation and its HRIT chain together.
+- `app/payload/svissr/SvissrReceiver.{h,cpp}` -- `svissr::Receiver`: the twelve-sector parse with
+  its CRC correction, the BCD line counter and DOC continuity rules, Calibration-2, the Picture Flag
+  bookkeeping, the strip/disc assembly and the final product cycle. Everything a page used to learn
+  through a signal leaves through a `Sink` of callbacks, so the built-in chain and `pipe_fy2` drive
+  the same code and produce byte-identical products.
+- `app/products/calibration2.cpp` -- the Calibration-2 table and its integrity checks, in its own
+  unit because the receiver, the L1B export and the verification tool all judge the same block.
+
+Neither receiver owns a QObject. The decoder keeps the demodulator, the ingress queue, the frame
+archive and the signals the windows subscribe to; a downlink no plugin claims still falls through to
+that path, so removing a plugin degrades to the previous behaviour rather than to nothing.
 
 ## Building
 
@@ -267,7 +280,7 @@ Plugins land in `build/bin/plugins`, language files in `build/bin/lang`. `QT_QPA
 runs the interface and the tests on a machine with no display.
 
 Verified in this change on Windows 11 (MinGW 13.1, Qt 6.8.3) and Ubuntu 26.04 (WSL, Qt 6.10): host,
-19 command-line tools, 5 input plugins, one DSP module (25 stages), 8 pipeline plugins, 3 output
+19 command-line tools, 5 input plugins, one DSP module (25 stages), 10 pipeline plugins, 3 output
 modules (9 stages) and 12/12 tests.
 
 One Windows detail worth knowing: a class in `nadir_core` that a page connects a signal to must be

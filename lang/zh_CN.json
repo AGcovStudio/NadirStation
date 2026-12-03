@@ -1515,6 +1515,9 @@
     "CCSDS randomiser": "CCSDS 随机化器",
     "additive PN sequence; scrambles and descrambles alike": "加性 PN 序列；加扰与解扰是同一个阶段",
     "Reed-Solomon (255,223)": "里德-所罗门（255,223）",
-    "interleaved CCSDS code, corrects up to 16 bytes a codeword": "交织的 CCSDS 码，每个码字最多纠 16 字节"
+    "interleaved CCSDS code, corrects up to 16 bytes a codeword": "交织的 CCSDS 码，每个码字最多纠 16 字节",
+    "BPSK 128 ksym/s, r=1/2 K=7, RS(255,223), ten-strip disk": "BPSK 128 ksym/s，r=1/2 K=7，RS(255,223)，十条带全盘",
+    "BPSK 660 kbaud, NRZ-M, twelve sectors, 2291-line disk": "BPSK 660 kbaud，NRZ-M，十二扇区，2291 行全盘",
+    "FY-2G/H S-VISSR": "FY-2G/H S-VISSR"
   }
 }

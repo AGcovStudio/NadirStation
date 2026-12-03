@@ -309,10 +309,10 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
         syncPartial = lock_ >= 50;
         syncMetrics << metric(QStringLiteral("State"), lock_ >= 100 ? QStringLiteral("LOCK") : lock_ >= 50 ? QStringLiteral("SYNC") : QStringLiteral("SEARCH"),
                               lock_ >= 100 ? Ok : lock_ >= 50 ? Warn : Error)
-                    << metric(QStringLiteral("Frame locker"), frameLocker_[0].locked() ? QStringLiteral("collecting a frame") : QStringLiteral("searching"))
+                    << metric(QStringLiteral("Frame locker"), svissr_.frameLocked() ? QStringLiteral("collecting a frame") : QStringLiteral("searching"))
                     << metric(QStringLiteral("Lines found"), n0(syncCount))
-                    << metric(QStringLiteral("Last line number"), lastReportedLine_ > 0 ? QString::number(lastReportedLine_) : QStringLiteral("—"))
-                    << metric(QStringLiteral("Picture"), pictureCycleActive_ ? QStringLiteral("in progress") : QStringLiteral("waiting for Picture Flag"));
+                    << metric(QStringLiteral("Last line number"), svissr_.lastLineNumber() > 0 ? QString::number(svissr_.lastLineNumber()) : QStringLiteral("—"))
+                    << metric(QStringLiteral("Picture"), svissr_.pictureActive() ? QStringLiteral("in progress") : QStringLiteral("waiting for Picture Flag"));
         fecTitle = QStringLiteral("Sector checks");
         fecDetail = QStringLiteral("Sector IDs, zero filler, DOC CRC; soft-decision repair");
         fecUnit = QStringLiteral("lines");
@@ -324,7 +324,7 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
                    << metric(QStringLiteral("Lines rejected"), n0(badFrames_), badFrames_ > 0 ? Warn : Ok);
         break;
     }
-    case Link::Gk2aLrit: ccsds(gk2aLrit_.stats(), lock_ >= 100); break;
+    case Link::Gk2aLrit: ccsds(gk2aLritLink_.stats(), lock_ >= 100); break;
     case Link::Gk2aHrit: ccsds(hritDecoder_.stats(), hritDecoder_.locked());
         syncMetrics << metric(QStringLiteral("QPSK mapping"), QString::number(hritDecoder_.mapping())); break;
     case Link::ElektroLrit: ccsds(elektroLrit_.stats(), elektroLrit_.frameLocked());
@@ -648,25 +648,25 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
                                : QStringLiteral("Packets reassembled without gaps.");
         };
         switch (link) {
-        case Link::Gk2aLrit: assembler(gk2aLritAssembler_, QStringLiteral("LRIT files")); break;
+        case Link::Gk2aLrit: assembler(gk2aLritLink_.assembler(), QStringLiteral("LRIT files")); break;
         case Link::Gk2aHrit: assembler(hritAssembler_, QStringLiteral("HRIT files")); break;
         case Link::ElektroLrit: case Link::ElektroHrit: assembler(elektroAssembler_, QStringLiteral("xRIT files")); break;
         case Link::Fy2: {
             st.detail = QStringLiteral("DOC, calibration and MANAM subcommutation");
-            const int cal = calibrationGroupsSeen_, man = manamGroupCount_, orb = orbitAttitudeGroupsSeen_;
+            const int cal = svissr_.calibrationGroups(), man = svissr_.manamGroups(), orb = svissr_.orbitGroups();
             st.headline = QStringLiteral("%1 / 25").arg(cal);
             st.caption = QStringLiteral("calibration groups");
             st.spark = cal;
             st.sparkUnit = QStringLiteral("groups");
             h = goodFrames_ > 0 ? Ok : Idle;
-            st.metrics << metric(QStringLiteral("Calibration table"), calibrationLutReady_ ? QStringLiteral("ready (%1)").arg(calibrationSource_.isEmpty() ? QStringLiteral("this image") : calibrationSource_)
+            st.metrics << metric(QStringLiteral("Calibration table"), svissr_.calibrationReady() ? QStringLiteral("ready (%1)").arg(svissr_.calibrationSource().isEmpty() ? QStringLiteral("this image") : svissr_.calibrationSource())
                                                                                          : QStringLiteral("%1 / 25 groups").arg(cal),
-                                 calibrationLutReady_ ? Ok : goodFrames_ > 200 ? Warn : Ok,
+                                 svissr_.calibrationReady() ? Ok : goodFrames_ > 200 ? Warn : Ok,
                                  QStringLiteral("Brightness temperatures need all 25 groups"))
                        << metric(QStringLiteral("Orbit / attitude"), QStringLiteral("%1 / 25 groups").arg(orb))
                        << metric(QStringLiteral("MANAM"), QStringLiteral("%1 / 25 groups").arg(man));
             st.why = h == Idle ? QStringLiteral("No scan line has passed yet.")
-                   : calibrationLutReady_ ? QStringLiteral("DOC data arriving; calibration table complete.")
+                   : svissr_.calibrationReady() ? QStringLiteral("DOC data arriving; calibration table complete.")
                                           : QStringLiteral("DOC data arriving; calibration table still filling.");
             break;
         }
@@ -796,9 +796,9 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
             files = double(elektroFiles_); st.detail = QStringLiteral("xRIT files, image segments");
             if (elektroProducts_) st.metrics << metric(QStringLiteral("Image segments"), n0(double(elektroProducts_->segmentsDecoded())));
             break;
-        case Link::Fy2: files = lastReportedLine_ > 0 ? double(lastReportedLine_) : 0.0; what = QStringLiteral("lines");
+        case Link::Fy2: files = svissr_.lastLineNumber() > 0 ? double(svissr_.lastLineNumber()) : 0.0; what = QStringLiteral("lines");
             st.detail = QStringLiteral("Full-disk picture, line by line");
-            st.metrics << metric(QStringLiteral("Picture progress"), QStringLiteral("%1 / %2 lines").arg(std::max(0, lastReportedLine_)).arg(SVISSR_SCAN_LINES));
+            st.metrics << metric(QStringLiteral("Picture progress"), QStringLiteral("%1 / %2 lines").arg(std::max(0, svissr_.lastLineNumber())).arg(SVISSR_SCAN_LINES));
             break;
         case Link::Gvar: files = gvar_ ? double(gvar_->linesStored()) : 0.0; what = QStringLiteral("lines");
             st.detail = QStringLiteral("Imager sectors, live view"); break;
