@@ -36,6 +36,7 @@
 #include "dsp.h"
 #include "ggak.h"
 #include "pipelinediag.h"
+#include "Gk2aLritCycle.h"
 #include "SvissrLink.h"
 
 #include <nadir/sdk/IqMetaTypes.h>
@@ -70,7 +71,7 @@ public:
     QString outputRoot() const { return outputRoot_; }
     void setEnabled(bool enabled);
     void setSampleRate(double sampleRate);   // also marks the pipeline selection stale
-    void setGk2aKeyPath(const QString& path) { gk2aKeyPath_=path; gk2aKeysLoaded_=false; }
+    void setGk2aKeyPath(const QString& path) { gk2aKeyPath_ = path; configureGk2aProducts(); }
     void setDemodParameters(float rrcAlpha, float pllBandwidth);
 
     // The symbol rate belongs to the spacecraft, not to the modem: FY-2 S-VISSR runs at 660 kbaud
@@ -331,6 +332,8 @@ private:
     // The GK-2A LRIT chain. The application had none: every block went to the S-VISSR deframer
     // regardless of which spacecraft was selected, so lock_ was never assigned for GK-2A and the
     // badge read NOSYNC forever. This is that path.
+    // The disk, the keys and the products: app/products/Gk2aLritCycle.
+    nadirstation::products::Gk2aLritCycle gk2aLritProducts_;
     nadirstation::gk2a::LritDecoder gk2aLrit_;
     nadirstation::gk2a::LritFileAssembler gk2aLritAssembler_;
 
@@ -434,28 +437,17 @@ private:
     int gk2aRecoveryAttempt_ = 0;      // FEC resync, then bounded carrier reacquisition
     float gk2aRecoveryReferenceCfoHz_ = 0.0f;
     float gk2aLastGoodCfoHz_ = 0.0f;   // carrier estimate captured while CADU sync was healthy
-    std::size_t gk2aFilesWritten_ = 0;
     // The decryption keys, loaded on first use, and the disk being assembled strip by strip. The
     // service sends the full disk as ten horizontal strips of 220 lines, each its own file, so a
     // picture only exists once they are stacked.
-    std::map<int, std::array<std::uint8_t, 8>> gk2aKeys_;
-    bool gk2aKeysLoaded_ = false;
     QString gk2aKeyPath_ =
         QStringLiteral("resources/gk2a/EncryptionKeyMessage.bin");   // not shipped: see README (GK-2A keys)
-    QImage gk2aDisk_;
     // The observation's count-to-kelvin table, taken from the first file of the observation. Every
     // file of one observation carries the same one, and it is what turns the pixels into
     // temperatures -- without it the calibrated products would be instrument counts coloured as if
     // they were weather.
-    nadirstation::gk2a::Calibration gk2aCalibration_;
-    nadirstation::gk2a::LritNavigation gk2aNavigation_;
-    QString gk2aObservationDir_;   // where an observation's products belong
-    QString gk2aActiveStamp_;     // stamp owning the in-memory disk and strip index
-    std::set<int> gk2aStrips_;
     // The observation a strip belongs to, so the finished one can be handed to the image list
     // exactly once. Firing per strip would run the product generation ten times for one result.
-    QString gk2aPendingReady_;      // stamp of the observation not yet imported
-    int gk2aPendingExpected_ = 0;   // strips it announced, so completeness is knowable
 
     // The service is chosen by symbol rate, which is what the satellite selection sets.
     bool isHrit() const { return std::fabs(symbolRate_-3000000.0)<1.0; }
@@ -518,20 +510,13 @@ public:
 private:
     bool isGk2a() const { return std::fabs(symbolRate_ - 128000.0) < 1.0; }
     void processGk2aSymbols(const std::vector<std::complex<float>>& symbols);
-    void writeGk2aLritFile(const nadirstation::gk2a::LritFile& file);
-    // Hands over the observation in progress, if any. Called when a new observation starts and
-    // when decoding stops, because a partial reception has no other end: eight strips of ten never
-    // completes and has no successor to push it out.
-    // Hands over the observation in progress. `final` says whether the observation is finished:
-    // on a re-acquisition it is not, and the products are not rendered then, because rendering
-    // them on the decode thread is what stopped the receiver re-acquiring at all.
-    void flushGk2aObservation(bool final);
-    // Writes the decrypted payload of an additional-data file beside the file itself: text as
-    // text, a chart as an image, anything else as bytes.
-    void writeGk2aAdditionalContent(const nadirstation::gk2a::LritFile& file,
-                                    const std::vector<std::uint8_t>& payload,
-                                    const QString& rawPath,
-                                    const QString& keyName);
+    // Hands over the observation in progress, if any. `final` says whether the observation is
+    // finished: on a re-acquisition it is not, and the products are not rendered then, because
+    // rendering them on the decode thread is what stopped the receiver re-acquiring at all.
+    void flushGk2aProducts(bool final);
+    // Tells the product service where its folders and keys are. Called when either changes, not
+    // per block.
+    void configureGk2aProducts();
     // Evaluates the link state from the frame timestamps. Called for every block, including those
     // that produced no symbols, because a silent receiver is the case this has to notice.
     void refreshGk2aLinkState(qint64 now);

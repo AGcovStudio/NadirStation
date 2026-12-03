@@ -790,7 +790,7 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
         double files = -1.0;
         QString what = QStringLiteral("files");
         switch (link) {
-        case Link::Gk2aLrit: files = double(gk2aFilesWritten_); st.detail = QStringLiteral("LRIT files, full disk, products"); break;
+        case Link::Gk2aLrit: files = double(gk2aLritProducts_.filesWritten()); st.detail = QStringLiteral("LRIT files, full disk, products"); break;
         case Link::Gk2aHrit: files = double(hritFilesCompleted_); st.detail = QStringLiteral("HRIT segments, full disk"); break;
         case Link::ElektroLrit: case Link::ElektroHrit:
             files = double(elektroFiles_); st.detail = QStringLiteral("xRIT files, image segments");
