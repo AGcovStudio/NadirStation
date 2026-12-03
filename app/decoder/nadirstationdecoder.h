@@ -38,7 +38,7 @@
 #include "pipelinediag.h"
 #include "SvissrLink.h"
 
-#include "iqmetatypes.h"
+#include <nadir/sdk/IqMetaTypes.h>
 
 #include <nadir/core/PluginRegistry.h>
 #include <nadir/sdk/IHost.h>
@@ -225,11 +225,7 @@ private:
     void resetManamAssembly();
     void resetCalibrationAssembly();
     void writeCalibrationProductsToSession();
-    bool hasCompleteDiskCoverage() const;
     void tryCompleteImage(bool finalPass);
-    QString writeSessionManifest(bool fullDisk, const QList<QString>& paths, int minLine, int maxLine,
-                                 int restoredScanLines, int repairedBlankRows,
-                                 int repairedImpulsePixels) const;
 
     static uint8_t getBit(const QByteArray& data, std::size_t bitPos);
     static uint32_t readBits(const QByteArray& data, std::size_t bitPos, int bitCount);

@@ -140,7 +140,8 @@ private:
     QString timeText(double unixSeconds) const;
     void loadMapInBackground();
     // Downloads current TLEs from Celestrak (asynchronously; nothing waits for it). Called once at
-    // program start when "启动时在线更新" is on, and by the "在线更新" button. Without a network the
+    // program start when "Update at start-up" is on, and by the "Update online" button.
+    // Without a network the
     // requests fail quietly and the local files are used. Group files go to <AppLocalData>/tle/,
     // FY-2G/FY-2H are merged into the writable fy2.tle (which the image navigation also reads).
     void updateTleOnline(bool force);

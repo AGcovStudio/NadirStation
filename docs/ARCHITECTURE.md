@@ -116,6 +116,14 @@ CADU. Each check asserts the property the stage exists for, not a golden sample.
 splitting one object into two stages that each own half a loop would be a worse design than the one
 already measured against the recordings.
 
+The same reasoning applies one level below the stage ids. `app/payload/dvbs2.h` holds the DVB-S2
+physical layer the FY-4B HRIT-II receiver demodulates with -- the PLHEADER and its PLS code, the
+payload scrambling sequences, the BB layer header and the rate-8/9 LDPC decoder -- in one file
+instead of inside the receiver that needed it first. It is deliberately not a stage: the frame clock,
+the carrier estimate and the transport stream that make those primitives useful are the receiver's,
+and a stage that owned half of that state would fail for the reason above. What is shared is the
+standard; what stays with the spacecraft is everything that depends on which spacecraft it is.
+
 A separate plugin may register the same id; the registry takes the last one, so a new decoder can be
 tried without rebuilding this module.
 
@@ -223,7 +231,7 @@ claims an id, so a development build of one chain shadows the shipped one.
 | GK-2A HRIT | `pipe_gk2a_hrit` (plugin) |
 | MetOp AHRPT / METEOR HRPT | `pipe_polar` (plugin) |
 | METEOR LRPT | `pipe_meteor_lrpt` (plugin) |
-| FY-2G/H S-VISSR | link layer in `app/payload/svissr`, picture in the decoder |
+| FY-2G/H S-VISSR | link layer in `app/payload/svissr`, picture in `app/products/PictureCycle`, chain in the decoder |
 | GK-2A LRIT | decoder (still the default path) |
 
 The S-VISSR link layer is now its own module. `app/payload/svissr/SvissrLink.{h,cpp}` holds the
@@ -234,12 +242,18 @@ picture cycle, calibration and the manifest writer. That split is the prerequisi
 not the plugin itself: a pipeline can now own the link without owning a window, and the locker can
 be fed synthetic bits in a test.
 
-What is still inside the decoder for both chains is the picture assembler -- `tryCompleteImage`,
-`feedLine`, `writeSessionManifest` and the strip/disc bookkeeping, about 2,000 lines that FY-2 and
-GK-2A LRIT share. Lifting it into a product service is the next step, and it has to come before the
-two plugins, because writing it twice would be the mistake this refactor exists to avoid. Until then
-they run exactly as before: the registry is asked first, and a downlink no plugin claims falls
-through to the chain compiled into the decoder.
+The picture itself is now a service as well. `app/products/PictureCycle.{h,cpp}` takes a request
+(the lines of an observation, where to write, the calibration block) and returns what it wrote: the
+quicklook, the full-disk test, the calibration lookup table, the 8-bit PNGs and the session manifest.
+It owns no decoder state and holds no window, so FY-2 and GK-2A LRIT cannot drift apart in the way
+one of them names a folder, rounds a calibration value or decides that a disk is complete.
+
+What is still inside the decoder for both chains is the part that needs the application: line
+parsing and sector decoding from the frame, `feedLine`, the strip and disc bookkeeping while an
+observation is still arriving, and the GK-2A encrypted-file path. Those are the pipeline's business,
+and they are what `pipe_fy2` and `pipe_gk2a_lrit` still have to take over. Until they do, a downlink
+no plugin claims falls through to the chain compiled into the decoder, so both run exactly as
+before.
 
 ## Building
 
@@ -254,7 +268,7 @@ runs the interface and the tests on a machine with no display.
 
 Verified in this change on Windows 11 (MinGW 13.1, Qt 6.8.3) and Ubuntu 26.04 (WSL, Qt 6.10): host,
 19 command-line tools, 5 input plugins, one DSP module (25 stages), 8 pipeline plugins, 3 output
-modules (9 stages) and 11/11 tests.
+modules (9 stages) and 12/12 tests.
 
 One Windows detail worth knowing: a class in `nadir_core` that a page connects a signal to must be
 declared with `NADIR_CORE_API` (core/include/nadir/core/Export.h). Without it, taking the address of

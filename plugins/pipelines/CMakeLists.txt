@@ -14,7 +14,8 @@ nadir_add_plugin(pipe_fy4 SOURCES pipe_fy4.cpp
     "${PROJECT_SOURCE_DIR}/app/payload/fy4hrit_ldpc34.inc"
     "${PROJECT_SOURCE_DIR}/app/payload/fy4bhrit.cpp"
     "${PROJECT_SOURCE_DIR}/app/payload/fy4bhrit.h"
-    "${PROJECT_SOURCE_DIR}/app/payload/fy4bhrit_ldpc89.inc")
+    "${PROJECT_SOURCE_DIR}/app/payload/dvbs2.cpp"
+    "${PROJECT_SOURCE_DIR}/app/payload/dvbs2_ldpc89.inc")
 target_include_directories(pipe_fy4 PRIVATE ${NADIR_APP_INCLUDE_DIRS})
 target_link_libraries(pipe_fy4 PRIVATE nadir_core)
 

@@ -189,7 +189,6 @@ set(HEADERS
     app/ui/telemetrypage.h
     app/ui/gvartelemetrywidget.h
     app/payload/gvardoc.h
-    app/decoder/iqmetatypes.h
     app/decoder/nadirstationdecoder.h
     app/payload/svissr/SvissrLink.h
     app/products/imageproducts.h
@@ -202,7 +201,6 @@ set(HEADERS
     app/payload/gk2adatalink.h
     app/payload/ggak.h
     app/ui/ggakpage.h
-    app/decoder/spectrumtap.h
     app/decoder/iqrecorder.h
     app/support/globecore.h
     app/ui/globeview.h
@@ -673,7 +671,8 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
 endif()
 add_library(nadir_fy4 STATIC
     app/payload/fy4hrit.cpp app/payload/fy4hrit.h app/payload/fy4hrit_ldpc34.inc
-    app/payload/fy4bhrit.cpp app/payload/fy4bhrit.h app/payload/fy4bhrit_ldpc89.inc)
+    app/payload/fy4bhrit.cpp app/payload/fy4bhrit.h app/payload/dvbs2_ldpc89.inc
+    app/payload/dvbs2.cpp app/payload/dvbs2.h)
 target_include_directories(nadir_fy4 PUBLIC ${NADIR_APP_INCLUDE_DIRS})
 target_link_libraries(nadir_fy4 PUBLIC Qt6::Core nadir_sdk)
 add_executable(NadirStation_Fy4HritFile tools/fy4_hrit_file.cpp)

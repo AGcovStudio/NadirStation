@@ -27,6 +27,13 @@ constexpr std::size_t SVISSR_DATA_BITS = 354848;   // one scan line's data field
 constexpr int SVISSR_SCAN_LINES = 2291;            // rows in a full disk
 constexpr int SVISSR_IR_SAMPLES = 2291;            // infrared samples on a row
 constexpr int SVISSR_VIS_SAMPLES = 9164;           // visible: four sensors of 2291
+
+// What counts as a usable sector. The sync marker has to be exact; inside an acquired frame a little
+// local noise in the known zero-fill and the sector ID is tolerated so usable scan lines survive a
+// weak fade, while the DOC sector stays mandatory.
+constexpr int MAX_SECTOR_FILLER_ERRORS = 1500;
+constexpr int MIN_TRUSTED_SECTORS = 4;
+constexpr int MAX_SECTOR_ID_BIT_ERRORS = 2;
 constexpr int MAX_SYNC_MARKER_BIT_ERRORS = 8;
 constexpr uint64_t SYNC_MARKER =
     0b0100101110111011101110011001100110010101010101010111111111111111ULL;

@@ -45,7 +45,9 @@ Index evaluate(Series s, Mode mode, double binSeconds = 600.0, double minHistory
 // The worse of two levels (Unknown loses to anything known).
 Level worse(Level a, Level b);
 
-// Chinese wording, by mode: 平静/偏高/增强/强 (Ratio), 正常/下降/明显下降/大幅下降 (Decrease),
-// 平静/扰动/较强扰动/强扰动 (Variability); 基线积累中 for Unknown.
+// The wording above, by mode: Quiet/Elevated/Enhanced/Strong (Ratio), Normal/Decreasing/Clearly
+// decreasing/Sharply decreasing (Decrease), Quiet/Disturbed/Moderately disturbed/Strongly disturbed
+// (Variability), and Building baseline while Unknown. These are the source strings; the translation
+// lives in lang/zh_CN.json like every other piece of UI text.
 const char* levelName(Level l, Mode m);
 }  // namespace nadirstation::spaceweather
