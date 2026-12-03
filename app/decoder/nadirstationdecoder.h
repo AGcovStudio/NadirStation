@@ -36,6 +36,7 @@
 #include "dsp.h"
 #include "ggak.h"
 #include "pipelinediag.h"
+#include "SvissrLink.h"
 
 #include "iqmetatypes.h"
 
@@ -176,14 +177,10 @@ private:
     std::atomic<bool> pipelineDirty_{true};
     QString forcedPipeline_;
 
-    struct DeframedFrame {
-        QByteArray bits;
-        std::vector<uint8_t> reliability;
-        uint64_t syncSymbolPosition = 0;
-        // The demodulated symbols of the frame's data part (positive = 0, scaled so a clean
-        // symbol is about 1). Empty when the caller had only hard decisions.
-        std::vector<float> soft;
-    };
+    // The S-VISSR link layer -- the scrambler, the marker and the frame cutter -- lives in
+    // app/payload/svissr. These two names are kept so the rest of this class reads as it did.
+    using DeframedFrame = nadirstation::svissr::DeframedFrame;
+    using SvissrFrameLocker = nadirstation::svissr::FrameLocker;
 
     struct DecodedSector {
         uint32_t id = 0;
@@ -216,66 +213,6 @@ private:
         int setLine = -1, resetLine = -1, scanCount = -1, westHorizon = -1, eastHorizon = -1;
         int syncStatus = -1, bitErrors = -1, satelliteId = -1, calibrationId = -1;
         int sensorMask = -1;
-    };
-
-    // Finds the frame boundaries of the S-VISSR bit stream and cuts the frames out of it.
-    //
-    // The stream is scrambled by a free-running 15-bit sequence (x^15 + x^14 + 1), and the sync
-    // marker is only readable in the scrambler's own register. The locker therefore runs a local
-    // generator beside the stream and keeps a score of how well that generator predicts the
-    // received bits: the score rises by one for every bit it predicted, falls by two for every bit
-    // it missed, and when it reaches zero the generator is reloaded from the last received bits.
-    // The marker is looked for in the generator's register only, and only believed while the score
-    // is high.
-    class SvissrFrameLocker {
-    public:
-        std::vector<DeframedFrame> consume(const std::vector<uint8_t>& bits,
-                                           const std::vector<uint8_t>& reliability,
-                                           const std::vector<float>* soft = nullptr);
-        void reset();
-        bool locked() const { return collecting_; }
-        uint64_t symbolsSeen() const { return symbolsSeen_; }
-    private:
-        void followGenerator(uint8_t bit);
-        void trackSymbol(uint8_t bit);
-        bool acquireFromSymbols();
-        bool assistedPhaseHolds();
-        bool markerInGenerator() const;
-        void takeBit(uint8_t bit, uint8_t trust, const float* soft = nullptr);
-        bool frameIsWhole() const;
-        void beginFrame(uint64_t position);
-        DeframedFrame releaseFrame();
-        void dropFrame();
-
-        uint64_t received_ = 0;      // the last 64 received bits
-        uint64_t generator_ = 0;     // register of the local generator
-        int score_ = 1;
-        bool collecting_ = false;    // a frame is being cut out
-        int bitsTaken_ = 0;          // bits of the current frame so far
-        int bitsInByte_ = 0;
-        uint8_t partialByte_ = 0;
-        QByteArray frameBytes_;
-        std::vector<uint8_t> frameTrust_;
-        std::vector<float> frameSoft_;
-        uint64_t symbolsSeen_ = 0;
-        uint64_t frameStart_ = 0;    // stream position of the marker that opened the frame
-
-        // Acquisition from the symbols themselves. The stream the locker is fed has been
-        // differentially decoded, which turns every symbol error into two bit errors, so the
-        // generator is hard to start at low signal-to-noise ratio even though the preamble is
-        // long and exactly known. Integrating the bits again gives back the symbols, and in the
-        // preamble those are a fixed periodic sequence: a correlation against it finds the
-        // generator's phase with the single error rate instead of the doubled one.
-        std::array<uint64_t, 8> symbolRing_{};   // the last 512 symbols, indexed by position mod 512
-        uint64_t symbolCount_ = 0;
-        uint8_t symbolState_ = 0;                // the running integral of the bits
-        int sinceSearch_ = 0;
-        bool assisted_ = false;                  // the generator was set from a correlation peak
-        int assistedBitsLeft_ = 0;
-        int assistedRun_ = 0;                    // symbols the correlation has held for, counted from the first peak
-        int assistedWeakChecks_ = 0;
-        int assistedSinceCheck_ = 0;
-        uint32_t assistedIndex_ = 0;             // position of the newest symbol in the periodic sequence
     };
 
     void resetDecoderState();

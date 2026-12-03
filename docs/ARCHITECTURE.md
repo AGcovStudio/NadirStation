@@ -223,15 +223,23 @@ claims an id, so a development build of one chain shadows the shipped one.
 | GK-2A HRIT | `pipe_gk2a_hrit` (plugin) |
 | MetOp AHRPT / METEOR HRPT | `pipe_polar` (plugin) |
 | METEOR LRPT | `pipe_meteor_lrpt` (plugin) |
-| FY-2G/H S-VISSR | decoder (still the default path) |
+| FY-2G/H S-VISSR | link layer in `app/payload/svissr`, picture in the decoder |
 | GK-2A LRIT | decoder (still the default path) |
 
-The two that remain are the ones that share the S-VISSR picture assembler: frame locker, calibration,
-line assembly and the manifest writer (about 2,300 lines between them). Moving them means first
-lifting that assembler into `core` as a product service, because it is the same code for both --
-`tryCompleteImage`, `feedLine`, `writeSessionManifest` and the strip/disc bookkeeping. Until that is
-done they keep running exactly as before: the plugin registry is asked first, and a downlink no
-plugin claims falls through to the chain compiled into the decoder, which is what the two above do.
+The S-VISSR link layer is now its own module. `app/payload/svissr/SvissrLink.{h,cpp}` holds the
+15-bit scrambler, the symbol correlation that starts it, the marker search in the generator's own
+register and the frame cutter -- everything between demodulated bits and whole frames, and nothing
+else. The decoder keeps the part that needs the application: line parsing, sector decoding, the
+picture cycle, calibration and the manifest writer. That split is the prerequisite for the plugin,
+not the plugin itself: a pipeline can now own the link without owning a window, and the locker can
+be fed synthetic bits in a test.
+
+What is still inside the decoder for both chains is the picture assembler -- `tryCompleteImage`,
+`feedLine`, `writeSessionManifest` and the strip/disc bookkeeping, about 2,000 lines that FY-2 and
+GK-2A LRIT share. Lifting it into a product service is the next step, and it has to come before the
+two plugins, because writing it twice would be the mistake this refactor exists to avoid. Until then
+they run exactly as before: the registry is asked first, and a downlink no plugin claims falls
+through to the chain compiled into the decoder.
 
 ## Building
 
