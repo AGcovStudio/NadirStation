@@ -276,7 +276,7 @@ add_custom_command(TARGET NadirStation_GK2AMcir POST_BUILD
 add_executable(NadirStation_DecodeProbe
     tools/decode_probe.cpp
     app/decoder/nadirstationdecoder.cpp app/decoder/nadirstationdecoder.h
-    app/payload/svissr/SvissrLink.cpp app/payload/svissr/SvissrLink.h
+    app/payload/svissr/SvissrLink.cpp app/payload/svissr/SvissrLink.h app/products/PictureCycle.cpp app/products/PictureCycle.h
     app/payload/ggak.cpp app/payload/ggak.h
     app/products/imageproducts.cpp app/products/imageproducts.h
     app/products/orbit.cpp app/products/orbit.h
@@ -295,7 +295,7 @@ target_link_libraries(NadirStation_DecodeProbe PRIVATE Qt6::Core Qt6::Gui Qt6::W
 add_executable(NadirStation_ThresholdProbe
     tools/threshold_probe.cpp
     app/decoder/nadirstationdecoder.cpp app/decoder/nadirstationdecoder.h
-    app/payload/svissr/SvissrLink.cpp app/payload/svissr/SvissrLink.h
+    app/payload/svissr/SvissrLink.cpp app/payload/svissr/SvissrLink.h app/products/PictureCycle.cpp app/products/PictureCycle.h
     app/payload/ggak.cpp app/payload/ggak.h
     app/products/imageproducts.cpp app/products/imageproducts.h
     app/products/orbit.cpp app/products/orbit.h
@@ -313,7 +313,7 @@ target_link_libraries(NadirStation_ThresholdProbe PRIVATE Qt6::Core Qt6::Gui Qt6
 add_executable(NadirStation_Fy2SnrSweep
     tools/fy2_snr_sweep.cpp
     app/decoder/nadirstationdecoder.cpp app/decoder/nadirstationdecoder.h
-    app/payload/svissr/SvissrLink.cpp app/payload/svissr/SvissrLink.h
+    app/payload/svissr/SvissrLink.cpp app/payload/svissr/SvissrLink.h app/products/PictureCycle.cpp app/products/PictureCycle.h
     app/payload/ggak.cpp app/payload/ggak.h
     app/products/imageproducts.cpp app/products/imageproducts.h
     app/products/orbit.cpp app/products/orbit.h
@@ -401,7 +401,7 @@ add_custom_command(TARGET NadirStation_RegionalProducts POST_BUILD
 add_executable(NadirStation_L1BExport
     tools/l1b_export.cpp
     app/decoder/nadirstationdecoder.cpp app/decoder/nadirstationdecoder.h
-    app/payload/svissr/SvissrLink.cpp app/payload/svissr/SvissrLink.h
+    app/payload/svissr/SvissrLink.cpp app/payload/svissr/SvissrLink.h app/products/PictureCycle.cpp app/products/PictureCycle.h
     app/payload/ggak.cpp app/payload/ggak.h
     app/products/imageproducts.cpp app/products/imageproducts.h
     app/products/orbit.cpp app/products/orbit.h
@@ -428,7 +428,7 @@ target_compile_options(NadirStation_L1BExport PRIVATE ${NADIRSTATION_WARNING_FLA
 add_executable(NadirStation_CalibrationCheck
     tools/calibration_check.cpp
     app/decoder/nadirstationdecoder.cpp app/decoder/nadirstationdecoder.h
-    app/payload/svissr/SvissrLink.cpp app/payload/svissr/SvissrLink.h
+    app/payload/svissr/SvissrLink.cpp app/payload/svissr/SvissrLink.h app/products/PictureCycle.cpp app/products/PictureCycle.h
     app/payload/ggak.cpp app/payload/ggak.h
     app/products/imageproducts.cpp app/products/imageproducts.h
     app/products/orbit.cpp app/products/orbit.h
@@ -486,7 +486,7 @@ add_subdirectory(tests)
 add_executable(NadirStation_LiveProbe
     tools/live_probe.cpp
     app/decoder/nadirstationdecoder.cpp app/decoder/nadirstationdecoder.h
-    app/payload/svissr/SvissrLink.cpp app/payload/svissr/SvissrLink.h
+    app/payload/svissr/SvissrLink.cpp app/payload/svissr/SvissrLink.h app/products/PictureCycle.cpp app/products/PictureCycle.h
     app/payload/ggak.cpp app/payload/ggak.h
     plugins/sdr/drivers/plutoreceiver.cpp plugins/sdr/drivers/plutoreceiver.h
     app/products/imageproducts.cpp app/products/imageproducts.h
@@ -515,7 +515,7 @@ add_executable(NadirStation_GgakProbe
     tools/ggak_probe.cpp
     plugins/sdr/drivers/wavreceiver.cpp plugins/sdr/drivers/wavreceiver.h
     app/decoder/nadirstationdecoder.cpp app/decoder/nadirstationdecoder.h
-    app/payload/svissr/SvissrLink.cpp app/payload/svissr/SvissrLink.h
+    app/payload/svissr/SvissrLink.cpp app/payload/svissr/SvissrLink.h app/products/PictureCycle.cpp app/products/PictureCycle.h
     app/payload/ggak.cpp app/payload/ggak.h
     plugins/sdr/drivers/plutoreceiver.cpp plugins/sdr/drivers/plutoreceiver.h
     app/products/imageproducts.cpp app/products/imageproducts.h
