@@ -191,6 +191,40 @@ int main(int argc, char** argv) {
                 static_cast<long long>(chain.size()), static_cast<long long>(compared),
                 static_cast<long long>(ber * double(compared)), ber, shift, invert ? ", inverted" : "");
 
+
+    // The long chain, end to end through the validator but without a signal: every stage it names
+    // has to exist and every declared kind has to meet the one before it. That is what would go
+    // wrong first when a framing stage is wired to the wrong side, and it costs no samples.
+    {
+        const QString longPath =
+            QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("pipelines/ccsds-bench.json"));
+        QString longError;
+        auto longSpec = nadir::JsonPipelineSpec::fromFile(longPath, &longError);
+        if (!longSpec) {
+            std::printf("cannot read %s: %s\n", qUtf8Printable(longPath), qUtf8Printable(longError));
+            return 1;
+        }
+        auto carried = nadir::sdk::Buffer::Kind::Iq;
+        int built = 0;
+        for (const auto& stage : longSpec->stages) {
+            const auto info = registry.stageInfo(stage.id);
+            if (info.id.isEmpty()) {
+                std::printf("chain %s: no stage named %s\n", qUtf8Printable(longSpec->id), qUtf8Printable(stage.id));
+                return 1;
+            }
+            if (!info.sink && info.accepts != carried) {
+                std::printf("chain %s: %s takes %s after a stage that produces %s\n", qUtf8Printable(longSpec->id),
+                            qUtf8Printable(stage.id), nadir::sdk::kindName(info.accepts),
+                            nadir::sdk::kindName(carried));
+                return 1;
+            }
+            carried = info.produces;
+            ++built;
+        }
+        std::printf("chain %s: %d stages, ends in %s\n", qUtf8Printable(longSpec->id), built,
+                    nadir::sdk::kindName(carried));
+    }
+
     // Reference: the same signal without the loops, sampling every fourth sample. If this is clean
     // and the chain is not, the fault is in the loops rather than in the transmitter.
     if (qEnvironmentVariableIsSet("NADIR_STAGE_DEBUG")) {

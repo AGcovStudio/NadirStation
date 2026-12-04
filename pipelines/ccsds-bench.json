@@ -1,0 +1,73 @@
+{
+  "id": "ccsds-bench",
+  "name": "CCSDS bench chain",
+  "note": "Test chain: from IQ all the way to whole frames -- matched filter, timing, carrier, differential decode, de-randomise, pack, cut on the CCSDS marker, check the CRC. No match, so a satellite never selects it; a recording is pushed through it with --pipeline ccsds-bench.",
+  "stages": [
+    {
+      "id": "agc.power",
+      "params": {
+        "target": 1.0
+      }
+    },
+    {
+      "id": "fir.rrc",
+      "params": {
+        "alpha": 0.35,
+        "span": 8,
+        "samplesPerSymbol": 4
+      }
+    },
+    {
+      "id": "timing.mm",
+      "params": {
+        "samplesPerSymbol": 4,
+        "loopBandwidth": 0.004
+      }
+    },
+    {
+      "id": "costas.bpsk",
+      "params": {
+        "loopBandwidth": 0.02
+      }
+    },
+    {
+      "id": "slicer.bits",
+      "params": {}
+    },
+    {
+      "id": "diff.decode.bits",
+      "params": {
+        "mode": "nrzm"
+      }
+    },
+    {
+      "id": "fec.randomize",
+      "params": {}
+    },
+    {
+      "id": "bits.pack",
+      "params": {
+        "msbFirst": true
+      }
+    },
+    {
+      "id": "frames.cadu",
+      "params": {
+        "frameBytes": 1024
+      }
+    },
+    {
+      "id": "crc.verify",
+      "params": {
+        "crc": "crc16",
+        "frameBytes": 1024
+      }
+    },
+    {
+      "id": "output.file",
+      "params": {
+        "extension": "cadu"
+      }
+    }
+  ]
+}

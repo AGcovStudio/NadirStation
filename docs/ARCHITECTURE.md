@@ -83,7 +83,8 @@ function.
 
 `plugins/dsp` is the "big DSP DLL": every stage a chain is built from, addressed by id. The stages
 are one file per part of a chain -- `stages/Filters.cpp`, `Timing.cpp`, `Carrier.cpp`, `Mapping.cpp`,
-`Fec.cpp`, `Demod.cpp` -- and `DspPlugin.cpp` only concatenates their registration tables. A new
+`Fec.cpp`, `Framing.cpp`, `Demod.cpp` -- and `DspPlugin.cpp` only concatenates their registration
+tables. A new
 stage is a class and one `push_back` in the file it belongs to.
 
 | Stage | What it is |
