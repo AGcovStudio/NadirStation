@@ -61,9 +61,9 @@ Use Qt 6 with the MinGW 64-bit kit and CMake 3.21 or later. [libiio](https://git
 
 ```bat
 rem Set QT_DIR, MINGW_DIR and LIBIIO_ROOT for your installation if needed.
-build_windows.bat
+scripts\build_windows.bat
 rem Requires Inno Setup.
-build_installer_2.2.0.bat
+scripts\build_installer_2.2.0.bat
 ```
 
 The build produces `build\NADIR_Station.exe` with the Qt runtime and `resources\`. The installer is written to `dist\`.
@@ -73,8 +73,8 @@ The build produces `build\NADIR_Station.exe` with the Qt runtime and `resources\
 ```sh
 sudo apt install build-essential cmake qt6-base-dev qt6-qpa-plugins libgl-dev pkg-config dpkg-dev
 sudo apt install libiio-dev librtlsdr0 libhackrf0  # optional receiver support
-./build_linux.sh
-./build_linux.sh --deb
+./scripts/build_linux.sh
+./scripts/build_linux.sh --deb
 ```
 
 The prebuilt DEB targets Ubuntu 24.04 amd64. The default data directory is `$XDG_DATA_HOME/NadirStationDATA`, or `~/.local/share/NadirStationDATA` when `XDG_DATA_HOME` is unset. RTL-SDR and HackRF load their libraries at runtime. For USB permissions, install the udev rules from the `rtl-sdr` and `hackrf` packages as applicable.
@@ -87,14 +87,49 @@ Use your own `EncryptionKeyMessage.bin` for encrypted GK-2A LRIT products. The W
 
 | Directory | Contents |
 |---|---|
-| `src/` | Application and decoders |
+| `app/` | The application: `ui/` (pages and widgets), `decoder/` (host, threads), `payload/` (link layers), `products/` (calibration, projections, images), `support/` (orbit, logging) |
+| `core/` | `nadir_core`: plugin registry, receiver bridge, interface text, IQ file helpers |
+| `dsp/` | `nadir_dsp`: the DSP primitives, Qt-free |
+| `sdk/` | The plugin contract: pipelines, inputs, stages, outputs, host services |
+| `plugins/` | `sdr/` inputs, `dsp/` the default stage module, `pipelines/` downlinks, `outputs/` file/text/IQ/xRIT writers |
+| `pipelines/` | Chains that are only wiring, as JSON |
+| `lang/` | Interface text, one JSON file per language |
 | `tools/` | Diagnostic tools, threshold tests and product processing scripts |
 | `resources/` | Maps, lookup tables, reference orbits, model and icons |
 | `third_party/` | SGP4, OpenJPEG, libjpeg-turbo and PublicDecompWT |
 
+## Plugins
+
+Inputs, downlinks, DSP stages and outputs are modules loaded at run time from `plugins/` beside the
+executable; a chain that is only a sequence of known stages is a JSON file in `pipelines/` instead
+of code. The application itself contains the receive loop, the queue and the windows. A missing
+plugin is reported in the log and the rest still runs.
+
+Shipped in this tree: 5 input plugins (6 entries), 10 downlinks, 30 DSP stages and 9 output stages. The stages cover
+the parts a chain is described in -- filters, timing (M&M and Gardner), carrier loops (BPSK and
+QPSK), mapping and differential decoding, frame sync, convolutional/Viterbi/BCJR, the CCSDS
+randomiser and Reed-Solomon. A chain can end in an
+output — `output.file`, `output.bits`, `output.text`, `output.jsonl`, `output.iq.wav`,
+`output.iq.cs16`, `output.xrit.file`, `output.xrit.image` — and `--pipeline <id>` runs a JSON chain
+whatever its match rules say, which is how `pipelines/iq-recorder.json` records a pass and
+`pipelines/lrit-frontend.json` dumps the demodulated bits.
+
+Documentation, by audience:
+
+| Document | For |
+|---|---|
+| [Plugin architecture](docs/ARCHITECTURE.md) | why the code is split the way it is, and where each downlink lives |
+| [Writing a plugin](docs/PLUGINS.md) | adding an SDR, a stage, a downlink or an output, with a worked receiver example |
+| [Working on the source](docs/DEVELOPMENT.md) | building, testing, conventions, debugging, where to put things |
+| [Measured decoding thresholds](docs/THRESHOLDS.md) | the Es/N₀ each service needs, and how it was measured |
+| [Interface languages](docs/LANGUAGES.md) | the language file format and the translation rules |
+
 ## Licence and attribution
 
 Copyright (C) 2026 AGcov (BI2QYN). The application is distributed under the [GNU Affero General Public License v3.0](LICENSE). See [Third-party notices](THIRD_PARTY_NOTICES.md) for the licences of bundled code and assets.
+
+The plugin architecture, the DSP stage split, the output modules and the interface language files
+were contributed by **6467** (2026).
 
 Satellite data belong to their operators. NADIR Station is intended for amateur reception and research. Consult official products, forecasts and alerts for safety and operational decisions.
 

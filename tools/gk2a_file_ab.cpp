@@ -2,9 +2,9 @@
 // path does (soft = -0.5 * Re, 65536-sample blocks). Optional extra AWGN, in dB below the
 // measured in-band SNR, to find the threshold on a real signal.
 // usage: gk2a_file <file.cs16> <rate> [extraNoiseEsN0dB(target, 99 = none)] [seed]
-#include "../src/gk2adecoder.h"
-#include "../src/gk2adatalink.h"
-#include "../src/dsp.h"
+#include "gk2adecoder.h"
+#include "gk2adatalink.h"
+#include "dsp.h"
 
 #include <cmath>
 #include <cstdio>

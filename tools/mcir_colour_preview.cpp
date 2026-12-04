@@ -16,8 +16,8 @@
 // Usage: NadirStation_MCIRColour <scene-dir> <out.png> <centerLat> <centerLon> <satLon>
 //                        [--satellite height-km] [--no-visible]
 
-#include "../src/imageproducts.h"
-#include "../src/mcircolour.h"
+#include "imageproducts.h"
+#include "mcircolour.h"
 
 #include <QCoreApplication>
 #include <QDir>

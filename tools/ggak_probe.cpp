@@ -9,10 +9,10 @@
 // scaling are exercised; --rate is then the fallback for a raw file that does not state its rate.
 // Both print the exact count of frames delivered (from the frame signal, not the twice-a-second
 // status line, which can miss the last frames of a short file).
-#include "../src/nadirstationdecoder.h"
-#include "../src/plutoreceiver.h"
-#include "../src/wavreceiver.h"
-#include "../src/ggak.h"
+#include "nadirstationdecoder.h"
+#include "plutoreceiver.h"
+#include "wavreceiver.h"
+#include "ggak.h"
 #include <QCoreApplication>
 #include <QEventLoop>
 #include <QFile>

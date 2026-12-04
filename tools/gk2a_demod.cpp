@@ -19,8 +19,8 @@
 // The recording format has to be stated because the baseband file gives no hint: --format says
 // how samples are stored and --rate says the sample rate the SDR was running at.
 
-#include "../src/dsp.h"
-#include "../src/gk2adecoder.h"
+#include "dsp.h"
+#include "gk2adecoder.h"
 
 #include <algorithm>
 #include <cmath>

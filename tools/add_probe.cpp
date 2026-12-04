@@ -7,7 +7,7 @@
 //
 // Usage: NadirStation_AddProbe <file.lrit> [more.lrit ...]
 
-#include "../src/lritadd.h"
+#include "lritadd.h"
 
 #include <QCoreApplication>
 #include <QDir>

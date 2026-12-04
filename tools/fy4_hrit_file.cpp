@@ -2,8 +2,8 @@
 // cs16 = interleaved int16 I/Q. --live: decoder may drop frames when busy (as with a receiver);
 // --drop: throw away one block of 262144 samples in 16 (a receiver overflow every 0.5 s at 8 MS/s).
 // default: the front end waits for the decoder, so every frame is tried.
-#include "../src/fy4hrit.h"
-#include "../src/fy4bhrit.h"
+#include "fy4hrit.h"
+#include "fy4bhrit.h"
 #include <memory>
 #include <QCoreApplication>
 #include <QDir>

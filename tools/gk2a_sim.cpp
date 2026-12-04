@@ -3,8 +3,8 @@
 // Built twice (orig / new decoder) so both see bit-identical input.
 //
 // usage: gk2a_sim <EsN0 dB> [cadus=200] [fs=512000] [seed=1] [cfoHz=1500] [block=65536] [ppm=0]
-#include "../src/gk2adecoder.cpp"   // pulls in the anonymous-namespace RS tables and outputFor()
-#include "../src/dsp.h"
+#include "gk2adecoder.cpp"   // pulls in the anonymous-namespace RS tables and outputFor()
+#include "dsp.h"
 
 #include <chrono>
 #include <cstdio>

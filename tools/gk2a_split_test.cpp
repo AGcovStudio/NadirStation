@@ -17,8 +17,8 @@
 //
 // Usage: NadirStation_GK2ASplit <file> --rate 2000000 --format int16 --symbols 200000 [--split-at 100000]
 
-#include "../src/dsp.h"
-#include "../src/gk2adecoder.h"
+#include "dsp.h"
+#include "gk2adecoder.h"
 
 #include <algorithm>
 #include <cmath>

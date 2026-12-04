@@ -21,8 +21,8 @@
 //
 // Usage: NadirStation_GK2ADatalink
 
-#include "../src/gk2adatalink.h"
-#include "../src/gk2adecoder.h"
+#include "gk2adatalink.h"
+#include "gk2adecoder.h"
 
 #include <cstdint>
 #include <cstdio>

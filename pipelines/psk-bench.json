@@ -1,0 +1,11 @@
+{
+  "id": "psk-bench",
+  "name": "BPSK bench chain",
+  "note": "Test chain: matched filter, AGC, Mueller & Muller timing, Costas carrier, hard slicer. No match, so a satellite never selects it; tests and experiments load it by name.",
+  "stages": [
+    { "id": "agc.power", "params": { "target": 1.0 } },
+    { "id": "timing.mm", "params": { "samplesPerSymbol": 4, "loopBandwidth": 0.004 } },
+    { "id": "costas.bpsk", "params": { "loopBandwidth": 0.02 } },
+    { "id": "slicer.bits", "params": {} }
+  ]
+}
