@@ -106,7 +106,7 @@ public:
             nrzmLastReliability_ = current;
         }
 
-        apply(receiver_.submit(bits, reliability, &soft, nadir::pipe::nowMs()));
+        apply(receiver_.submit(bits, reliability, &soft));
 
         const qint64 now = nadir::pipe::nowMs();
         host_->statistics(lock_, receiver_.goodFrames(), receiver_.badFrames(), demod_.lockMeasure(),

@@ -38,7 +38,6 @@
 #include "pipelinediag.h"
 #include "Gk2aLritCycle.h"
 #include "gk2alink.h"
-#include "SvissrLink.h"
 #include "SvissrReceiver.h"
 
 #include <nadir/sdk/IqMetaTypes.h>
@@ -180,16 +179,6 @@ private:
     std::atomic<bool> pipelineDirty_{true};
     QString forcedPipeline_;
 
-    // The S-VISSR link layer -- the scrambler, the marker and the frame cutter -- lives in
-    // app/payload/svissr. These two names are kept so the rest of this class reads as it did.
-    using DeframedFrame = nadirstation::svissr::DeframedFrame;
-    using SvissrFrameLocker = nadirstation::svissr::FrameLocker;
-
-
-    // One decoded scan line: the unit both the picture assembler and the products work on. It moved
-    // to the S-VISSR module with the frame format; the name stays so the rest of this class reads
-    // as it did.
-    using Line = nadirstation::svissr::Line;
 
     void resetDecoderState();
     void configurePsk();

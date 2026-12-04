@@ -719,7 +719,7 @@ emit decodeStats(lock_, static_cast<int>(s0.cadusWithSync),
             nrzmLastReliability_ = currentReliability;
         }
         if (!bits.empty())
-            applySvissrUpdate(svissr_.submit(bits, bitReliability, &softSymbols, QDateTime::currentMSecsSinceEpoch()));
+            applySvissrUpdate(svissr_.submit(bits, bitReliability, &softSymbols));
 
         const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
         if (lastDspLogMs_ == 0 || nowMs - lastDspLogMs_ >= 1000) {

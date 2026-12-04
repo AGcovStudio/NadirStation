@@ -69,7 +69,7 @@ public:
         link_.onCadu = [this](const nadirstation::gk2a::Cadu& frame) {
             if (!host_->exportFrames()) return;
             if (frame.bytes.size() != nadirstation::gk2a::kCaduBytes) return;
-            host_->archiveFrame(QStringLiteral("svissr_lrit.cadu"),
+            host_->archiveFrame(QStringLiteral("gk2a_lrit.cadu"),
                                 QByteArray(reinterpret_cast<const char*>(frame.bytes.data()),
                                            int(frame.bytes.size())));
         };

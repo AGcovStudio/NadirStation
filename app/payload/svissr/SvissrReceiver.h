@@ -79,7 +79,7 @@ public:
     // One block of recovered bits from the deframer's input. `soft` may be null: it only selects
     // the iterative re-decode of sectors whose filler is too dirty for the hard path.
     Update submit(const std::vector<std::uint8_t>& bits, const std::vector<std::uint8_t>& reliability,
-                  const std::vector<float>* soft, qint64 nowMs);
+                  const std::vector<float>* soft);
 
     // The reception ended. `finalPass` also closes the observation in progress.
     Update finish(bool finalPass);

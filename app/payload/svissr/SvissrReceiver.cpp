@@ -1480,7 +1480,7 @@ void Receiver::completeImage(bool finalPass) {
 
 Receiver::Update Receiver::submit(const std::vector<std::uint8_t>& bits,
                                   const std::vector<std::uint8_t>& reliability,
-                                  const std::vector<float>* soft, qint64 nowMs) {
+                                  const std::vector<float>* soft) {
     Update update;
     current_ = &update;
     processBitsWithDeframer(bits, reliability, frameLocker_[0], soft);
@@ -1514,6 +1514,9 @@ void Receiver::configure(const QString& outputRoot, const QString& spacecraft, c
 void Receiver::reset() {
     for (auto& locker : frameLocker_) locker.reset();
     recentLines_.clear();
+    // One disk plus the scan rows either side of it: the vector is appended to once per line, and
+    // reallocating 2291 times while the receiver is holding a lock is the one thing to avoid here.
+    recentLines_.reserve(SVISSR_SCAN_LINES + 32);
     sessionDir_.clear();
     sequenceLineNumber_ = 1;
     lastBuiltLine_ = 0;
