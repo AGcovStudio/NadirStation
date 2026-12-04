@@ -25,6 +25,7 @@ public:
         nadir::dspstages::addCarrier(entries_);
         nadir::dspstages::addMapping(entries_);
         nadir::dspstages::addFec(entries_);
+        nadir::dspstages::addFraming(entries_);
         nadir::dspstages::addDemodulators(entries_);
     }
 

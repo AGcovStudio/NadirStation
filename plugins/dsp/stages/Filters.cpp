@@ -318,6 +318,95 @@ private:
     std::vector<Complex> history_;
 };
 
+// ---------------------------------------------------------------------------------------------
+// Decimating low-pass: the stage that makes an arbitrary sample rate fit the rest of the chain.
+//
+// A receiver gives what it gives -- 2.4 MS/s from a Pluto, 1.5 MS/s from an old recording -- while
+// the timing loops and the matched filter want a fixed number of samples per symbol. Filtering down
+// and taking every n-th sample is how the two are reconciled, and the filter has to come first: the
+// content that would alias after decimation has to be gone before the samples are thrown away.
+//
+// The taps are a windowed sinc, normalised to unit DC gain. The cutoff defaults to 0.45 of the
+// output Nyquist, which leaves the roll-off of a PSK link intact and still suppresses what folds.
+class DecimatorStage final : public IDspStage {
+public:
+    QString id() const override { return QStringLiteral("fir.decimate"); }
+
+    bool configure(const QJsonObject& p) override {
+        factor_ = std::clamp(p.value(QStringLiteral("factor")).toInt(2), 2, 64);
+        const int tapsPerPhase = std::clamp(p.value(QStringLiteral("tapsPerPhase")).toInt(16), 4, 128);
+        // `cutoff` is a fraction of the *new* Nyquist, not of the input rate: after decimation by n
+        // the usable band is 1/2n of the input rate, and a filter described in that unit keeps its
+        // meaning when the factor changes. 0.9 leaves a PSK roll-off intact and still stops what
+        // would fold back into the band.
+        const double shape = std::clamp(p.value(QStringLiteral("cutoff")).toDouble(0.9), 0.05, 0.99);
+        const double fc = shape * 0.5 / double(factor_);
+        taps_ = makeTaps(fc, tapsPerPhase * factor_);
+        history_.assign(taps_.size(), Complex{});
+        phase_ = 0;
+        inCount_ = outCount_ = 0;
+        return !taps_.empty();
+    }
+
+    void reset() override {
+        std::fill(history_.begin(), history_.end(), Complex{});
+        phase_ = 0;
+        inCount_ = outCount_ = 0;
+    }
+
+    bool process(const Buffer& in, Buffer& out) override {
+        if (in.kind != Buffer::Kind::Iq) return false;
+        out.kind = Buffer::Kind::Iq;
+        if (in.iq.empty()) return true;
+        out.iq.reserve(in.iq.size() / static_cast<std::size_t>(factor_) + 1);
+        const std::size_t n = taps_.size();
+        for (const Complex& sample : in.iq) {
+            std::move(history_.begin() + 1, history_.end(), history_.begin());
+            history_.back() = sample;
+            ++inCount_;
+            if (phase_++ % factor_ != 0) continue;
+            Complex acc{};
+            for (std::size_t k = 0; k < n; ++k) acc += history_[n - 1 - k] * taps_[k];
+            out.iq.push_back(acc);
+        }
+        outCount_ += out.iq.size();
+        return true;
+    }
+
+    QJsonObject metrics() const override {
+        QJsonObject m;
+        m.insert(QStringLiteral("factor"), factor_);
+        m.insert(QStringLiteral("taps"), static_cast<int>(taps_.size()));
+        m.insert(QStringLiteral("in"), static_cast<qint64>(inCount_));
+        m.insert(QStringLiteral("out"), static_cast<qint64>(outCount_));
+        return m;
+    }
+
+private:
+    // Hann-windowed sinc, `length` taps, cutoff as a fraction of the sample rate.
+    static std::vector<float> makeTaps(double cutoff, int length) {
+        std::vector<float> taps(static_cast<std::size_t>(length));
+        const double mid = (length - 1) / 2.0;
+        double sum = 0.0;
+        for (int i = 0; i < length; ++i) {
+            const double t = (i - mid);
+            const double sinc = t == 0.0 ? 2.0 * cutoff : std::sin(2.0 * kPi * cutoff * t) / (kPi * t);
+            const double window = 0.5 - 0.5 * std::cos(2.0 * kPi * i / (length - 1));
+            taps[static_cast<std::size_t>(i)] = static_cast<float>(sinc * window);
+            sum += sinc * window;
+        }
+        for (auto& tap : taps) tap = static_cast<float>(tap / sum);
+        return taps;
+    }
+
+    int factor_ = 2;
+    int phase_ = 0;
+    std::vector<float> taps_;
+    std::vector<Complex> history_;
+    std::uint64_t inCount_ = 0;
+    std::uint64_t outCount_ = 0;
+};
+
 }  // namespace
 
 namespace nadir::dspstages {
@@ -340,6 +429,10 @@ void addFilters(std::vector<Entry>& entries) {
     entries.push_back({{QStringLiteral("fir.dcblock"), NADIR_TEXT("DC blocker"),
                         NADIR_TEXT("one-pole high-pass, removes the tuner's DC spike"), iq, iq, false},
                        [] { return static_cast<IDspStage*>(new DcBlockerStage); }});
+    entries.push_back({{QStringLiteral("fir.decimate"), NADIR_TEXT("Decimating low-pass"),
+                        NADIR_TEXT("windowed-sinc low-pass and integer decimation; cutoff is a fraction of the new Nyquist"),
+                        iq, iq, false},
+                       [] { return static_cast<IDspStage*>(new DecimatorStage); }});
     entries.push_back({{QStringLiteral("manchester.mf"), NADIR_TEXT("Manchester matched filter"),
                         NADIR_TEXT("half-symbol +1/-1 correlation, for PM/Manchester links"), iq, iq, false},
                        [] { return static_cast<IDspStage*>(new ManchesterFilter); }});

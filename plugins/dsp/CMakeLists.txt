@@ -11,6 +11,7 @@ set(NADIR_DSP_STAGES
     stages/Carrier.cpp
     stages/Demod.cpp
     stages/Fec.cpp
+    stages/Framing.cpp
     stages/Filters.cpp
     stages/Mapping.cpp
     stages/Timing.cpp)

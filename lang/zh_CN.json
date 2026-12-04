@@ -1518,6 +1518,16 @@
     "interleaved CCSDS code, corrects up to 16 bytes a codeword": "交织的 CCSDS 码，每个码字最多纠 16 字节",
     "BPSK 128 ksym/s, r=1/2 K=7, RS(255,223), ten-strip disk": "BPSK 128 ksym/s，r=1/2 K=7，RS(255,223)，十条带全盘",
     "BPSK 660 kbaud, NRZ-M, twelve sectors, 2291-line disk": "BPSK 660 kbaud，NRZ-M，十二扇区，2291 行全盘",
-    "FY-2G/H S-VISSR": "FY-2G/H S-VISSR"
+    "FY-2G/H S-VISSR": "FY-2G/H S-VISSR",
+    "Bits to octets": "比特打包为字节",
+    "Octets to bits": "字节拆分为比特",
+    "CADU framer": "CADU 切帧",
+    "CRC check": "CRC 校验",
+    "Decimating low-pass": "抽取低通",
+    "most significant bit first; a partial byte is carried, never padded": "高位在前；不足一字节的比特会带到下一块，而不是补零",
+    "expands each byte to eight bits, the inverse of bits.pack": "每个字节展开成 8 个比特，是 bits.pack 的逆过程",
+    "scans for the CCSDS marker and emits whole frames from it": "搜索 CCSDS 同步字，从同步字起输出完整帧",
+    "CRC-16/CCITT or CRC-32/MPEG-2 trailer, drops frames that fail": "CRC-16/CCITT 或 CRC-32/MPEG-2 校验尾，丢弃校验失败的帧",
+    "windowed-sinc low-pass and integer decimation; cutoff is a fraction of the new Nyquist": "加窗 sinc 低通加整数倍抽取；截止频率按新奈奎斯特的比例给出"
   }
 }

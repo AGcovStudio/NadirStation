@@ -30,6 +30,18 @@ set_tests_properties(dsp.json_chain_bpsk PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     LABELS "dsp")
 
+# The stages that turn bits into packets, and the decimator that makes a sample rate fit: where a
+# chain stops being a signal. The properties are the ones a chain relies on -- a partial byte is
+# carried, frames are cut from the marker wherever it falls, a frame that fails its CRC does not go
+# on -- rather than a golden output.
+add_executable(framing framing.cpp)
+target_link_libraries(framing PRIVATE nadir_core)
+add_dependencies(framing dsp_stages)
+add_test(NAME dsp.framing COMMAND framing)
+set_tests_properties(dsp.framing PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    LABELS "dsp")
+
 # The stages that turn a signal into bits, one at a time: what each of them exists to do, checked on
 # a signal the test builds. A stage that is declared but does not work is caught here rather than in
 # a chain three stages later.

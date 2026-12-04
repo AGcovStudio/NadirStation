@@ -1514,6 +1514,16 @@
     "● REC  %1 MB  %2:%3": "",
     "BPSK 128 ksym/s, r=1/2 K=7, RS(255,223), ten-strip disk": "BPSK 128 ksym/s, r=1/2 K=7, RS(255,223), ten-strip disk",
     "BPSK 660 kbaud, NRZ-M, twelve sectors, 2291-line disk": "BPSK 660 kbaud, NRZ-M, twelve sectors, 2291-line disk",
-    "FY-2G/H S-VISSR": "FY-2G/H S-VISSR"
+    "FY-2G/H S-VISSR": "FY-2G/H S-VISSR",
+    "Bits to octets": "Bits to octets",
+    "Octets to bits": "Octets to bits",
+    "CADU framer": "CADU framer",
+    "CRC check": "CRC check",
+    "Decimating low-pass": "Decimating low-pass",
+    "most significant bit first; a partial byte is carried, never padded": "most significant bit first; a partial byte is carried, never padded",
+    "expands each byte to eight bits, the inverse of bits.pack": "expands each byte to eight bits, the inverse of bits.pack",
+    "scans for the CCSDS marker and emits whole frames from it": "scans for the CCSDS marker and emits whole frames from it",
+    "CRC-16/CCITT or CRC-32/MPEG-2 trailer, drops frames that fail": "CRC-16/CCITT or CRC-32/MPEG-2 trailer, drops frames that fail",
+    "windowed-sinc low-pass and integer decimation; cutoff is a fraction of the new Nyquist": "windowed-sinc low-pass and integer decimation; cutoff is a fraction of the new Nyquist"
   }
 }

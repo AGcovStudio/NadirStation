@@ -106,8 +106,20 @@ stage is a class and one `push_back` in the file it belongs to.
 | `fec.randomize` | CCSDS additive randomiser; scrambles and descrambles alike |
 | `fec.rs.255.223` | the interleaved CCSDS Reed-Solomon code, the one the live receiver corrects with |
 | `conv.k7.enc`, `interleave.block`, `deinterleave.block` | transmitter side of the coding chain |
+| `bits.pack`, `bits.unpack` | octets and bits, either bit order; a partial byte is carried across blocks |
+| `frames.cadu` | scans for the CCSDS marker wherever it falls and emits whole frames from it |
+| `crc.verify` | CRC-16/CCITT or CRC-32/MPEG-2 trailer, drops the frames that fail |
+| `fir.decimate` | windowed-sinc low-pass plus integer decimation, so any input rate fits a fixed chain |
 
-Timing, carrier, mapping and FEC are checked one at a time in `tests/stages.cpp`: the Gardner loop
+The last four are where a chain stops being a signal. They exist as four stages and not one "decoder"
+because a chain that needs only two of them should not pay for the third, and because each one has a
+property worth testing on its own: `bits.pack` carries a partial byte into the next block instead of
+padding it (padding would shift every frame after the first block boundary by one bit), `frames.cadu`
+emits a frame only from its marker and only when it is whole, `crc.verify` decides what reaches a
+file, and `fir.decimate` filters before it throws samples away.
+
+Timing, carrier, mapping and FEC are checked one at a time in `tests/stages.cpp`, and the four
+framing stages in `tests/framing.cpp`: the Gardner loop
 has to recover a clock from a shaped signal delayed by 1.3 samples, the QPSK loop has to remove a 40
 degree offset, the randomiser has to be its own inverse, and Reed-Solomon has to repair a corrupted
 CADU. Each check asserts the property the stage exists for, not a golden sample.
@@ -280,7 +292,7 @@ Plugins land in `build/bin/plugins`, language files in `build/bin/lang`. `QT_QPA
 runs the interface and the tests on a machine with no display.
 
 Verified in this change on Windows 11 (MinGW 13.1, Qt 6.8.3) and Ubuntu 26.04 (WSL, Qt 6.10): host,
-19 command-line tools, 5 input plugins, one DSP module (25 stages), 10 pipeline plugins, 3 output
+19 command-line tools, 5 input plugins, one DSP module (30 stages), 10 pipeline plugins, 3 output
 modules (9 stages) and 12/12 tests.
 
 One Windows detail worth knowing: a class in `nadir_core` that a page connects a signal to must be

@@ -28,6 +28,7 @@ void addTiming(std::vector<Entry>& entries);
 void addCarrier(std::vector<Entry>& entries);
 void addMapping(std::vector<Entry>& entries);
 void addFec(std::vector<Entry>& entries);
+void addFraming(std::vector<Entry>& entries);
 void addDemodulators(std::vector<Entry>& entries);
 
 }  // namespace nadir::dspstages
