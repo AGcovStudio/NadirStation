@@ -2,6 +2,7 @@
 #include <nadir/core/I18n.h>
 #include "mainwindow.h"
 #include "datapaths.h"
+#include "receiveroptions.h"
 #include "snrtrend.h"
 #include "mainwindow_common.h"
 #include "decoderpage.h"
@@ -19,11 +20,6 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
 
     qRegisterMetaType<std::shared_ptr<std::vector<std::complex<float>>>>("FY2IQPtr");
     qRegisterMetaType<std::vector<float>>("FY2FloatVector");
-    receiver_ = std::make_unique<nadir::ReceiverBridge>(QStringLiteral("pluto"));
-    wavReceiver_ = std::make_unique<nadir::ReceiverBridge>(QStringLiteral("file"));
-    rtlReceiver_ = std::make_unique<nadir::ReceiverBridge>(QStringLiteral("rtlsdr"));
-    hackrfReceiver_ = std::make_unique<nadir::ReceiverBridge>(QStringLiteral("hackrf"));
-    satDumpReceiver_ = std::make_unique<nadir::ReceiverBridge>(QStringLiteral("satdump"));
     decoder_ = std::make_unique<NadirStationDecoder>();
     QSettings appSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
     outputRootPath_ = nadirstation::observationDataRoot(appSettings.value(QStringLiteral("paths/outputRoot")).toString());
@@ -114,7 +110,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(decoder_.get(), &NadirStationDecoder::gvarTelemetryUpdated, telemetryPage_, &TelemetryPage::updateGvarTelemetry, Qt::QueuedConnection);
     connect(systemPage_, &SystemMonitorPage::refreshStationRequested, this, &MainWindow::refreshSystemStatus);
     connect(rxBtn_, &QPushButton::clicked, this, [this] {
-        activeInput_ != InputSource::None ? stopRx() : startRx();
+        !activeSourceId_.isEmpty() ? stopRx() : startRx();
     });
     connect(decodeBtn_, &QPushButton::clicked, this, [this] {
         // DIAGNOSTIC: which branch, and what the decoder thought its state was.
@@ -126,38 +122,18 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         nadirstation::log::flush();
         alreadyOn ? stopDecode() : startDecode();
     });
-    connect(receiver_.get(), &nadir::ReceiverBridge::samplesReady, decoder_.get(), &NadirStationDecoder::processSamples, Qt::DirectConnection);
-    // IQ recording: the capture thread hands the block to the recorder's own writer thread and
-    // returns (a no-op unless a recording is running). Live receivers only -- a file is already a file.
-    const auto toRecorder = [rec = iqRecorder_](const std::shared_ptr<std::vector<std::complex<float>>>& s) { rec->push(s); };
-    connect(receiver_.get(), &nadir::ReceiverBridge::samplesReady, this, toRecorder, Qt::DirectConnection);
-    connect(rtlReceiver_.get(), &nadir::ReceiverBridge::samplesReady, this, toRecorder, Qt::DirectConnection);
-    connect(hackrfReceiver_.get(), &nadir::ReceiverBridge::samplesReady, this, toRecorder, Qt::DirectConnection);
-    connect(satDumpReceiver_.get(), &nadir::ReceiverBridge::samplesReady, this, toRecorder, Qt::DirectConnection);
+    // Whatever receiver the list selects. One bridge, rebuilt only when the selection changes
+    // while idle, so a plugin the host has never heard of is wired the same way.
+    applySourceSelection();
     connect(recordBtn_, &QPushButton::toggled, this, [this](bool armed) {
         if (!armed) {
             stopIqRecording();
-        } else if (rtlReceiver_->isRunning()) {
-            startIqRecording(rtlReceiver_->sampleRate(), rtlReceiver_->frequencyHz(), true);
-        } else if (hackrfReceiver_->isRunning()) {
-            startIqRecording(hackrfReceiver_->sampleRate(), hackrfReceiver_->frequencyHz(), false);
-        } else if (satDumpReceiver_->isRunning()) {
-            startIqRecording(satDumpReceiver_->sampleRate(), satDumpReceiver_->frequencyHz(), false);
-        } else if (receiver_->isRunning()) {
-            startIqRecording(receiver_->sampleRate(), receiver_->frequencyHz(), false);
+        } else if (receiver_ && receiver_->isRunning()) {
+            startIqRecording(receiver_->sampleRate(), receiver_->frequencyHz(),
+                             nadir::PluginRegistry::instance().receiverInfo(currentSourceId()).caps.nativeFormat);
         }
         refreshRecordButton();
     });
-    // Lost-sample reports from the receivers go to the log as well: the status bar shows one for a
-    // few seconds, and whether samples were lost is the first question when a pass decodes badly.
-    const auto logLoss = [this](const QString& text) {
-        if (!text.contains(nadir::tr_("samples lost"))) return;
-        nadirstation::log::write(nadir::tr_("RX sample loss: %1").arg(text));
-        if (decoderPage_) decoderPage_->noteReceiverLoss(text);
-    };
-    connect(receiver_.get(), &nadir::ReceiverBridge::statusMessage, this, logLoss);
-    connect(rtlReceiver_.get(), &nadir::ReceiverBridge::statusMessage, this, logLoss);
-    connect(hackrfReceiver_.get(), &nadir::ReceiverBridge::statusMessage, this, logLoss);
     recordTimer_ = new QTimer(this);
     recordTimer_->setInterval(1000);
     connect(recordTimer_, &QTimer::timeout, this, [this] {
@@ -172,122 +148,6 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     });
     recordTimer_->start();
     refreshRecordButton();
-    connect(receiver_.get(), &nadir::ReceiverBridge::metricsReady, this, &MainWindow::updateMetrics);
-    connect(decoder_.get(), &NadirStationDecoder::demodSnrMetricsReady, this,
-        [this](float rawSnr, float, float) {
-            if (!std::isfinite(rawSnr)) return;
-            // Smoothing, in the spirit of SatDump's moment estimator with its long average: a median
-            // of the last five reports (drops single jumps), then an exponential average with a 1 s
-            // time constant.
-            const qint64 now = QDateTime::currentMSecsSinceEpoch();
-            snrReports_.emplace_back(now, rawSnr);
-            while (snrReports_.size() > 1 && now - snrReports_.front().first > 5000) snrReports_.pop_front();
-            std::vector<float> last;
-            for (auto it = snrReports_.rbegin(); it != snrReports_.rend() && last.size() < 5; ++it) last.push_back(it->second);
-            std::nth_element(last.begin(), last.begin() + last.size() / 2, last.end());
-            const float median = last[last.size() / 2];
-            // While the demodulator acquires (AGC settling, carrier and clock loops pulling in) its first
-            // reports can read several dB high. For the first 3 s, and until five reports are in, the
-            // read-out follows the median directly (no memory to carry the spike forward) and the peak
-            // is not taken.
-            if (snrFirstMs_ == 0) snrFirstMs_ = now;
-            const bool settled = now - snrFirstMs_ >= 3000 && snrReports_.size() >= 5;
-            if (!settled || !std::isfinite(snrEma_) || snrEmaMs_ == 0) snrEma_ = median;
-            else snrEma_ += (1.0 - std::exp(-double(now - snrEmaMs_) / 1000.0)) * (median - snrEma_);
-            snrEmaMs_ = now;
-            const float snr = float(snrEma_);
-            double sum = 0.0; int n = 0;
-            for (const auto& [t, v] : snrReports_) if (now - t <= 1000) { sum += v; ++n; }
-            const float avg = n > 0 ? float(sum / n) : snr;
-            if (settled && (!std::isfinite(snrShownPeak_) || snr > snrShownPeak_)) snrShownPeak_ = snr;
-            const float peak = snrShownPeak_;
-            snr_->setText(QStringLiteral("%1 dB").arg(snr, 0, 'f', 1));
-            peakSnr_->setText(std::isfinite(peak) ? QStringLiteral("%1 dB").arg(peak, 0, 'f', 1) : QStringLiteral("—"));
-            avgSnr_->setText(QStringLiteral("%1 dB").arg(avg, 0, 'f', 1));
-            if (snrMeter_) {
-                snrMeter_->setValues(snr, peak, avg);
-                if (constellation_) constellation_->setTint(snrMeter_->zones().colour(snr));
-            }
-            lastSnrDb_ = snr;
-            if (settled && std::isfinite(snr) && (!std::isfinite(sessionPeakSnr_) || snr > sessionPeakSnr_)) sessionPeakSnr_ = snr;
-        }, Qt::QueuedConnection);
-    connect(receiver_.get(), &nadir::ReceiverBridge::metricsReady, this, [this](float, float, float, double sr) {
-        QMetaObject::invokeMethod(decoder_.get(), [this, sr] { decoder_->setSampleRate(sr); }, Qt::QueuedConnection);
-    });
-    connect(receiver_.get(), &nadir::ReceiverBridge::statusMessage, this, &MainWindow::updateStatus);
-    connect(receiver_.get(), &nadir::ReceiverBridge::deviceConnected, this, [this](bool yes) {
-        if (activeInput_ != InputSource::Pluto && activeInput_ != InputSource::PlutoUsb) return;
-        const QString plutoName = activeInput_ == InputSource::PlutoUsb ? nadir::tr_("Pluto USB") : nadir::tr_("Pluto");
-        setConnState(plutoName + (yes ? nadir::tr_(": connected") : nadir::tr_(": offline")),
-                     yes ? QStringLiteral("ok") : QStringLiteral("warn"));
-        if (!yes && !receiver_->isRunning()) finishRx(true);
-    });
-    connect(wavReceiver_.get(), &nadir::ReceiverBridge::samplesReady, decoder_.get(), &NadirStationDecoder::processSamples, Qt::DirectConnection);
-    connect(wavReceiver_.get(), &nadir::ReceiverBridge::metricsReady, this, &MainWindow::updateMetrics);
-    connect(wavReceiver_.get(), &nadir::ReceiverBridge::metricsReady, this, [this](float, float, float, double sr) {
-        QMetaObject::invokeMethod(decoder_.get(), [this, sr] { decoder_->setSampleRate(sr); }, Qt::QueuedConnection);
-    });
-    connect(wavReceiver_.get(), &nadir::ReceiverBridge::statusMessage, this, &MainWindow::updateStatus);
-    connect(wavReceiver_.get(), &nadir::ReceiverBridge::deviceConnected, this, [this](bool yes) {
-        if (activeInput_ == InputSource::File) {
-            setConnState(yes ? "WAV: playing" : "WAV: stopped", yes ? QStringLiteral("ok") : QStringLiteral("warn"));
-        }
-    });
-    connect(wavReceiver_.get(), &nadir::ReceiverBridge::finished, this, [this] {
-        if (activeInput_ == InputSource::File && !wavReceiver_->isRunning()) finishRx(true);
-    }, Qt::QueuedConnection);
-    connect(rtlReceiver_.get(), &nadir::ReceiverBridge::samplesReady, decoder_.get(), &NadirStationDecoder::processSamples, Qt::DirectConnection);
-    connect(rtlReceiver_.get(), &nadir::ReceiverBridge::metricsReady, this, &MainWindow::updateMetrics);
-    connect(rtlReceiver_.get(), &nadir::ReceiverBridge::metricsReady, this, [this](float, float, float, double sr) {
-        QMetaObject::invokeMethod(decoder_.get(), [this, sr] { decoder_->setSampleRate(sr); }, Qt::QueuedConnection);
-    });
-    connect(rtlReceiver_.get(), &nadir::ReceiverBridge::spectrumReady, this, [mailbox=displayMailbox_](const std::vector<float>& db, double sr) {
-        std::lock_guard lock(mailbox->mutex);
-        mailbox->spectrum=db;mailbox->sampleRate=sr;
-    }, Qt::DirectConnection);
-    connect(rtlReceiver_.get(), &nadir::ReceiverBridge::statusMessage, this, &MainWindow::updateStatus);
-    connect(rtlReceiver_.get(), &nadir::ReceiverBridge::deviceConnected, this, [this](bool yes) {
-        if (activeInput_ != InputSource::Rtl) return;
-        setConnState(yes ? "RTL-SDR: connected" : "RTL-SDR: offline", yes ? QStringLiteral("ok") : QStringLiteral("warn"));
-    });
-    connect(rtlReceiver_.get(), &nadir::ReceiverBridge::finished, this, [this] {
-        if (activeInput_ == InputSource::Rtl && !rtlReceiver_->isRunning()) finishRx(true);
-    }, Qt::QueuedConnection);
-    // HackRF One (issue #2): wired exactly like the RTL-SDR.
-    connect(hackrfReceiver_.get(), &nadir::ReceiverBridge::samplesReady, decoder_.get(), &NadirStationDecoder::processSamples, Qt::DirectConnection);
-    connect(hackrfReceiver_.get(), &nadir::ReceiverBridge::metricsReady, this, &MainWindow::updateMetrics);
-    connect(hackrfReceiver_.get(), &nadir::ReceiverBridge::metricsReady, this, [this](float, float, float, double sr) {
-        QMetaObject::invokeMethod(decoder_.get(), [this, sr] { decoder_->setSampleRate(sr); }, Qt::QueuedConnection);
-    });
-    connect(hackrfReceiver_.get(), &nadir::ReceiverBridge::spectrumReady, this, [mailbox=displayMailbox_](const std::vector<float>& db, double sr) {
-        std::lock_guard lock(mailbox->mutex);
-        mailbox->spectrum=db;mailbox->sampleRate=sr;
-    }, Qt::DirectConnection);
-    connect(hackrfReceiver_.get(), &nadir::ReceiverBridge::statusMessage, this, &MainWindow::updateStatus);
-    connect(hackrfReceiver_.get(), &nadir::ReceiverBridge::deviceConnected, this, [this](bool yes) {
-        if (activeInput_ != InputSource::HackRf) return;
-        setConnState(yes ? "HackRF: connected" : "HackRF: offline", yes ? QStringLiteral("ok") : QStringLiteral("warn"));
-    });
-    connect(hackrfReceiver_.get(), &nadir::ReceiverBridge::finished, this, [this] {
-        if (activeInput_ == InputSource::HackRf && !hackrfReceiver_->isRunning()) finishRx(true);
-    }, Qt::QueuedConnection);
-    connect(satDumpReceiver_.get(), &nadir::ReceiverBridge::samplesReady,
-            decoder_.get(), &NadirStationDecoder::processSamples, Qt::DirectConnection);
-    connect(satDumpReceiver_.get(), &nadir::ReceiverBridge::sampleRateChanged, decoder_.get(), [this](double rate) {
-        QMetaObject::invokeMethod(decoder_.get(), [this, rate] { decoder_->setSampleRate(rate); }, Qt::BlockingQueuedConnection);
-    }, Qt::DirectConnection);
-    connect(satDumpReceiver_.get(), &nadir::ReceiverBridge::sampleRateChanged, this, [this](double rate) {
-        updateMetrics(0.f, 0.f, 0.f, rate);
-    });
-    connect(satDumpReceiver_.get(), &nadir::ReceiverBridge::statusMessage, this, &MainWindow::updateStatus);
-    connect(satDumpReceiver_.get(), &nadir::ReceiverBridge::deviceConnected, this, [this](bool connected) {
-        if (activeInput_ != InputSource::SatDump) return;
-        setConnState(connected ? nadir::tr_("SatDump SDR: connected") : nadir::tr_("SatDump SDR: offline"),
-                     connected ? QStringLiteral("ok") : QStringLiteral("warn"));
-    });
-    connect(satDumpReceiver_.get(), &nadir::ReceiverBridge::finished, this, [this] {
-        if (activeInput_ == InputSource::SatDump && !satDumpReceiver_->isRunning()) finishRx(true);
-    }, Qt::QueuedConnection);
     connect(decoder_.get(), &NadirStationDecoder::statusMessage, this, &MainWindow::updateStatus);
     connect(decoder_.get(), &NadirStationDecoder::symbolConstellation, this, [mailbox=displayMailbox_](const std::shared_ptr<std::vector<std::complex<float>>>& s) {
         std::lock_guard lock(mailbox->mutex);
@@ -371,9 +231,6 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         std::lock_guard lock(mailbox->mutex);
         mailbox->spectrum=db;mailbox->sampleRate=sr;
     };
-    connect(receiver_.get(), &nadir::ReceiverBridge::spectrumReady, this, acceptSpectrum, Qt::DirectConnection);
-    connect(wavReceiver_.get(), &nadir::ReceiverBridge::spectrumReady, this, acceptSpectrum, Qt::DirectConnection);
-    connect(satDumpReceiver_.get(), &nadir::ReceiverBridge::spectrumReady, this, acceptSpectrum, Qt::DirectConnection);
     displayTimer_=new QTimer(this);
     displayTimer_->setTimerType(Qt::PreciseTimer);
     displayTimer_->setInterval(25);
@@ -402,24 +259,6 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         if (sessions_ && sessions_->currentItem() && index >= 0 && index < currentPaths_.size())
             sessions_->currentItem()->setData(Qt::UserRole + 1, currentPaths_.at(index));
         applyImageProcessing();
-    });
-    connect(wavBrowse_, &QPushButton::clicked, this, &MainWindow::browseWav);
-    connect(wavPath_, &QLineEdit::editingFinished, this, [this] { updateInputUi(); });
-    connect(inputSource_, &QComboBox::currentIndexChanged, this, [this](int index) {
-        if (activeInput_ != InputSource::None) {
-            if (index != static_cast<int>(activeInput_)) {
-                const QSignalBlocker block(inputSource_);
-                inputSource_->setCurrentIndex(static_cast<int>(activeInput_));
-            }
-            return;
-        }
-        applySatelliteSelection();
-        updateInputUi();
-    });
-    connect(wavSpeed_, &QComboBox::currentIndexChanged, this, [this](int) {
-        if (!wavRange_) return;
-        // Every playback mode, Max included, plays the full file; Range can still be narrowed by hand.
-        wavRange_->setCurrentIndex(0);
     });
     updateInputUi();
 
@@ -453,10 +292,6 @@ MainWindow::~MainWindow() {
     }
     stopRx();
     if (iqRecorder_) iqRecorder_->stop();
-    if (wavReceiver_) wavReceiver_->stop();
-    if (rtlReceiver_) rtlReceiver_->stop();
-    if (hackrfReceiver_) hackrfReceiver_->stop();
-    if (satDumpReceiver_) satDumpReceiver_->stop();
     if (decoderThread_) {
         QMetaObject::invokeMethod(decoder_.get(), [this] { decoder_->setEnabled(false); }, Qt::BlockingQueuedConnection);
         decoderThread_->quit();
@@ -615,11 +450,12 @@ void MainWindow::applySatelliteSelection() {
     // measured on 10-23: about 14 dB symbol SNR and no checksum errors, against bursts of errors
     // at 35 dB.
     if (gain_ && satelliteSelected_) {
-        const int source = inputSource_ ? inputSource_->currentIndex() : 0;
+        const QString source = currentSourceId();
         QSettings s(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
         const QVariant saved = s.value(QStringLiteral("rx/gainDb/%1/%2").arg(source).arg(satelliteId));
         if (saved.isValid()) gain_->setValue(saved.toDouble());
-        else if (satelliteId == 11 && (source == 0 || source == 4)) gain_->setValue(60.0);
+        else if (satelliteId == 11 && (source == QLatin1String("pluto") || source == QLatin1String("pluto-usb")))
+            gain_->setValue(60.0);
     }
     // The symbol rate belongs to the spacecraft, so it moves with the selection. The decoder's
     // PSK chain is the same object the constellation view is fed from, so retuning it here is what
@@ -650,9 +486,8 @@ void MainWindow::applySatelliteSelection() {
     }
     // The two services need different demodulator settings, so the control panel is biased
     // towards the right ones rather than left at whatever the previous spacecraft needed.
-    const bool rtlInput = inputSource_ && inputSource_->currentIndex() == static_cast<int>(InputSource::Rtl);
     // The RF bandwidth box belongs to the user: it starts on None and a satellite choice no longer moves it.
-    const auto setBandwidthPreset = [rtlInput](int hz) { (void)rtlInput; (void)hz; };
+    const auto setBandwidthPreset = [](int hz) { (void)hz; };
     if(satelliteId==12) {
         if(sampleRate_)sampleRate_->setCurrentText(nadir::tr_("6.000 MS/s"));
         setBandwidthPreset(5200000);
@@ -730,12 +565,8 @@ void MainWindow::applySatelliteSelection() {
 
     // The receiver and the service, nothing more: the link parameters are not something to show the operator.
     if (modeNote_ != nullptr) {
-        const int source = inputSource_ ? inputSource_->currentIndex() : 0;
-        const QString receiverName = source == 1 ? nadir::tr_("RTL-SDR")
-                                   : source == 2 ? nadir::tr_("File input")
-                                   : source == 3 ? nadir::tr_("HackRF One")
-                                   : source == 5 ? nadir::tr_("SatDump SDR Server")
-                                   : source == 4 ? nadir::tr_("PlutoSDR USB") : nadir::tr_("PlutoSDR");
+        // The receiver names itself; the service is the only thing this table still decides.
+        const QString receiverName = sourceLabel();
         const QString service = satelliteId == 16 ? nadir::tr_("MetOp AHRPT")
                               : satelliteId == 17 ? nadir::tr_("METEOR HRPT")
                               : satelliteId == 22 || satelliteId == 23 ? nadir::tr_("METEOR LRPT")
@@ -891,15 +722,16 @@ void MainWindow::setGlobeImage(const QString& name) {
 }
 
 void MainWindow::runWavFileForDiagnosis(const QString& path, bool autoSelectSatellite) {
-    if (!inputSource_ || !wavPath_ || !wavSpeed_ || !wavRange_) return;
+    if (inputSource_ == nullptr || receiverOptions_ == nullptr) return;
     diagnosticWavMode_ = true;
-    inputSource_->setCurrentIndex(2);
-    wavPath_->setText(path);
+    const int fileEntry = inputSource_->findData(QStringLiteral("file"));
+    if (fileEntry >= 0) inputSource_->setCurrentIndex(fileEntry);
+    receiverOptions_->setValue(QStringLiteral("path"), path);
     if (autoSelectSatellite) selectSatelliteForFile(path);
     // 4x playback processes the entire recording while keeping the normal
     // streaming DSP chain and its stateful block boundaries intact.
-    wavSpeed_->setCurrentIndex(1);
-    wavRange_->setCurrentIndex(0);
+    receiverOptions_->setValue(QStringLiteral("speed"), QStringLiteral("4x"));
+    receiverOptions_->setValue(QStringLiteral("fraction"), QStringLiteral("1"));
     updateInputUi();
     QTimer::singleShot(0, this, [this] { startRx(); });
 }
@@ -925,15 +757,14 @@ bool MainWindow::exportGgakPng(const QString& tab, const QString& path) {
 
 void MainWindow::refreshSystemStatus() {
     if (!systemPage_) return;
-    const bool receiving = satDumpReceiver_->isRunning() || (receiver_ && receiver_->isRunning()) || (wavReceiver_ && wavReceiver_->isRunning()) ||
-                           (rtlReceiver_ && rtlReceiver_->isRunning()) || (hackrfReceiver_ && hackrfReceiver_->isRunning());
+    const bool receiving = !activeSourceId_.isEmpty();
     const bool decoding = decoder_ && decoder_->enabled();
-    const int sourceIndex = inputSource_ ? inputSource_->currentIndex() : 0;
-    const QString source = sourceIndex == 2 ? nadir::tr_("WAV playback")
-                         : sourceIndex == 1 ? nadir::tr_("RTL-SDR · USB")
-                         : sourceIndex == 3 ? nadir::tr_("HackRF One · USB")
-                         : sourceIndex == 5 ? nadir::tr_("SatDump SDR Server")
-                         : sourceIndex == 4 ? nadir::tr_("PlutoSDR · USB") : nadir::tr_("PlutoSDR · IP");
+    const QString source = isFileSource() ? nadir::tr_("WAV playback")
+                         : currentSourceId() == QLatin1String("rtlsdr") ? nadir::tr_("RTL-SDR · USB")
+                         : currentSourceId() == QLatin1String("hackrf") ? nadir::tr_("HackRF One · USB")
+                         : currentSourceId() == QLatin1String("satdump") ? nadir::tr_("SatDump SDR Server")
+                         : currentSourceId() == QLatin1String("pluto-usb") ? nadir::tr_("PlutoSDR · USB")
+                                                                          : nadir::tr_("PlutoSDR · IP");
     QString state;
     if (receiving && decoding) state = nadir::tr_("RECEIVING · DECODING");
     else if (receiving) state = nadir::tr_("RECEIVING · IDLE DECODE");
@@ -964,7 +795,7 @@ bool MainWindow::requireSatellite(const QString& action) {
                : satelliteIdFromName(satelliteSelector_->currentText()));
     if (!(placeholder && chosenId == 0)) return true;
     nadirstation::log::write(nadir::tr_("GUI %1 refused: no satellite selected (input %2)")
-        .arg(action).arg(inputSource_ ? inputSource_->currentIndex() : -1));
+        .arg(action).arg(currentSourceId()));
     nadirstation::log::flush();
     QMessageBox::warning(this, nadir::tr_("Select a satellite"),
         QStringLiteral("Choose a satellite before starting: the downlink frequency, the symbol rate "
@@ -974,258 +805,273 @@ bool MainWindow::requireSatellite(const QString& action) {
     return false;
 }
 
-void MainWindow::startRx() {
-    if (activeInput_ != InputSource::None || !requireSatellite(nadir::tr_("startRx"))) return;
-    const bool dcBlocking = dcBlocking_->isChecked();
-    receiver_->setDcBlocking(dcBlocking);
-    rtlReceiver_->setDcBlocking(dcBlocking);
-    hackrfReceiver_->setDcBlocking(dcBlocking);
-    wavReceiver_->setDcBlocking(dcBlocking);
-    if (!receiver_->readyToStart()) {
-        statusBar()->showMessage(nadir::tr_("Pluto is still stopping. Try again when it disconnects."), 5000);
-        return;
-    }
-    updateInputUi();
-    if (inputSource_ && inputSource_->currentIndex() == 2) {
-        const QString path = wavPath_ ? wavPath_->text().trimmed() : QString();
-        if (path.isEmpty() || !QFileInfo::exists(path)) {
-            QMessageBox::warning(this, "File input", "Choose a valid baseband file first (WAV / cs16 / cs8 / cu8).");
-            return;
-        }
-        const double speed = (wavSpeed_->currentIndex() == 0) ? 1.0 :
-                             (wavSpeed_->currentIndex() == 1 ? 4.0 : 1.0e9);
-        const double fraction = (wavRange_->currentIndex() == 0) ? 1.0 :
-                                (wavRange_->currentIndex() == 1 ? 0.5 : 0.25);
-        wavReceiver_->stop();
-        wavReceiver_->setFilePath(path);
-        wavReceiver_->setPlaybackFactor(speed);
-        wavReceiver_->setFraction(fraction);
-        // A raw I/Q file carries no rate of its own unless a sidecar or its name says it; the
-        // Sample Rate box ("2.500 MS/s") is the fallback.
-        wavReceiver_->setRawFallbackRate(sampleRate_ ? sampleRateHz() : 0.0);
-        if (decoder_) decoder_->setIngressBackpressureEnabled(true);
+// The bridge for the selected receiver. Rebuilt only while idle: the driver is opened in start(),
+// so replacing the bridge never disturbs a running link.
+void MainWindow::ensureReceiver() {
+    const QString id = currentSourceId();
+    if (id.isEmpty()) return;
+    if (receiverOptions_) receiverOptions_->setReceiver(id);
+    if (receiver_ && receiver_->receiverId() == id) return;
+    receiver_ = std::make_unique<nadir::ReceiverBridge>(id);
+    wireReceiver();
+}
 
-        // IMPORTANT: parse the WAV header before the worker starts emitting IQ.
-        // The previous version started the worker first, then updated the decoder
-        // sample rate; a fast Max replay could deliver the first block while the
-        // decoder was still at its default 6 MS/s.
-        if (!wavReceiver_->prepare()) {
-            if (decoder_) decoder_->setIngressBackpressureEnabled(false);
-            return;
-        }
-        const double wavSr = wavReceiver_->sampleRate();
-        if (decoderThread_ && decoderThread_->isRunning()) {
-            QMetaObject::invokeMethod(decoder_.get(), [this, wavSr] {
-                decoder_->setSampleRate(wavSr);
-                nadirstation::log::write(nadir::tr_("WAV decoder sample rate armed before playback: %1").arg(wavSr, 0, 'f', 0));
-            }, Qt::BlockingQueuedConnection);
-        } else {
-            decoder_->setSampleRate(wavSr);
-        }
-        // Max-speed WAV uses the same bounded streaming transport as real-time playback.
-        // The persistent demodulator keeps the DSP state across blocks.
-        if (decoder_ && !decoder_->enabled()) {
-            const float alpha = rrcAlpha_ ? rrcAlpha_->currentText().toFloat() : 0.5f;
-            const float pll = pllBandwidth_ ? pllBandwidth_->currentText().toFloat() : 0.02f;
-            const bool saveFrames = QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"))
-                .value(QStringLiteral("record/decodedFrames"), false).toBool();
-            QMetaObject::invokeMethod(decoder_.get(), [this, alpha, pll, saveFrames] {
-                decoder_->setFrameExport(saveFrames);
-                decoder_->setDemodParameters(alpha, pll);
-                decoder_->setEnabled(true);
+QString MainWindow::currentSourceId() const {
+    return inputSource_ ? inputSource_->currentData().toString() : QString();
+}
+
+QString MainWindow::plutoAddress() const {
+    return plutoIp_.isEmpty() ? QStringLiteral(NADIRSTATION_DEFAULT_PLUTO_IP) : plutoIp_;
+}
+
+// One receiver's signals, connected where every page already listens. This is the whole coupling
+// between a driver and the interface: samples, metrics, spectrum, status, and the three events that
+// end or reconfigure a link.
+void MainWindow::wireReceiver() {
+    if (!receiver_) return;
+    auto* r = receiver_.get();
+    connect(r, &nadir::ReceiverBridge::samplesReady, decoder_.get(),
+            &NadirStationDecoder::processSamples, Qt::DirectConnection);
+    // IQ recording: the capture thread hands the block to the recorder's own writer thread and
+    // returns (a no-op unless a recording is running). A file needs no recording.
+    const auto toRecorder = [rec = iqRecorder_](const std::shared_ptr<std::vector<std::complex<float>>>& s) {
+        rec->push(s);
+    };
+    connect(r, &nadir::ReceiverBridge::samplesReady, this, toRecorder, Qt::DirectConnection);
+    connect(r, &nadir::ReceiverBridge::metricsReady, this, &MainWindow::updateMetrics);
+    connect(r, &nadir::ReceiverBridge::metricsReady, this, [this](float, float, float, double sr) {
+        QMetaObject::invokeMethod(decoder_.get(), [this, sr] { decoder_->setSampleRate(sr); }, Qt::QueuedConnection);
+    });
+    connect(r, &nadir::ReceiverBridge::spectrumReady, this,
+            [mailbox = displayMailbox_](const std::vector<float>& db, double sr) {
+                std::lock_guard lock(mailbox->mutex);
+                mailbox->spectrum = db;
+                mailbox->sampleRate = sr;
             },
-                                      Qt::BlockingQueuedConnection);
-            decodeBtn_->setText(nadir::tr_("Stop Decode"));
-        }
-        if (!wavReceiver_->start()) {
-            decoder_->setIngressBackpressureEnabled(false);
-            stopDecode();
-            return;
-        }
-        activeInput_ = InputSource::File;
-        rxBtn_->setText(nadir::tr_("Stop File Input"));
-        updateInputUi();
-        statusBar()->showMessage(nadir::tr_("File input running · %1 · %2 MS/s (%3)")
-            .arg(QString::fromLatin1(nadir::iqfile::formatName(static_cast<nadir::iqfile::Format>(wavReceiver_->fileFormat()))))
-            .arg(wavSr / 1e6, 0, 'f', 3).arg(wavReceiver_->rateSource()));
-        return;
-    }
-
-    if (inputSource_ && inputSource_->currentIndex() == 1 && (selectedSatelliteName_==nadir::tr_("GOES GVAR")||selectedSatelliteName_==nadir::tr_("GOES SD"))) {
-        statusBar()->showMessage(nadir::tr_("GOES GVAR needs wideband IQ of at least 2.75 MS/s (the RTL-SDR tops out at 2.4 MS/s); use a Pluto or file input."),10000);
-        return;
-    }
-    // GK-2A HRIT from an RTL-SDR is an experiment at 3.2 MS/s, the most it delivers: the signal is 4.5 MHz
-    // wide, so the roll-off is cut off (see processHritSamples). Any other rate cannot work.
-    const bool rtlHrit = inputSource_ && inputSource_->currentIndex() == 1 && selectedSatelliteName_==nadir::tr_("GK-2A HRIT");
-    if (rtlHrit && sampleRate_ && std::abs(sampleRateHz() - 3200000.0) > 1.0) {
-        statusBar()->showMessage(nadir::tr_("With an RTL-SDR, GK-2A HRIT can only be demodulated experimentally at 3.2 MS/s (the signal is 4.5 MHz wide, costing about 2–3 dB of sensitivity); select 3.200 MS/s, or use a Pluto / file input."),12000);
-        return;
-    }
-    if (inputSource_ && inputSource_->currentIndex() == 1) {
-        if (sampleRateHz() <= 0.0 ||
-            (sampleRateHz() > 2400000.0 && !(rtlHrit && sampleRateHz() == 3200000.0)))
-            sampleRate_->setCurrentText(nadir::tr_("2.400 MS/s"));
-        const double rtlRate = sampleRateHz();
-        if (decoder_) decoder_->setIngressBackpressureEnabled(true);
-        const QString sourceName = nadir::tr_("RTL-SDR USB device %1").arg(rtlDeviceIndex_->value());
-        if (decoderThread_ && decoderThread_->isRunning()) {
-            QMetaObject::invokeMethod(decoder_.get(), [this, rtlRate, sourceName] {
-                decoder_->setSampleRate(rtlRate);
-                decoder_->setSourceLabel(sourceName);
-            }, Qt::BlockingQueuedConnection);
-        } else {
-            decoder_->setSampleRate(rtlRate);
-            decoder_->setSourceLabel(sourceName);
-        }
-        // HRIT: tuner bandwidth 0 = automatic (follows the sample rate); the 1 MHz the box would give
-        // is far too narrow for a 4.5 MHz signal.
-        const double bw = rfBandwidthHz();   // None = 0 = automatic
-        if (std::abs(frequencyShiftHz()) >= 0.45 * rtlRate) {
-            if (decoder_) decoder_->setIngressBackpressureEnabled(false);
-            statusBar()->showMessage(nadir::tr_("The frequency shift must stay within ±%1 kHz at %2 MS/s.")
-                .arg(0.45 * rtlRate / 1e3, 0, 'f', 0).arg(rtlRate / 1e6, 0, 'f', 3), 10000);
-            return;
-        }
-        rtlReceiver_->setParameters(freq_->value() * 1e6, rtlRate, bw, gain_->value(),
-                                    static_cast<unsigned>(rtlDeviceIndex_->value()), rtlAutoBiasTee_->isChecked());
-        rtlReceiver_->setFrequencyShift(frequencyShiftHz());
-        rtlReceiver_->start();
-        activeInput_ = InputSource::Rtl;
-        if (recordBtn_ && recordBtn_->isChecked()) startIqRecording(rtlRate, freq_->value() * 1e6, true);
-        rxBtn_->setText(nadir::tr_("Stop RTL-SDR Receiving"));
-        updateInputUi();
-        return;
-    }
-
-    if (inputSource_ && inputSource_->currentIndex() == static_cast<int>(InputSource::HackRf)) {
-        // HackRF One (issue #2): 2-20 MS/s; the rates in the box from 2 MS/s up all work.
-        const double rate = sampleRateHz();
-        if (rate < 2000000.0 || rate > 20000000.0) {
-            statusBar()->showMessage(nadir::tr_("HackRF One runs at 2 to 20 MS/s: choose a rate in Sample Rate first."), 8000);
-            return;
-        }
-        const double shift = frequencyShiftHz();
-        if (std::abs(shift) >= 0.45 * rate) {
-            statusBar()->showMessage(nadir::tr_("The frequency shift must stay within ±%1 kHz at %2 MS/s.")
-                .arg(0.45 * rate / 1e3, 0, 'f', 0).arg(rate / 1e6, 0, 'f', 3), 10000);
-            return;
-        }
-        if (decoder_) decoder_->setIngressBackpressureEnabled(true);
-        const QString sourceName = nadir::tr_("HackRF One USB device %1").arg(hackrfDeviceIndex_->value());
-        if (decoderThread_ && decoderThread_->isRunning()) {
-            QMetaObject::invokeMethod(decoder_.get(), [this, rate, sourceName] {
-                decoder_->setSampleRate(rate);
-                decoder_->setSourceLabel(sourceName);
-            }, Qt::BlockingQueuedConnection);
-        } else {
-            decoder_->setSampleRate(rate);
-            decoder_->setSourceLabel(sourceName);
-        }
-        hackrfReceiver_->setParameters(freq_->value() * 1e6, rate, rfBandwidthHz(), gain_->value(),
-                                       static_cast<unsigned>(hackrfDeviceIndex_->value()), hackrfAntennaPower_->isChecked());
-        hackrfReceiver_->setGainStages(hackrfAmp_->isChecked(), hackrfLna_->currentData().toUInt(), hackrfVga_->currentData().toUInt());
-        hackrfReceiver_->setFrequencyShift(shift);
-        nadirstation::log::write(nadir::tr_("GUI startRx: HackRF starting; freq=%1 Hz, shift=%2 Hz, rate=%3 Hz, gain=%4")
-            .arg(freq_->value() * 1e6, 0, 'f', 0).arg(shift, 0, 'f', 0).arg(rate, 0, 'f', 0).arg(gain_->value(), 0, 'f', 1));
-        hackrfReceiver_->start();
-        activeInput_ = InputSource::HackRf;
-        if (recordBtn_ && recordBtn_->isChecked()) startIqRecording(rate, freq_->value() * 1e6, false);
-        rxBtn_->setText(nadir::tr_("Stop HackRF Receiving"));
-        updateInputUi();
-        return;
-    }
-
-    if (inputSource_ && inputSource_->currentIndex() == static_cast<int>(InputSource::SatDump)) {
-        const auto host = satDumpHost_->text().trimmed();
-        const double rate = sampleRateHz();
-        const double shift = frequencyShiftHz();
-        const double frequency = freq_->value() * 1e6;
-        if (host.isEmpty() || rate <= 0.0 || std::abs(shift) >= 0.45 * rate) {
-            statusBar()->showMessage(nadir::tr_("Check the SatDump server host, sample rate and frequency shift."), 8000);
-            return;
-        }
-        QSettings remote(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-        remote.setValue(QStringLiteral("satdump/host"), host);
-        remote.setValue(QStringLiteral("satdump/port"), satDumpPort_->value());
-        remote.setValue(QStringLiteral("satdump/device"), satDumpDevice_->value());
-        decoder_->setIngressBackpressureEnabled(true);
-        QMetaObject::invokeMethod(decoder_.get(), [this, rate] {
-            decoder_->setSampleRate(rate);
-            decoder_->setSourceLabel(nadir::tr_("SatDump SDR Server"));
-        }, Qt::BlockingQueuedConnection);
-        activeInput_ = InputSource::SatDump;
-        satDumpReceiver_->start(host, quint16(satDumpPort_->value()), satDumpDevice_->value(), rate,
-                                frequency, shift, dcBlocking);
-        if (recordBtn_ && recordBtn_->isChecked()) startIqRecording(rate, frequency, false);
-        rxBtn_->setText(nadir::tr_("Stop SatDump Receiving"));
-        updateInputUi();
-        return;
-    }
-
-    // Keep Pluto ingress bounded just like WAV playback. If DSP briefly falls
-    // behind, let the receiver thread wait for the decoder instead of allowing
-    // an ever-growing queue to turn live demodulation into delayed playback.
-    if (decoder_) decoder_->setIngressBackpressureEnabled(true);
-    const bool plutoUsb = inputSource_ && inputSource_->currentIndex() == static_cast<int>(InputSource::PlutoUsb);
-    QMetaObject::invokeMethod(decoder_.get(), [this, plutoUsb] {
-        decoder_->setSourceLabel(plutoUsb ? nadir::tr_("PlutoSDR USB") : nadir::tr_("PlutoSDR IP"));
+            Qt::DirectConnection);
+    // Lost-sample reports from the receiver go to the log as well: the status bar shows one for a
+    // few seconds, and whether samples were lost is the first question when a pass decodes badly.
+    const auto logLoss = [this](const QString& text) {
+        if (!text.contains(nadir::tr_("samples lost"))) return;
+        nadirstation::log::write(nadir::tr_("RX sample loss: %1").arg(text));
+        if (decoderPage_) decoderPage_->noteReceiverLoss(text);
+    };
+    connect(r, &nadir::ReceiverBridge::statusMessage, this, logLoss);
+    connect(r, &nadir::ReceiverBridge::statusMessage, this, &MainWindow::updateStatus);
+    connect(r, &nadir::ReceiverBridge::deviceConnected, this, [this](bool yes) {
+        if (activeSourceId_.isEmpty() || !receiver_ || activeSourceId_ != receiver_->receiverId()) return;
+        setConnState(sourceLabel() + (yes ? nadir::tr_(": connected") : nadir::tr_(": offline")),
+                     yes ? QStringLiteral("ok") : QStringLiteral("warn"));
+        if (!yes && !receiver_->isRunning()) finishRx(true);
+    });
+    connect(r, &nadir::ReceiverBridge::sampleRateChanged, decoder_.get(), [this](double rate) {
+        QMetaObject::invokeMethod(decoder_.get(), [this, rate] { decoder_->setSampleRate(rate); },
+                                  Qt::BlockingQueuedConnection);
+    }, Qt::DirectConnection);
+    connect(r, &nadir::ReceiverBridge::sampleRateChanged, this, [this](double rate) {
+        updateMetrics(0.f, 0.f, 0.f, rate);
+    });
+    connect(r, &nadir::ReceiverBridge::finished, this, [this] {
+        if (!activeSourceId_.isEmpty() && receiver_ && !receiver_->isRunning()) finishRx(true);
     }, Qt::QueuedConnection);
-    const double freqHz = freq_->value() * 1e6;
-    const double sr = sampleRateHz();
-    if (sr <= 0.0) {
-        if (decoder_) decoder_->setIngressBackpressureEnabled(false);
-        statusBar()->showMessage(nadir::tr_("Choose a sample rate in Sample Rate first."), 8000);
+}
+
+QString MainWindow::sourceLabel() const {
+    const auto info = nadir::PluginRegistry::instance().receiverInfo(currentSourceId());
+    if (info.id.isEmpty()) return nadir::tr_("Unknown");
+    QString name = nadir::tr(info.name);
+    // A reader of a product file needs to know which of several identical dongles this was; the
+    // plugin declared the index, so the name can say it without the host knowing the device.
+    if (receiverOptions_ && receiverOptions_->hasField(QStringLiteral("deviceIndex"))) {
+        const int index = receiverOptions_->value(QStringLiteral("deviceIndex")).toInt();
+        if (index > 0) name += QStringLiteral(" #%1").arg(index);
+    }
+    return name;
+}
+
+bool MainWindow::isFileSource() const {
+    return nadir::PluginRegistry::instance().receiverInfo(currentSourceId()).caps.file;
+}
+
+void MainWindow::applySourceSelection() {
+    if (receiverOptions_) receiverOptions_->setReceiver(currentSourceId());
+    ensureReceiver();
+    updateInputUi();
+}
+
+// The file input is the one source that is not a device open: its rate comes from the recording,
+// and the decoder has to be told that rate before the first block arrives.
+void MainWindow::startFileInput() {
+    const QString path = receiverOptions_ ? receiverOptions_->textValue(QStringLiteral("path")).trimmed() : QString();
+    if (path.isEmpty() || !QFileInfo::exists(path)) {
+        QMessageBox::warning(this, nadir::tr_("File input"),
+                             nadir::tr_("Choose a valid baseband file first (WAV / cs16 / cs8 / cu8)."));
         return;
     }
-    const double bw = rfBandwidthHz();   // None = 0 = automatic
-    receiver_->setIp(plutoIp_);
-    receiver_->setUsb(plutoUsb);
-    if (std::abs(frequencyShiftHz()) >= 0.45 * sr) {
+    if (decoder_) decoder_->setIngressBackpressureEnabled(true);
+    receiver_->setDcBlocking(dcBlocking_ && dcBlocking_->isChecked());
+    // A raw I/Q file carries no rate of its own unless a sidecar or its name says so; the Sample
+    // rate box is the fallback.
+    receiver_->setRawFallbackRate(sampleRateHz());
+    nadir::sdk::ReceiverRequest extras;
+    if (receiverOptions_) receiverOptions_->applyTo(extras);
+    receiver_->setExtras(extras.extras);
+
+    // Parse the header before the worker starts emitting: a fast replay can deliver the first
+    // block while the decoder is still at its default rate, and the carrier bank is built from the
+    // rate once.
+    if (!receiver_->prepare()) {
         if (decoder_) decoder_->setIngressBackpressureEnabled(false);
-        statusBar()->showMessage(nadir::tr_("The frequency shift must stay within ±%1 kHz at %2 MS/s.")
-            .arg(0.45 * sr / 1e3, 0, 'f', 0).arg(sr / 1e6, 0, 'f', 3), 10000);
         return;
     }
-    receiver_->setParameters(freqHz, sr, bw, gain_->value());
-    receiver_->setFrequencyShift(frequencyShiftHz());
-    // Blocking, and before the receiver starts. A queued call returns immediately, so the worker
-    // could deliver IQ at a rate the decoder had not yet been told -- and the carrier bank is built
-    // from that rate once and never rebuilt, which made a wrong value permanent: five demodulators
-    // configured for the wrong rate never lock, so nothing is ever committed, so nothing is ever
-    // rebuilt, and the status reads NOSYNC while the samples are perfectly good.
-    //
-    // The WAV path already did it this way, which is why the same decoder worked from a file.
+    const double fileRate = receiver_->sampleRate();
     if (decoderThread_ && decoderThread_->isRunning()) {
-        QMetaObject::invokeMethod(decoder_.get(), [this, sr] {
-            decoder_->setSampleRate(sr);
+        QMetaObject::invokeMethod(decoder_.get(), [this, fileRate] {
+            decoder_->setSampleRate(fileRate);
+            nadirstation::log::write(nadir::tr_("WAV decoder sample rate armed before playback: %1").arg(fileRate, 0, 'f', 0));
+        }, Qt::BlockingQueuedConnection);
+    } else if (decoder_) {
+        decoder_->setSampleRate(fileRate);
+    }
+    if (decoder_ && !decoder_->enabled()) {
+        const float alpha = rrcAlpha_ ? rrcAlpha_->currentText().toFloat() : 0.5f;
+        const float pll = pllBandwidth_ ? pllBandwidth_->currentText().toFloat() : 0.02f;
+        const bool saveFrames = QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"))
+            .value(QStringLiteral("record/decodedFrames"), false).toBool();
+        QMetaObject::invokeMethod(decoder_.get(), [this, alpha, pll, saveFrames] {
+            decoder_->setFrameExport(saveFrames);
+            decoder_->setDemodParameters(alpha, pll);
+            decoder_->setEnabled(true);
+        }, Qt::BlockingQueuedConnection);
+        decodeBtn_->setText(nadir::tr_("Stop Decode"));
+    }
+    if (!receiver_->start()) {
+        if (decoder_) decoder_->setIngressBackpressureEnabled(false);
+        stopDecode();
+        return;
+    }
+    activeSourceId_ = receiver_->receiverId();
+    rxBtn_->setText(nadir::tr_("Stop File Input"));
+    updateInputUi();
+    statusBar()->showMessage(nadir::tr_("File input running · %1 · %2 MS/s (%3)")
+        .arg(QString::fromLatin1(nadir::iqfile::formatName(static_cast<nadir::iqfile::Format>(receiver_->fileFormat()))))
+        .arg(fileRate / 1e6, 0, 'f', 3).arg(receiver_->rateSource()));
+}
+
+void MainWindow::startRx() {
+    if (!activeSourceId_.isEmpty() || !requireSatellite(nadir::tr_("startRx"))) return;
+    ensureReceiver();
+    const QString id = currentSourceId();
+    const auto info = nadir::PluginRegistry::instance().receiverInfo(id);
+    const auto caps = info.caps;
+    const QString name = nadir::tr(info.name);
+    if (id.isEmpty()) {
+        statusBar()->showMessage(nadir::tr_("No receiver plugin is loaded, so there is nothing to start. "
+                                            "Check Settings for a plugin that failed to load."), 10000);
+        return;
+    }
+    if (!receiver_ || !receiver_->available()) {
+        statusBar()->showMessage(nadir::tr_("%1 is not available: %2")
+                                     .arg(name, receiver_ ? receiver_->errorText() : nadir::tr_("plugin missing")), 12000);
+        return;
+    }
+    if (!receiver_->readyToStart()) {
+        statusBar()->showMessage(nadir::tr_("%1 is still stopping. Try again when it disconnects.").arg(name), 5000);
+        return;
+    }
+    if (caps.file) {
+        startFileInput();
+        return;
+    }
+
+    const int sat = satelliteSelector_ ? satelliteSelector_->currentData().toInt() : 0;
+    const double rate = sampleRateHz();
+    if (rate <= 0.0) {
+        statusBar()->showMessage(nadir::tr_("Choose a sample rate in Sample rate first."), 8000);
+        return;
+    }
+
+    // What this device says it can do, before anything is opened. These were a branch per device
+    // here; they are the receiver's own declaration now, so a new SDR inherits the checks.
+    if (caps.requiresAddress && receiverOptions_ && receiverOptions_->hasField(QStringLiteral("host")) &&
+        receiverOptions_->textValue(QStringLiteral("host")).isEmpty()) {
+        statusBar()->showMessage(nadir::tr_("%1 needs a server address.").arg(name), 8000);
+        return;
+    }
+    if (sat == 13 && rate < 2.75e6) {
+        statusBar()->showMessage(nadir::tr_("GOES GVAR needs wideband IQ of at least 2.75 MS/s; this is %1 MS/s.")
+                                     .arg(rate / 1e6, 0, 'f', 3), 10000);
+        return;
+    }
+    if (caps.maxSampleRate > 0.0 && rate > caps.maxSampleRate + 1.0) {
+        if (sat == 12) {
+            statusBar()->showMessage(nadir::tr_("With %1 (up to %2 MS/s), GK-2A HRIT can only be demodulated "
+                                                "experimentally at 3.2 MS/s: the signal is 4.5 MHz wide, which "
+                                                "costs about 2-3 dB of sensitivity. Select 3.200 MS/s, or use a "
+                                                "wider-band receiver or a file.")
+                                         .arg(name).arg(caps.maxSampleRate / 1e6, 0, 'f', 1), 14000);
+        } else {
+            statusBar()->showMessage(nadir::tr_("%1 tops out at %2 MS/s: choose a lower Sample rate.")
+                                         .arg(name).arg(caps.maxSampleRate / 1e6, 0, 'f', 2), 10000);
+        }
+        return;
+    }
+    const double shift = frequencyShiftHz();
+    if (std::abs(shift) >= 0.45 * rate) {
+        statusBar()->showMessage(nadir::tr_("The frequency shift must stay within ±%1 kHz at %2 MS/s.")
+                                     .arg(0.45 * rate / 1e3, 0, 'f', 0).arg(rate / 1e6, 0, 'f', 3), 10000);
+        return;
+    }
+
+    // Keep ingress bounded: if DSP falls behind, the receiver waits for the decoder instead of
+    // filling a queue that turns live demodulation into delayed playback.
+    if (decoder_) decoder_->setIngressBackpressureEnabled(true);
+    const QString label = sourceLabel();
+    if (decoderThread_ && decoderThread_->isRunning()) {
+        QMetaObject::invokeMethod(decoder_.get(), [this, rate, label] {
+            decoder_->setSampleRate(rate);
+            decoder_->setSourceLabel(label);
             nadirstation::log::write(QStringLiteral("Live decoder sample rate armed before the receiver "
-                                            "started: %1").arg(sr, 0, 'f', 0));
+                                                    "started: %1").arg(rate, 0, 'f', 0));
             nadirstation::log::flush();
         }, Qt::BlockingQueuedConnection);
     } else if (decoder_) {
-        decoder_->setSampleRate(sr);
+        decoder_->setSampleRate(rate);
+        decoder_->setSourceLabel(label);
     }
-    nadirstation::log::write(nadir::tr_("GUI startRx: receiver starting; freq=%1 Hz, shift=%5 Hz, rate=%2 Hz, bw=%3 Hz, gain=%4")
-        .arg(freqHz, 0, 'f', 0).arg(sr, 0, 'f', 0).arg(bw, 0, 'f', 0).arg(gain_->value(), 0, 'f', 1).arg(frequencyShiftHz(), 0, 'f', 0));
+
+    const double frequency = freq_->value() * 1e6;
+    receiver_->setDcBlocking(dcBlocking_ && dcBlocking_->isChecked());
+    receiver_->setParameters(frequency, rate, rfBandwidthHz(), gain_->value());
+    receiver_->setFrequencyShift(shift);
+    nadir::sdk::ReceiverRequest extras;
+    if (receiverOptions_) receiverOptions_->applyTo(extras);
+    receiver_->setExtras(extras.extras);
+    // The Pluto's address is a station setting (Settings page, not a panel row): the two entries
+    // that share the board still need it. A driver that declares an address field gets it through
+    // extras above, so this is the one receiver left with a setting outside the panel.
+    if (id == QStringLiteral("pluto") || id == QStringLiteral("pluto-usb")) receiver_->setIp(plutoAddress());
+    nadirstation::log::write(nadir::tr_("GUI startRx: %1 starting; freq=%2 Hz, shift=%3 Hz, rate=%4 Hz, gain=%5")
+        .arg(name).arg(frequency, 0, 'f', 0).arg(shift, 0, 'f', 0).arg(rate, 0, 'f', 0).arg(gain_->value(), 0, 'f', 1));
     nadirstation::log::flush();
     if (!receiver_->start()) {
-        decoder_->setIngressBackpressureEnabled(false);
+        if (decoder_) decoder_->setIngressBackpressureEnabled(false);
         return;
     }
-    activeInput_ = plutoUsb ? InputSource::PlutoUsb : InputSource::Pluto;
-    if (recordBtn_ && recordBtn_->isChecked()) startIqRecording(sr, freqHz, false);
+    activeSourceId_ = id;
+    if (recordBtn_ && recordBtn_->isChecked()) startIqRecording(rate, frequency, caps.nativeFormat);
     rxBtn_->setText(nadir::tr_("Stop Receiving"));
     updateInputUi();
 }
 
-void MainWindow::startIqRecording(double sampleRate, double centreHz, bool rtl) {
+void MainWindow::startIqRecording(double sampleRate, double centreHz, const QString& nativeFormat) {
     if (!iqRecorder_ || sampleRate <= 0.0) return;
     const QString dir = QDir(outputRootPath_).filePath(QStringLiteral("IQ_Recordings"));
     QString error;
     using Fmt = nadirstation::IqRecorder::Format;
     const QString choice = recordFormat_ ? recordFormat_->currentData().toString() : QStringLiteral("auto");
-    Fmt format = rtl ? Fmt::CU8 : Fmt::CS16;
+    // Auto keeps what the device delivers: 8-bit unsigned from an RTL-SDR, 16-bit from the rest.
+    Fmt format = nativeFormat == QLatin1String("cu8") ? Fmt::CU8 : Fmt::CS16;
     if (choice == QLatin1String("cs16")) format = Fmt::CS16;
     else if (choice == QLatin1String("cs8")) format = Fmt::CS8;
     else if (choice == QLatin1String("cu8")) format = Fmt::CU8;
@@ -1291,25 +1137,16 @@ void MainWindow::stopRx() {
 }
 
 void MainWindow::finishRx(bool inputFinished) {
-    const auto source = std::exchange(activeInput_, InputSource::None);
-    if (source == InputSource::None) return;
+    const QString source = std::exchange(activeSourceId_, QString());
+    if (source.isEmpty()) return;
     // Release backpressure before joining a worker blocked on the decoder's queue.
     if (decoder_) decoder_->setIngressBackpressureEnabled(false);
-    if (source == InputSource::File) wavReceiver_->stop();
-    if (source == InputSource::Rtl) rtlReceiver_->stop();
-    if (source == InputSource::HackRf) hackrfReceiver_->stop();
-    if (source == InputSource::SatDump) satDumpReceiver_->stop();
-    if (source == InputSource::Pluto || source == InputSource::PlutoUsb) receiver_->stop();
+    if (receiver_) receiver_->stop();
     stopIqRecording();
-    nadirstation::log::write(nadir::tr_("GUI stopRx: %1 receiver stopped")
-        .arg(source == InputSource::File ? nadir::tr_("WAV") :
-             source == InputSource::Rtl ? nadir::tr_("RTL-SDR") :
-             source == InputSource::HackRf ? nadir::tr_("HackRF") :
-             source == InputSource::SatDump ? nadir::tr_("SatDump SDR") :
-             source == InputSource::PlutoUsb ? nadir::tr_("Pluto USB") : nadir::tr_("Pluto")));
+    nadirstation::log::write(nadir::tr_("GUI stopRx: %1 receiver stopped").arg(sourceLabel()));
     nadirstation::log::flush();
 
-    const bool quitAfterDecode = source == InputSource::File && inputFinished && diagnosticWavMode_;
+    const bool quitAfterDecode = source == QStringLiteral("file") && inputFinished && diagnosticWavMode_;
     if (decoder_) {
         if (selectedSatelliteName_ == nadir::tr_("GK-2A HRIT")) hritShowOnFinalize_ = true;
         QMetaObject::invokeMethod(decoder_.get(), [this, quitAfterDecode] {
@@ -1326,8 +1163,6 @@ void MainWindow::finishRx(bool inputFinished) {
     rxBtn_->setText(nadir::tr_("Start Receiving"));
     markDecodeBadgeStopped(decodeState_);
     updateInputUi();
-    if (source == InputSource::File)
-        setConnState(inputFinished ? nadir::tr_("WAV: finished") : nadir::tr_("WAV: stopped"), QStringLiteral("idle"));
 }
 
 // The satellite a recording belongs to, from the centre frequency in its name (and for ELEKTRO-L,
@@ -1391,47 +1226,50 @@ QString MainWindow::selectSatelliteForFile(const QString& path) {
 }
 
 void MainWindow::browseWav() {
-    const QString path = QFileDialog::getOpenFileName(this, "Select baseband recording", wavPath_ ? wavPath_->text() : QString(),
-                                                      "Baseband (*.wav *.cs16 *.cs8 *.cu8 *.s16 *.s8 *.u8 *.c16 *.c8);;"
-                                                      "WAV (*.wav);;Raw I/Q int16 (*.cs16 *.s16 *.c16);;"
-                                                      "Raw I/Q int8 (*.cs8 *.s8 *.c8);;Raw I/Q uint8 (*.cu8 *.u8);;All files (*.*)");
-    if (!path.isEmpty()) {
-        wavPath_->setText(path);
-        QString note;
-        if (nadir::iqfile::isRawIq(path)) {
-            double hz = nadir::iqfile::rateFromSidecar(path);
-            QString from = QStringLiteral("sidecar .txt");
-            if (hz <= 0.0) { hz = nadir::iqfile::rateFromName(path); from = nadir::tr_("file name"); }
-            note = hz > 0.0 ? nadir::tr_(" · %1 · %2 MS/s from %3").arg(QString::fromLatin1(nadir::iqfile::formatName(nadir::iqfile::formatForPath(path))))
-                                  .arg(hz / 1e6, 0, 'f', 3).arg(from)
-                            : nadir::tr_(" · %1 · rate not stated, Sample Rate box will be used")
-                                  .arg(QString::fromLatin1(nadir::iqfile::formatName(nadir::iqfile::formatForPath(path))));
-        }
-        note += selectSatelliteForFile(path);
-        statusBar()->showMessage(nadir::tr_("File selected: %1%2").arg(path, note));
-        updateInputUi();
+    const QString path = QFileDialog::getOpenFileName(this, nadir::tr_("Select baseband recording"),
+                                                      receiverOptions_ ? receiverOptions_->textValue(QStringLiteral("path")) : QString(),
+                                                      nadir::tr_("Baseband (*.wav *.cs16 *.cs8 *.cu8 *.s16 *.s8 *.u8 *.c16 *.c8);;"
+                                                                 "WAV (*.wav);;Raw I/Q int16 (*.cs16 *.s16 *.c16);;"
+                                                                 "Raw I/Q int8 (*.cs8 *.s8 *.c8);;Raw I/Q uint8 (*.cu8 *.u8);;"
+                                                                 "All files (*.*)"));
+    if (path.isEmpty()) return;
+    if (receiverOptions_) receiverOptions_->setValue(QStringLiteral("path"), path);
+    onFilePathEdited(path);
+}
+
+// A recording was chosen, typed or dropped: say what it is, and pick the service its name implies.
+void MainWindow::onFilePathEdited(const QString& path) {
+    if (path.isEmpty()) return;
+    QString note;
+    if (nadir::iqfile::isRawIq(path)) {
+        double hz = nadir::iqfile::rateFromSidecar(path);
+        QString from = nadir::tr_("sidecar .txt");
+        if (hz <= 0.0) { hz = nadir::iqfile::rateFromName(path); from = nadir::tr_("file name"); }
+        note = hz > 0.0 ? nadir::tr_(" · %1 · %2 MS/s from %3")
+                              .arg(QString::fromLatin1(nadir::iqfile::formatName(nadir::iqfile::formatForPath(path))))
+                              .arg(hz / 1e6, 0, 'f', 3).arg(from)
+                        : nadir::tr_(" · %1 · rate not stated, Sample rate box will be used")
+                              .arg(QString::fromLatin1(nadir::iqfile::formatName(nadir::iqfile::formatForPath(path))));
     }
+    note += selectSatelliteForFile(path);
+    statusBar()->showMessage(nadir::tr_("File selected: %1%2").arg(path, note));
+    updateInputUi();
 }
 
 void MainWindow::updateInputUi() {
-    const bool wav = inputSource_ && inputSource_->currentIndex() == 2;
-    const bool rtl = inputSource_ && inputSource_->currentIndex() == 1;
-    const bool hackrf = inputSource_ && inputSource_->currentIndex() == static_cast<int>(InputSource::HackRf);
-    const bool remote = inputSource_ && inputSource_->currentIndex() == static_cast<int>(InputSource::SatDump);
-    const bool plutoUsbInput = inputSource_ && inputSource_->currentIndex() == static_cast<int>(InputSource::PlutoUsb);
-    const bool running = activeInput_ != InputSource::None;
+    const auto caps = nadir::PluginRegistry::instance().receiverInfo(currentSourceId()).caps;
+    const bool running = !activeSourceId_.isEmpty();
+    if (receiverOptions_) receiverOptions_->setRunning(running);
     if (inputSource_) inputSource_->setEnabled(!running);
-    if (wavPath_) wavPath_->setEnabled(wav && !running);
-    if (wavBrowse_) wavBrowse_->setEnabled(wav && !running);
-    if (wavSpeed_) wavSpeed_->setEnabled(wav);
-    if (wavRange_) wavRange_->setEnabled(wav);
-    if (freq_) freq_->setEnabled(!wav);
-    if (gain_) gain_->setEnabled(!wav && !hackrf && !remote);
-    if (dcBlocking_) dcBlocking_->setEnabled(!running);
-    // For a raw I/Q file the Sample Rate box is the fallback rate, so it stays usable.
-    const bool rawFile = wav && wavPath_ && nadir::iqfile::isRawIq(wavPath_->text().trimmed());
+
+    if (freq_) freq_->setEnabled(caps.live && !running);
+    if (gain_) gain_->setEnabled(caps.gain);
+    if (dcBlocking_) dcBlocking_->setEnabled(caps.dcBlocking && !running);
+    const bool rawFile = caps.file &&
+        nadir::iqfile::isRawIq(receiverOptions_ ? receiverOptions_->textValue(QStringLiteral("path")).trimmed()
+                                                : QString());
     if (sampleRate_) {
-        const bool rateEditable = !wav || (rawFile && !running);
+        const bool rateEditable = caps.adjustableSampleRate || (rawFile && !running);
         sampleRate_->setEnabled(rateEditable);
         if (sampleRateManual_) {
             sampleRateManual_->setVisible(sampleRate_->currentData().toInt() == -1);
@@ -1439,40 +1277,18 @@ void MainWindow::updateInputUi() {
         }
     }
     if (bandwidth_) {
-        const bool editable = !wav && !remote && !running;
+        const bool editable = caps.live && caps.adjustableSampleRate && !running;
         bandwidth_->setEnabled(editable);
         if (bandwidthManual_) {
             bandwidthManual_->setVisible(bandwidth_->currentData().toInt() == -1);
             bandwidthManual_->setEnabled(editable);
         }
     }
-    if (rtlOptions_) rtlOptions_->setVisible(rtl);
-    if (rtlDeviceIndex_) rtlDeviceIndex_->setEnabled(rtl && !running);
-    if (rtlAutoBiasTee_) rtlAutoBiasTee_->setEnabled(rtl && !running);
-    if (hackrfOptions_) hackrfOptions_->setVisible(hackrf);
-    if (satDumpOptions_) {
-        satDumpOptions_->setVisible(remote);
-        satDumpOptions_->setEnabled(remote && !running);
-    }
-    if (hackrfDeviceIndex_) hackrfDeviceIndex_->setEnabled(hackrf && !running);
-    if (hackrfAntennaPower_) hackrfAntennaPower_->setEnabled(hackrf && !running);
-    if (hackrfAmp_) hackrfAmp_->setEnabled(hackrf && !running);
-    if (hackrfLna_) hackrfLna_->setEnabled(hackrf && !running);
-    if (hackrfVga_) hackrfVga_->setEnabled(hackrf && !running);
-    if (freqShift_) freqShift_->setEnabled(!wav && !running);
-    if (recordBtn_) recordBtn_->setEnabled(!wav);
-    if (wav && !(wavReceiver_ && wavReceiver_->isRunning())) {
-        setConnState("WAV: ready", QStringLiteral("idle"));
-    } else if (rtl && !(rtlReceiver_ && rtlReceiver_->isRunning())) {
-        setConnState("RTL-SDR: ready", QStringLiteral("warn"));
-    } else if (hackrf && !(hackrfReceiver_ && hackrfReceiver_->isRunning())) {
-        setConnState("HackRF: ready", QStringLiteral("warn"));
-    } else if (plutoUsbInput && !(receiver_ && receiver_->isRunning())) {
-        setConnState("Pluto USB: ready", QStringLiteral("warn"));
-    } else if (remote && !satDumpReceiver_->isRunning()) {
-        setConnState(nadir::tr_("SatDump SDR: ready"), QStringLiteral("idle"));
-    } else if (!wav && !rtl && !hackrf && !remote && !(receiver_ && receiver_->isRunning())) {
-        setConnState(nadir::tr_("Pluto: offline (simulation)"), QStringLiteral("warn"));
+    if (freqShift_) freqShift_->setEnabled(caps.frequencyShift && !running);
+    if (recordBtn_) recordBtn_->setEnabled(caps.live);
+    if (!running) {
+        const QString name = nadir::tr(nadir::PluginRegistry::instance().receiverInfo(currentSourceId()).name);
+        setConnState(name + nadir::tr_(": ready"), caps.live ? QStringLiteral("warn") : QStringLiteral("idle"));
     }
 }
 
@@ -1529,12 +1345,7 @@ void MainWindow::updateMetrics(float snr, float peak, float avg, double sr) {
     // none of them could be read while receiving. A message that is up stays until its own timeout.
     const QString shown = statusBar()->currentMessage();
     if (!shown.isEmpty() && !shown.startsWith(QStringLiteral("RX "))) return;
-    const int sourceIndex = inputSource_ ? inputSource_->currentIndex() : 0;
-    const QString input = sourceIndex == 1 ? nadir::tr_("RTL-SDR USB")
-                        : sourceIndex == 2 ? nadir::tr_("WAV input")
-                        : sourceIndex == 3 ? nadir::tr_("HackRF One USB")
-                        : sourceIndex == 5 ? nadir::tr_("SatDump SDR")
-                        : sourceIndex == 4 ? nadir::tr_("Pluto USB") : nadir::tr_("Pluto IP");
+    const QString input = sourceLabel();
     statusBar()->showMessage(QString("RX %1 MS/s · %2")
         .arg(sr / 1e6, 0, 'f', 3).arg(input));
 }
@@ -1543,11 +1354,7 @@ void MainWindow::applySpectrumSettings() {
     const std::size_t points=static_cast<std::size_t>(fftSize_->currentText().toUInt());
     const auto window=static_cast<nadirstation::dsp::SpectrumWindow>(fftWindow_->currentIndex());
     spectrum_->setAverageCount(fftAvgNum_->currentText().toInt());
-    if(receiver_) receiver_->setSpectrumSettings(points,window);
-    if(wavReceiver_) wavReceiver_->setSpectrumSettings(points,window);
-    if(rtlReceiver_) rtlReceiver_->setSpectrumSettings(points,window);
-    if(hackrfReceiver_) hackrfReceiver_->setSpectrumSettings(points,window);
-    if(satDumpReceiver_) satDumpReceiver_->setSpectrumSettings(points,window);
+    if (receiver_) receiver_->setSpectrumSettings(points, window);
     statusBar()->showMessage(nadir::tr_("Spectrum: %1 points · %2 · AvgNum %3 (display only)")
         .arg(points).arg(fftWindow_->currentText()).arg(fftAvgNum_->currentText()),3500);
 }
@@ -1595,10 +1402,7 @@ void MainWindow::scheduleCaptureWindow(const QString& startTime, const QString& 
     connect(scheduledStart_, &QTimer::timeout, this, [this, stopAt] {
         nadirstation::log::write(nadir::tr_("scheduled Pluto capture starting"));
         if (decoder_ && !decoder_->enabled()) startDecode();
-        if ((receiver_ && !receiver_->isRunning()) &&
-            (!rtlReceiver_ || !rtlReceiver_->isRunning()) &&
-            (!hackrfReceiver_ || !hackrfReceiver_->isRunning()) &&
-            (!wavReceiver_ || !wavReceiver_->isRunning())) startRx();
+        if (activeSourceId_.isEmpty()) startRx();
         statusBar()->showMessage(nadir::tr_("Scheduled reception in progress; ends automatically at %1").arg(stopAt.toString(nadir::tr_("HH:mm"))));
     });
 
@@ -1606,9 +1410,7 @@ void MainWindow::scheduleCaptureWindow(const QString& startTime, const QString& 
     scheduledStop_->setSingleShot(true);
     connect(scheduledStop_, &QTimer::timeout, this, [this] {
         nadirstation::log::write(nadir::tr_("scheduled Pluto capture stopping and finalizing"));
-        if ((receiver_ && receiver_->isRunning()) || (rtlReceiver_ && rtlReceiver_->isRunning()) ||
-            (hackrfReceiver_ && hackrfReceiver_->isRunning()) ||
-            (wavReceiver_ && wavReceiver_->isRunning())) stopRx();
+        if (!activeSourceId_.isEmpty()) stopRx();
         statusBar()->showMessage(nadir::tr_("Scheduled reception finished; the image is saved and loaded, the current page is unchanged"), 12000);
     });
 
@@ -1699,7 +1501,7 @@ void MainWindow::runStopStress(const QString& wavPath, int cycles, const QString
     auto rng = std::make_shared<std::mt19937>(12345u);
     auto ms = [rng](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(*rng); };
     auto log = [](const QString& s) { nadirstation::log::write(nadir::tr_("STRESS ") + s); nadirstation::log::flush(); };
-    auto receiving = [this] { return activeInput_ != InputSource::None; };
+    auto receiving = [this] { return !activeSourceId_.isEmpty(); };
 
     auto next = std::make_shared<std::function<void()>>();
     *next = [this, st, rng, ms, log, receiving, next]() {
@@ -1712,14 +1514,18 @@ void MainWindow::runStopStress(const QString& wavPath, int cycles, const QString
         const int k = st->cycle++;
         const QString src = st->sources.at(k % st->sources.size());
         if (receiving()) rxBtn_->click();
+        const QString wanted = src == QStringLiteral("wav")   ? QStringLiteral("file")
+                             : src == QStringLiteral("rtl")   ? QStringLiteral("rtlsdr")
+                             : src == QStringLiteral("hackrf") ? QStringLiteral("hackrf")
+                                                              : QStringLiteral("pluto");
+        const int entry = inputSource_->findData(wanted);
+        if (entry >= 0) inputSource_->setCurrentIndex(entry);
         if (src == QStringLiteral("wav")) {
-            inputSource_->setCurrentIndex(2);
-            wavPath_->setText(st->wav);
-            wavSpeed_->setCurrentIndex(k % 3 == 2 ? 2 : k % 2);   // real-time, 4x, Max
-        } else if (src == QStringLiteral("rtl")) {
-            inputSource_->setCurrentIndex(1);
-        } else {
-            inputSource_->setCurrentIndex(0);
+            receiverOptions_->setValue(QStringLiteral("path"), st->wav);
+            // real-time, 4x, then Max
+            receiverOptions_->setValue(QStringLiteral("speed"),
+                                       k % 3 == 2 ? QStringLiteral("max")
+                                                  : k % 2 ? QStringLiteral("4x") : QStringLiteral("realtime"));
         }
         const int scenario = ms(0, 3);
         log(nadir::tr_("cycle %1/%2 source=%3 scenario=%4: start receiving")

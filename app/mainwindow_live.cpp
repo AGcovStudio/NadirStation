@@ -5,6 +5,9 @@
 #include "uikit.h"
 #include "snrtrend.h"
 #include "snrmeter.h"
+#include "receiveroptions.h"
+
+#include <nadir/core/PluginRegistry.h>
 #include <QDoubleValidator>
 #include <QFormLayout>
 #include <QLineEdit>
@@ -81,9 +84,15 @@ QWidget* MainWindow::makeControlPanel() {
     lay->addWidget(label(nadir::tr_("Signal source"), "SectionTitle"));
     auto* sourceBox = new QWidget;
     Form sourceForm(sourceBox);
+    // The list of receivers comes from the plugin registry, in the order the plugins declare; the
+    // rows under it are whatever the selected one says it needs. Nothing here names a device, which
+    // is what lets a new SDR be a new DLL -- and is why the panel keeps its shape when one is added.
     inputSource_ = new QComboBox;
-    inputSource_->addItems({"Pluto IP", "RTL-SDR", "File input (WAV / cs16 / cs8)", "HackRF One", "Pluto USB", "SatDump SDR Server"});
+    for (const auto& info : nadir::PluginRegistry::instance().receivers())
+        inputSource_->addItem(nadir::tr(info.name), info.id);
+    if (inputSource_->count() == 0) inputSource_->addItem(nadir::tr_("No receiver plugin loaded"));
     sourceForm.row(nadir::tr_("Input"), inputSource_);
+
     dcBlocking_ = new QCheckBox(nadir::tr_("DC blocking"));
     dcBlocking_->setChecked(QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"))
                                 .value(QStringLiteral("rx/dcBlocking"), false).toBool());
@@ -93,101 +102,15 @@ QWidget* MainWindow::makeControlPanel() {
     });
     sourceForm.row(QString(), dcBlocking_);
 
-    rtlOptions_ = new QWidget;
-    {
-        Form rtlForm(rtlOptions_);
-        rtlDeviceIndex_ = new QSpinBox;
-        rtlDeviceIndex_->setRange(0, 31);
-        rtlDeviceIndex_->setValue(0);
-        rtlDeviceIndex_->setToolTip(nadir::tr_("RTL-SDR index in the driver's device list, counting from 0."));
-        rtlForm.row(nadir::tr_("Device index"), rtlDeviceIndex_);
-        rtlAutoBiasTee_ = new QCheckBox(nadir::tr_("Bias-T power"));
-        rtlAutoBiasTee_->setChecked(false);
-        rtlForm.row(QString(), rtlAutoBiasTee_);
-    }
-    sourceForm.row(QString(), rtlOptions_);
-    rtlOptions_->hide();
-
-    hackrfOptions_ = new QWidget;
-    {
-        Form hackrfForm(hackrfOptions_);
-        hackrfDeviceIndex_ = new QSpinBox;
-        hackrfDeviceIndex_->setRange(0, 15);
-        hackrfDeviceIndex_->setValue(0);
-        hackrfDeviceIndex_->setToolTip(nadir::tr_("HackRF index in libhackrf's device list, counting from 0."));
-        hackrfForm.row(nadir::tr_("Device index"), hackrfDeviceIndex_);
-        hackrfAntennaPower_ = new QCheckBox(nadir::tr_("Antenna port power (3.3 V)"));
-        hackrfAntennaPower_->setChecked(false);
-        hackrfAntennaPower_->setToolTip(nadir::tr_("Powers an LNA through the antenna port. Leave off unless the LNA needs it."));
-        hackrfForm.row(QString(), hackrfAntennaPower_);
-        QSettings hardware(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-        hackrfAmp_ = new QCheckBox(nadir::tr_("RF amplifier"));
-        hackrfAmp_->setChecked(hardware.value(QStringLiteral("hackrf/amplifier"), false).toBool());
-        hackrfAmp_->setToolTip(nadir::tr_("Enables the HackRF front-end amplifier for reception."));
-        hackrfForm.row(QString(), hackrfAmp_);
-        connect(hackrfAmp_, &QCheckBox::toggled, this, [](bool enabled) {
-            QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"))
-                .setValue(QStringLiteral("hackrf/amplifier"), enabled);
-        });
-        const auto gainStage = [this, &hardware, &hackrfForm](const QString& label, const QString& key,
-                                                              int limit, int step, int fallback) {
-            auto* box = new QComboBox;
-            for (int value = 0; value <= limit; value += step)
-                box->addItem(QStringLiteral("%1 dB").arg(value), value);
-            const int saved = box->findData(hardware.value(key, fallback).toInt());
-            box->setCurrentIndex(saved >= 0 ? saved : box->findData(fallback));
-            connect(box, &QComboBox::currentIndexChanged, this, [box, key] {
-                QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation")).setValue(key, box->currentData());
-            });
-            hackrfForm.row(label, box);
-            return box;
-        };
-        hackrfLna_ = gainStage(nadir::tr_("LNA gain"), QStringLiteral("hackrf/lna"), 40, 8, 16);
-        hackrfVga_ = gainStage(nadir::tr_("VGA gain"), QStringLiteral("hackrf/vga"), 62, 2, 18);
-    }
-    sourceForm.row(QString(), hackrfOptions_);
-    hackrfOptions_->hide();
-
-    satDumpOptions_ = new QWidget;
-    Form remoteForm(satDumpOptions_);
-    QSettings remoteSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-    satDumpHost_ = new QLineEdit(remoteSettings.value(QStringLiteral("satdump/host"), QStringLiteral("127.0.0.1")).toString());
-    satDumpPort_ = new QSpinBox;
-    satDumpPort_->setRange(1, 65535);
-    satDumpPort_->setValue(remoteSettings.value(QStringLiteral("satdump/port"), 5656).toInt());
-    satDumpDevice_ = new QSpinBox;
-    satDumpDevice_->setRange(0, 255);
-    satDumpDevice_->setValue(remoteSettings.value(QStringLiteral("satdump/device"), 0).toInt());
-    remoteForm.row(nadir::tr_("Server host"), satDumpHost_);
-    remoteForm.row(nadir::tr_("Server port"), satDumpPort_);
-    remoteForm.row(nadir::tr_("SDR index"), satDumpDevice_);
-    satDumpDevice_->setToolTip(nadir::tr_("Index in the SDR list returned by the SatDump server, counting from 0."));
-    sourceForm.row(QString(), satDumpOptions_);
-    satDumpOptions_->hide();
-
-    auto* wavRow = new QWidget;
-    auto* wavLay = new QHBoxLayout(wavRow);
-    wavLay->setContentsMargins(0, 0, 0, 0);
-    wavLay->setSpacing(6);
-    wavPath_ = new QLineEdit;
-    wavPath_->setPlaceholderText(nadir::tr_("WAV, or raw I/Q .cs16 / .cs8 / .cu8…"));
-    wavPath_->setToolTip(nadir::tr_("WAV: 2-channel 16-bit PCM; the sample rate is read from the header.\n"
-        "Raw I/Q: .cs16 (int16), .cs8 (int8), .cu8 (uint8, rtl_sdr), I/Q interleaved. The sample rate is taken from, in order:\n"
-        "the rate field of a .txt with the same name -> a number with a unit in the file name (e.g. 2500000SPS, 2.5MSPS) -> the Sample rate below."));
-    wavBrowse_ = new QPushButton(QStringLiteral("…"));
-    wavBrowse_->setToolTip(nadir::tr_("Choose a recording"));
-    wavBrowse_->setFixedWidth(34);
-    wavLay->addWidget(wavPath_, 1);
-    wavLay->addWidget(wavBrowse_);
-    sourceForm.row(nadir::tr_("File"), wavRow);
-    wavSpeed_ = new QComboBox;
-    wavSpeed_->addItems({"Real-time", "4×", "Offline contiguous (Max)"});
-    wavSpeed_->setCurrentIndex(2);
-    sourceForm.row(nadir::tr_("Playback"), wavSpeed_);
-    wavRange_ = new QComboBox;
-    wavRange_->addItems({"Full file", "First 50%", "First 25%"});
-    wavRange_->setCurrentIndex(0);   // full file, also with Max
-    sourceForm.row(nadir::tr_("Range"), wavRange_);
+    // Directly into the panel's form, so the rows line up with the rest of the column.
+    receiverOptions_ = new ReceiverOptions(sourceForm.layout(), this);
+    connect(receiverOptions_, &ReceiverOptions::changed, this, [this] { updateInputUi(); });
+    connect(inputSource_, &QComboBox::currentIndexChanged, this, [this](int) {
+        // A different receiver is a different link: rebuild its rows, its bridge, and the controls
+        // that depend on what it can do.
+        applySourceSelection();
+        applySatelliteSelection();
+    });
     lay->addWidget(sourceBox);
 
     // ---- Tuning ----
@@ -229,7 +152,7 @@ QWidget* MainWindow::makeControlPanel() {
     gain_->setValue(35);
     gain_->setSuffix(" dB");
     gain_->setToolTip(nadir::tr_("Takes effect at once while receiving; remembered per satellite and input source.\n"
-                                     "The PlutoSDR's AD9361 tops out near 71 dB around 1.7 GHz: a higher value is limited to what the board accepts."));
+                                     "A device that tops out lower than this is limited to what it accepts."));
     tuneForm.row(nadir::tr_("Gain"), gain_);
     // Applied at once while the Pluto runs, and remembered per satellite and input source, so the
     // value tuned for one downlink comes back with it.
@@ -238,7 +161,8 @@ QWidget* MainWindow::makeControlPanel() {
         const int sat = satelliteSelector_ ? satelliteSelector_->currentData().toInt() : 0;
         if (sat > 0) {
             QSettings s(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-            s.setValue(QStringLiteral("rx/gainDb/%1/%2").arg(inputSource_ ? inputSource_->currentIndex() : 0).arg(sat), v);
+            s.setValue(QStringLiteral("rx/gainDb/%1/%2")
+                           .arg(currentSourceId().isEmpty() ? QStringLiteral("none") : currentSourceId()).arg(sat), v);
         }
     });
 
@@ -253,9 +177,8 @@ QWidget* MainWindow::makeControlPanel() {
     sampleRateManual_->setSingleStep(0.1);
     sampleRateManual_->setSuffix(nadir::tr_(" MS/s"));
     sampleRateManual_->setValue(2.5);
-    sampleRateManual_->setToolTip(nadir::tr_("Sample rate in MS/s. What the device accepts depends on the input: "
-                                                 "RTL-SDR up to 3.2, HackRF One 2 to 20, PlutoSDR up to 61.44 "
-                                                 "(lossless over the network up to about 12.5)."));
+    sampleRateManual_->setToolTip(nadir::tr_("Sample rate in MS/s. The receiver's own limit is in its plugin and "
+                                                 "is reported when a rate it cannot deliver is chosen."));
     sampleRateManual_->hide();
     auto* sampleRateRow = new QWidget;
     auto* sampleRateLay = new QHBoxLayout(sampleRateRow);

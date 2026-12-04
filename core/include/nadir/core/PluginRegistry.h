@@ -17,6 +17,7 @@
 #include <nadir/sdk/IPipeline.h>
 #include <nadir/sdk/IReceiver.h>
 
+#include <algorithm>
 #include <QHash>
 #include <QList>
 #include <QString>
@@ -41,7 +42,15 @@ public:
     bool loadFile(const QString& path, QString* error = nullptr);
 
     QList<sdk::PipelineInfo> pipelines() const { return pipelineInfo_; }
-    QList<sdk::ReceiverInfo> receivers() const { return receiverInfo_; }
+    QList<sdk::ReceiverInfo> receivers() const {
+        QList<sdk::ReceiverInfo> sorted = receiverInfo_;
+        std::sort(sorted.begin(), sorted.end(),
+                  [](const sdk::ReceiverInfo& a, const sdk::ReceiverInfo& b) { return a.order < b.order; });
+        return sorted;
+    }
+    // The settings a receiver declared, for the panel to draw. Empty for an unknown id.
+    QList<sdk::DeviceField> receiverFields(const QString& id) const { return receiverFields_.value(id); }
+    sdk::ReceiverInfo receiverInfo(const QString& id) const;
     QList<sdk::StageInfo> stages() const { return stageInfo_; }
     // The declared contract of one stage, or an empty record when no plugin provides it.
     sdk::StageInfo stageInfo(const QString& id) const { return stageDetails_.value(id); }
@@ -132,6 +141,7 @@ private:
     QHash<QString, StageHook> stageHooks_;
     QList<sdk::PipelineInfo> pipelineInfo_;
     QList<sdk::ReceiverInfo> receiverInfo_;
+    QHash<QString, QList<sdk::DeviceField>> receiverFields_;
     QList<sdk::StageInfo> stageInfo_;
     QHash<QString, sdk::StageInfo> stageDetails_;
 };

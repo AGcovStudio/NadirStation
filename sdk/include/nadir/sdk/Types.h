@@ -9,6 +9,8 @@
 
 #include <QString>
 #include <QStringList>
+#include <QVariant>
+#include <QVariantMap>
 #include <complex>
 #include <cstddef>
 #include <memory>
@@ -26,7 +28,7 @@ namespace nadir::sdk {
 // Bumped whenever a virtual interface in this directory changes in a way that breaks an existing
 // binary. The host refuses a plugin that reports a different number instead of calling through a
 // shifted vtable, which would crash somewhere unrelated several seconds later.
-inline constexpr int kAbiVersion = 3;
+inline constexpr int kAbiVersion = 4;
 
 // One block of baseband: interleaved I/Q as complex<float>, the unit every stage of the receive
 // chain works on. Shared because the capture thread, the ingress queue and the pipeline all hold
@@ -62,6 +64,11 @@ struct ReceiverRequest {
     bool rfAmplifier = false;
     int lnaGainDb = 0;
     int vgaGainDb = 0;
+    // Everything the receiver's own panel collects, under the keys the plugin declared in
+    // IReceiverPlugin::fields(). A plugin reads only its own keys, so a driver that needs a setting
+    // no other driver has never makes the host know what it means. The named fields above stay as
+    // the fallback for callers that do not render a panel (tools, command line).
+    QVariantMap extras;
 };
 
 // What a driver can do, so the receive panel can enable exactly the controls that apply.
@@ -72,7 +79,46 @@ struct ReceiverCaps {
     bool dcBlocking = true, frequencyShift = true;
     bool adjustableSampleRate = true;
     bool reportsSpectrum = false;
+    // Highest rate the device accepts, 0 = no limit this build knows about. The host uses it to
+    // refuse a service that needs more, with the device's own name in the message rather than a
+    // table of devices in the source.
+    double maxSampleRate = 0.0;
+    // The container the device delivers natively ("cu8", "cs16"), used by IQ recording when the
+    // format is set to Auto. Empty: the recording default.
+    QString nativeFormat;
+    // The device is reached at an address the operator types (a network server): the host refuses
+    // to start with the field empty rather than opening it and failing asynchronously.
+    bool requiresAddress = false;
     QString note;
+};
+
+// One setting a receiver wants in its panel. The plugin declares the field; the host draws it,
+// persists it and hands the value back in ReceiverRequest::extras. Declared rather than drawn by
+// the plugin so a driver stays a driver: no widget, no stylesheet, no translation of its own.
+enum class DeviceFieldType {
+    Integer,    // spin box, minimum..maximum step
+    Decimal,    // spin box with `decimals`
+    Boolean,    // check box
+    Text,       // line edit, `secret` masks it
+    Choice,     // combo box: options[i] is stored, optionLabels[i] is shown
+    FilePath,   // line edit with a browse button
+};
+
+struct DeviceField {
+    QString key;                     // the extras key; unique within one receiver
+    QString label;                   // shown left of the control; translate it like any other text
+    DeviceFieldType type = DeviceFieldType::Text;
+    QVariant defaultValue;
+    double minimum = 0.0;
+    double maximum = 100.0;
+    double step = 1.0;
+    int decimals = 0;
+    QString suffix;
+    QStringList options;             // Choice: values as text, in display order
+    QStringList optionLabels;        // Choice: shown text; empty means use `options`
+    QString note;                    // tool tip
+    bool secret = false;
+    bool visible = true;             // false: kept for compatibility, not shown
 };
 
 // The operator's selection, resolved from resources/satellites.json by the host and handed to the
@@ -101,7 +147,15 @@ struct SatelliteProfile {
     QString note;
 };
 
-struct ReceiverInfo { QString id, name, note; };
+struct ReceiverInfo {
+    QString id, name, note;
+    ReceiverCaps caps;
+    // Where the entry sits in the Input list. The receivers that shipped before the plugin split
+    // keep the positions the list had (0 Pluto, 1 RTL-SDR, 2 file, 3 HackRF, 4 Pluto USB, 5
+    // SatDump), and a new driver gets 100 unless it asks otherwise -- so a plugin added later
+    // appears after them instead of reordering the panel under the operator.
+    int order = 100;
+};
 struct PipelineInfo { QString id, name, note; };
 
 }  // namespace nadir::sdk

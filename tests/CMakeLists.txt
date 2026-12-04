@@ -42,6 +42,18 @@ set_tests_properties(dsp.framing PROPERTIES
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     LABELS "dsp")
 
+# The receive panel is built from the plugins' own declarations. This is the check that a new SDR
+# needs no host change: the list order, the rows and the values all have to follow the registry.
+add_executable(receiver_panel receiver_panel.cpp
+    "${PROJECT_SOURCE_DIR}/app/ui/receiveroptions.cpp")
+target_include_directories(receiver_panel PRIVATE ${NADIR_APP_INCLUDE_DIRS})
+target_link_libraries(receiver_panel PRIVATE nadir_core Qt6::Widgets)
+add_dependencies(receiver_panel sdr_pluto sdr_rtlsdr sdr_hackrf sdr_satdump sdr_file)
+add_test(NAME ui.receiver_panel COMMAND receiver_panel)
+set_tests_properties(ui.receiver_panel PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    LABELS "ui")
+
 # The stages that turn a signal into bits, one at a time: what each of them exists to do, checked on
 # a signal the test builds. A stage that is declared but does not work is caught here rather than in
 # a chain three stages later.

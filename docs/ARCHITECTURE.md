@@ -65,6 +65,51 @@ because writing that as "just wiring" would produce a worse copy of the same cod
 | `IPipeline` | a downlink (DLL or JSON) | `matches`, `configure(host, config)`, `start`, `process`, `flush`, `stop` |
 | `IHost` | the application | implemented by `NadirStationDecoder`; the only way out of a plugin |
 
+## The interface and the chain
+
+The window and the receive chain meet in one place, and it is deliberately small.
+
+```
+plugin registry ──► Input list ──► ReceiverOptions ──► ReceiverBridge ──► IReceiver (plugin)
+                        │                  │                  │
+                        │                  │                  └─ samples ─► ingress queue ─► decoder
+                        │                  └─ fields() → rows, stored under receiver/<id>/<key>
+                        └─ receivers() → entries, sorted by ReceiverInfo::order
+
+decoder ──► NadirStationDecoder signals ──► pages (spectrum, constellation, preview, event log)
+        └─► IPipeline (plugin or JSON) ──► products on disk
+```
+
+| From | To | How |
+|---|---|---|
+| plugin | Input list | `IReceiverPlugin::receivers()`: id, display name, `ReceiverCaps`, order |
+| plugin | panel rows | `fields()`: type, label, range, default; the host draws, stores and returns them in `ReceiverRequest::extras` |
+| panel | device | `ReceiverBridge`: one object, rebuilt only when the selection changes while idle |
+| device | decoder | samples callback → the ingress queue, then the decoder thread |
+| decoder | pages | signals; pages never call into the decoder except to configure it |
+| satellite | pipeline | `SessionConfig` from the selection; the plugin's `matches()` decides |
+
+Three properties follow from that and are worth keeping:
+
+**The host does not name a device.** `caps` (gain? network? file? highest rate? native format?)
+decides which controls are enabled, which checks run before `start()`, and how Auto records. A new
+SDR inherits all of it from what it declares — see `docs/PLUGINS.md` for the worked example.
+
+**The host does not own the device's bus.** `IReceiver` is opened in `start()` and destroyed in
+`stop()`; drivers manage their own threads and report through callbacks. The decoder's only
+assumption is that samples arrive in order and that the rate is known before the first block (which
+is why a file input reports its rate through `sampleRateChanged`, blocking, before playback).
+
+**A page subscribes; it is not called.** The four pages that show live state (processing, decoder,
+system, GGAK) subscribe to the decoder's signals and to one display mailbox for spectrum and
+constellation. Nothing repaints from a driver thread, and a slow page cannot slow the receiver: the
+mailbox keeps only the newest frame.
+
+What is deliberately *not* general: the satellite table (frequency, symbol rate, demodulator
+defaults) is still in the application. It describes the services this station was built for, it is
+reference data rather than a device, and moving it into plugins would mean a plugin per service
+before a second receiver for that service exists.
+
 `Buffer` carries one of four kinds between stages: `Iq` (complex samples), `Soft` (soft symbols or
 LLRs), `Bits` (one bit per byte) or `Bytes`. Each stage declares what it accepts and produces, and
 the chain runner checks the declared kinds before the first sample, so a mis-wired file names the
@@ -283,6 +328,9 @@ that path, so removing a plugin degrades to the previous behaviour rather than t
 
 ## Building
 
+Build instructions, the test list and the conventions are in `docs/DEVELOPMENT.md`; the plugin
+contract is in `docs/PLUGINS.md`. The short version:
+
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
@@ -293,8 +341,8 @@ Plugins land in `build/bin/plugins`, language files in `build/bin/lang`. `QT_QPA
 runs the interface and the tests on a machine with no display.
 
 Verified in this change on Windows 11 (MinGW 13.1, Qt 6.8.3) and Ubuntu 26.04 (WSL, Qt 6.10): host,
-19 command-line tools, 5 input plugins, one DSP module (30 stages), 10 pipeline plugins, 3 output
-modules (9 stages) and 12/12 tests.
+19 command-line tools, 5 input plugins (6 entries), one DSP module (30 stages), 10 pipeline plugins,
+3 output modules (9 stages) and 14/14 tests.
 
 One Windows detail worth knowing: a class in `nadir_core` that a page connects a signal to must be
 declared with `NADIR_CORE_API` (core/include/nadir/core/Export.h). Without it, taking the address of

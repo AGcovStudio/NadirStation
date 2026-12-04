@@ -63,6 +63,11 @@ public:
     virtual ~IReceiverPlugin() = default;
     virtual int abiVersion() const = 0;
     virtual QList<ReceiverInfo> receivers() const = 0;
+    // The settings this receiver wants in the panel, in the order they should appear. Empty is the
+    // normal answer for a device with nothing to configure. The host draws them, stores them under
+    // "receiver/<id>/<key>" and passes them back in ReceiverRequest::extras -- which is what lets a
+    // new SDR be a new DLL and nothing else.
+    virtual QList<DeviceField> fields(const QString& receiverId) const { Q_UNUSED(receiverId); return {}; }
     virtual IReceiver* createReceiver(const QString& id) = 0;
     virtual void destroyReceiver(IReceiver* receiver) = 0;
 };

@@ -31,6 +31,7 @@
 #include "iqrecorder.h"
 
 class QPlainTextEdit;
+class ReceiverOptions;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -81,6 +82,9 @@ private slots:
     void startDecode();
     void stopDecode();
     void browseWav();
+    // A path was typed, browsed or dropped into the file input: say what it is and preselect the
+    // service its name implies.
+    void onFilePathEdited(const QString& path);
     QString selectSatelliteForFile(const QString& path);
     void updateInputUi();
     void updateMetrics(float snr, float peak, float avg, double sr);
@@ -215,37 +219,26 @@ private:
     QComboBox* recordLimit_ = nullptr;    // stop after N minutes
     QElapsedTimer recordClock_;
     std::shared_ptr<nadirstation::IqRecorder> iqRecorder_ = std::make_shared<nadirstation::IqRecorder>();
-    void startIqRecording(double sampleRate, double centreHz, bool rtl);
-    // Values are the Input box indices.
-    enum class InputSource { None = -1, Pluto, Rtl, File, HackRf, PlutoUsb, SatDump };
-    InputSource activeInput_ = InputSource::None;
+    // `nativeFormat` is what the device delivers ("cu8", "cs16"), so Auto records losslessly.
+    void startIqRecording(double sampleRate, double centreHz, const QString& nativeFormat);
+    // Empty while idle; otherwise the plugin id of the receiver that is running. One string instead
+    // of an enum of five devices: a receiver the host has never heard of is a perfectly good value.
+    QString activeSourceId_;
     void finishRx(bool inputFinished);
     void stopIqRecording();
     void refreshRecordButton();
     QLabel* connLabel_ = nullptr;
+    // The list of receivers, and the rows the selected one declares. Everything below them --
+    // frequency, rate, gain, bandwidth -- is common to every receiver and stays in this class.
     QComboBox* inputSource_ = nullptr;
-    QWidget* rtlOptions_ = nullptr;
-    QSpinBox* rtlDeviceIndex_ = nullptr;
-    QCheckBox* rtlAutoBiasTee_ = nullptr;
-    QWidget* hackrfOptions_ = nullptr;
-    QSpinBox* hackrfDeviceIndex_ = nullptr;
-    QCheckBox* hackrfAntennaPower_ = nullptr;
-    QCheckBox* hackrfAmp_ = nullptr;
-    QComboBox* hackrfLna_ = nullptr;
-    QComboBox* hackrfVga_ = nullptr;
+    ReceiverOptions* receiverOptions_ = nullptr;
+    // The plugin id of the selection, and the same one once it is running (empty when idle).
+    QString currentSourceId() const;
     QCheckBox* dcBlocking_ = nullptr;
-    QWidget* satDumpOptions_ = nullptr;
-    QLineEdit* satDumpHost_ = nullptr;
-    QSpinBox* satDumpPort_ = nullptr;
-    QSpinBox* satDumpDevice_ = nullptr;
     QDoubleSpinBox* freqShift_ = nullptr;   // kHz, issue #4
     double frequencyShiftHz() const;
     double sampleRateHz() const;    // Sample Rate box in Hz (the typed value when Manual is chosen)
     double rfBandwidthHz() const;   // RF bandwidth box: 0 = None (automatic), otherwise Hz
-    QLineEdit* wavPath_ = nullptr;
-    QPushButton* wavBrowse_ = nullptr;
-    QComboBox* wavSpeed_ = nullptr;
-    QComboBox* wavRange_ = nullptr;
     QLabel* snr_ = nullptr;
     QLabel* peakSnr_ = nullptr;
     QLabel* avgSnr_ = nullptr;
@@ -341,13 +334,22 @@ private:
     QString plutoIp_;
     qint64 displayedLogSize_ = -1;
 
-    // One bridge per input. The driver behind each is a plugin loaded by id; the bridge keeps the
-    // signals and setters these pages already use.
-    std::unique_ptr<nadir::ReceiverBridge> receiver_;        // pluto
-    std::unique_ptr<nadir::ReceiverBridge> wavReceiver_;     // file
-    std::unique_ptr<nadir::ReceiverBridge> rtlReceiver_;     // rtlsdr
-    std::unique_ptr<nadir::ReceiverBridge> hackrfReceiver_;  // hackrf
-    std::unique_ptr<nadir::ReceiverBridge> satDumpReceiver_; // satdump
+    // One bridge, for whichever receiver the source panel has selected. It is recreated when the
+    // selection changes (never while running), so the driver behind it is always the plugin by id
+    // and the pages keep the signals they already subscribe to.
+    std::unique_ptr<nadir::ReceiverBridge> receiver_;
+    void ensureReceiver();
+    void wireReceiver();
+    // The file input is the one source whose start is not a device open: it reads a header first and
+    // arms the decoder with the rate it found.
+    void startFileInput();
+    // Selection changed or the panel restored: presets that depend on the device.
+    void applySourceSelection();
+    QString sourceLabel() const;
+    bool isFileSource() const;
+    // The address of the PlutoSDR, kept on the Settings page; the panel has no row for it and the
+    // driver entry decides the backend. One device's setting, not a rule for all of them.
+    QString plutoAddress() const;
     std::unique_ptr<NadirStationDecoder> decoder_;
     QThread* decoderThread_ = nullptr;
     struct DisplayMailbox {

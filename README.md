@@ -105,7 +105,7 @@ executable; a chain that is only a sequence of known stages is a JSON file in `p
 of code. The application itself contains the receive loop, the queue and the windows. A missing
 plugin is reported in the log and the rest still runs.
 
-Shipped in this tree: 5 inputs, 8 downlinks, 25 DSP stages and 9 output stages. The stages cover
+Shipped in this tree: 5 input plugins (6 entries), 10 downlinks, 30 DSP stages and 9 output stages. The stages cover
 the parts a chain is described in -- filters, timing (M&M and Gardner), carrier loops (BPSK and
 QPSK), mapping and differential decoding, frame sync, convolutional/Viterbi/BCJR, the CCSDS
 randomiser and Reed-Solomon. A chain can end in an
@@ -114,9 +114,15 @@ output — `output.file`, `output.bits`, `output.text`, `output.jsonl`, `output.
 whatever its match rules say, which is how `pipelines/iq-recorder.json` records a pass and
 `pipelines/lrit-frontend.json` dumps the demodulated bits.
 
-The interface, the porting status of each downlink and the recipe for moving one are in
-[Plugin architecture](docs/ARCHITECTURE.md), and the interface text is described in
-[Interface languages](docs/LANGUAGES.md).
+Documentation, by audience:
+
+| Document | For |
+|---|---|
+| [Plugin architecture](docs/ARCHITECTURE.md) | why the code is split the way it is, and where each downlink lives |
+| [Writing a plugin](docs/PLUGINS.md) | adding an SDR, a stage, a downlink or an output, with a worked receiver example |
+| [Working on the source](docs/DEVELOPMENT.md) | building, testing, conventions, debugging, where to put things |
+| [Measured decoding thresholds](docs/THRESHOLDS.md) | the Es/N₀ each service needs, and how it was measured |
+| [Interface languages](docs/LANGUAGES.md) | the language file format and the translation rules |
 
 ## Licence and attribution
 

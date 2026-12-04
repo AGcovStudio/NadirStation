@@ -42,6 +42,9 @@ public:
     void setIp(const QString& ip) { request_.address = ip; }
     void setUsb(bool usb) { request_.usb = usb; }
     void setDcBlocking(bool enabled) { request_.dcBlocking = enabled; }
+    // What the source panel collected, under the keys the selected plugin declared. The bridge does
+    // not interpret them; it only carries them to a driver that asked for them.
+    void setExtras(const QVariantMap& extras) { request_.extras = extras; }
     void setFrequencyShift(double hz) { request_.frequencyShiftHz = hz; }
     void setFilePath(const QString& path) { request_.filePath = path; }
     void setPlaybackFactor(double factor) { request_.playbackFactor = factor > 0.0 ? factor : 1.0; }

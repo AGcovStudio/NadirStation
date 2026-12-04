@@ -121,6 +121,7 @@ void PluginRegistry::addReceiverHooks(sdk::IReceiverPlugin* plugin, QPluginLoade
         }
         receiverHooks_.insert(info.id, ReceiverHook{plugin, info.id});
         receiverInfo_.append(info);
+        receiverFields_.insert(info.id, plugin->fields(info.id));
     }
 }
 
@@ -144,6 +145,12 @@ PluginRegistry::PipelineHandle PluginRegistry::createPipeline(const QString& id)
     auto* pipeline = hook->plugin->createPipeline(hook->id);
     if (!pipeline) return {};
     return PipelineHandle(hook->plugin, pipeline);
+}
+
+sdk::ReceiverInfo PluginRegistry::receiverInfo(const QString& id) const {
+    for (const auto& info : receiverInfo_)
+        if (info.id == id) return info;
+    return {};
 }
 
 PluginRegistry::ReceiverHandle PluginRegistry::createReceiver(const QString& id) const {

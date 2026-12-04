@@ -141,6 +141,7 @@ set(SOURCES
     app/mainwindow_add.cpp
     app/mainwindow_settings.cpp
     app/ui/fy4page.cpp app/ui/fy4page.h
+    app/ui/receiveroptions.cpp app/ui/receiveroptions.h
     app/ui/spectrumwidget.cpp
     app/ui/constellationwidget.cpp
     app/ui/imageview.cpp

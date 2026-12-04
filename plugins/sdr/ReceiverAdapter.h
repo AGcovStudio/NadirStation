@@ -25,8 +25,33 @@
 
 namespace nadir::sdr {
 
+// The values the panel collected, under the keys this plugin declared in fields(). They win over
+// the named request fields, which stay as the fallback for callers that do not render a panel --
+// a command-line replay, a tool, the recording tests. A driver therefore reads one place for each
+// of its own settings and the host never learns what they mean.
+inline QVariant extra(const nadir::sdk::ReceiverRequest& request, const char* key) {
+    const auto it = request.extras.constFind(QString::fromLatin1(key));
+    return it == request.extras.constEnd() ? QVariant() : *it;
+}
+
+inline bool extraBool(const nadir::sdk::ReceiverRequest& request, const char* key, bool fallback) {
+    const QVariant value = extra(request, key);
+    return value.isValid() ? value.toBool() : fallback;
+}
+
+inline int extraInt(const nadir::sdk::ReceiverRequest& request, const char* key, int fallback) {
+    const QVariant value = extra(request, key);
+    return value.isValid() ? value.toInt() : fallback;
+}
+
+inline QString extraText(const nadir::sdk::ReceiverRequest& request, const char* key,
+                         const QString& fallback) {
+    const QVariant value = extra(request, key);
+    return value.isValid() ? value.toString() : fallback;
+}
+
 inline void applySettings(PlutoReceiver& receiver, const nadir::sdk::ReceiverRequest& request) {
-    receiver.setUsb(request.usb);
+    receiver.setUsb(extraBool(request, "usb", request.usb));
     receiver.setDcBlocking(request.dcBlocking);
     receiver.setFrequencyShift(request.frequencyShiftHz);
     receiver.setParameters(request.frequencyHz, request.sampleRate, request.bandwidthHz, request.gainDb);
@@ -36,15 +61,21 @@ inline void applySettings(RtlSdrReceiver& receiver, const nadir::sdk::ReceiverRe
     receiver.setDcBlocking(request.dcBlocking);
     receiver.setFrequencyShift(request.frequencyShiftHz);
     receiver.setParameters(request.frequencyHz, request.sampleRate, request.bandwidthHz, request.gainDb,
-                           static_cast<unsigned>(request.deviceIndex), request.autoBiasTee);
+                           static_cast<unsigned>(extraInt(request, "deviceIndex", request.deviceIndex)),
+                           extraBool(request, "biasTee", request.autoBiasTee));
 }
 
 inline void applySettings(HackRfReceiver& receiver, const nadir::sdk::ReceiverRequest& request) {
     receiver.setDcBlocking(request.dcBlocking);
     receiver.setFrequencyShift(request.frequencyShiftHz);
     receiver.setParameters(request.frequencyHz, request.sampleRate, request.bandwidthHz, request.gainDb,
-                           static_cast<unsigned>(request.deviceIndex), request.antennaPower);
-    if (request.gainStagesSet) {
+                           static_cast<unsigned>(extraInt(request, "deviceIndex", request.deviceIndex)),
+                           extraBool(request, "antennaPower", request.antennaPower));
+    if (request.extras.contains(QStringLiteral("lna"))) {
+        receiver.setGainStages({extraBool(request, "amplifier", request.rfAmplifier),
+                                static_cast<unsigned>(extraInt(request, "lna", request.lnaGainDb)),
+                                static_cast<unsigned>(extraInt(request, "vga", request.vgaGainDb))});
+    } else if (request.gainStagesSet) {
         receiver.setGainStages({request.rfAmplifier, static_cast<unsigned>(request.lnaGainDb),
                                 static_cast<unsigned>(request.vgaGainDb)});
     }
@@ -56,14 +87,22 @@ inline void applySettings(SatDumpReceiver&, const nadir::sdk::ReceiverRequest&) 
 
 inline void applySettings(WavReceiver& receiver, const nadir::sdk::ReceiverRequest& request) {
     receiver.setDcBlocking(request.dcBlocking);
-    receiver.setFilePath(request.filePath);
-    receiver.setPlaybackFactor(request.playbackFactor);
-    receiver.setFraction(request.fraction);
+    receiver.setFilePath(extraText(request, "path", request.filePath));
+    // The panel offers names, not numbers; a caller that knows the factor sets it directly.
+    const QString speed = extraText(request, "speed", QString());
+    const double factor = speed == QLatin1String("realtime") ? 1.0
+                        : speed == QLatin1String("4x")       ? 4.0
+                        : speed == QLatin1String("max")      ? 1.0e9
+                                                             : request.playbackFactor;
+    receiver.setPlaybackFactor(factor);
+    const QString fraction = extraText(request, "fraction", QString());
+    receiver.setFraction(fraction.isEmpty() ? request.fraction : fraction.toDouble());
     receiver.setRawFallbackRate(request.rawFallbackRate);
 }
 
 inline bool startReceiver(PlutoReceiver& receiver, const nadir::sdk::ReceiverRequest& request) {
-    if (!request.address.isEmpty()) receiver.setIp(request.address);
+    const QString address = extraText(request, "address", request.address);
+    if (!address.isEmpty()) receiver.setIp(address);
     return receiver.start();
 }
 
@@ -77,9 +116,9 @@ inline bool startReceiver(HackRfReceiver& receiver, const nadir::sdk::ReceiverRe
 
 inline bool startReceiver(SatDumpReceiver& receiver, const nadir::sdk::ReceiverRequest& request) {
     SatDumpReceiver::Options options;
-    options.host = request.address;
-    options.port = request.port;
-    options.device = request.deviceIndex;
+    options.host = extraText(request, "host", request.address);
+    options.port = static_cast<quint16>(extraInt(request, "port", request.port));
+    options.device = extraInt(request, "device", request.deviceIndex);
     options.sampleRate = request.sampleRate;
     options.frequency = request.frequencyHz;
     options.shift = request.frequencyShiftHz;
@@ -111,7 +150,9 @@ inline quint64 droppedSamples(const SatDumpReceiver&) { return 0; }
 inline quint64 droppedSamples(const WavReceiver&) { return 0; }
 
 template <typename Receiver>
-class ReceiverAdapter final : public nadir::sdk::IReceiver {
+// Not final: one entry of the PlutoSDR plugin derives from it to force the USB backend, which is a
+// property of the list entry rather than a control on the panel.
+class ReceiverAdapter : public nadir::sdk::IReceiver {
 public:
     explicit ReceiverAdapter(nadir::sdk::ReceiverRequest request) : request_(std::move(request)) {}
     ~ReceiverAdapter() override { stop(); }

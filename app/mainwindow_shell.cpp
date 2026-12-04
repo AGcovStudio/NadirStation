@@ -6,6 +6,7 @@
 #include "passpage.h"
 #include "decoderpage.h"
 #include "runtime_logger.h"
+#include "receiveroptions.h"
 #include "uikit.h"
 #include <QCoreApplication>
 #include <QDateTime>
@@ -211,18 +212,12 @@ void MainWindow::refreshLinkStrip() {
     }
     if (linkFreq_ && freq_) linkFreq_->setText(nadir::tr_("%1 MHz").arg(freq_->value(), 0, 'f', 3));
     if (spectrum_ && freq_)
-        spectrum_->setCenterFrequency(inputSource_ && inputSource_->currentIndex() == 2 ? 0.0 : freq_->value() * 1e6);
+        spectrum_->setCenterFrequency(isFileSource() ? 0.0 : freq_->value() * 1e6);
 
-    const int source = inputSource_ ? inputSource_->currentIndex() : 0;
-    const bool pluto = receiver_ && receiver_->isRunning();
-    const bool rtl = (rtlReceiver_ && rtlReceiver_->isRunning()) || (hackrfReceiver_ && hackrfReceiver_->isRunning());
-    const bool file = wavReceiver_ && wavReceiver_->isRunning();
-    const bool receiving = pluto || rtl || file || satDumpReceiver_->isRunning();
+    const bool receiving = !activeSourceId_.isEmpty();
+    const bool file = isFileSource();
     if (linkInput_) {
-        const QString name = source == 1 ? nadir::tr_("RTL-SDR") : source == 2 ? nadir::tr_("File")
-                           : source == 3 ? nadir::tr_("HackRF") : source == 5 ? nadir::tr_("SatDump SDR")
-                           : source == 4 ? nadir::tr_("PlutoSDR USB") : nadir::tr_("PlutoSDR");
-        linkInput_->setText(name);
+        linkInput_->setText(sourceLabel());
         setTone(linkInput_, "tone", receiving ? QStringLiteral("ok") : QStringLiteral("idle"));
     }
     if (linkState_) {
@@ -331,11 +326,14 @@ void MainWindow::makeMenus() {
 
     QMenu* file = bar->addMenu(nadir::tr_("&File"));
     add(file, nadir::tr_("Open recording…"), QKeySequence::Open, [this] {
-        if (activeInput_ != InputSource::None) {
+        if (!activeSourceId_.isEmpty()) {
             statusBar()->showMessage(nadir::tr_("Stop receiving before opening a recording."), 5000);
             return;
         }
-        if (inputSource_) inputSource_->setCurrentIndex(2);
+        if (inputSource_) {
+            const int entry = inputSource_->findData(QStringLiteral("file"));
+            if (entry >= 0) inputSource_->setCurrentIndex(entry);
+        }
         switchPage(0);
         browseWav();
     });
@@ -483,12 +481,22 @@ void MainWindow::restoreUiState() {
     const QByteArray geometry = s.value(QStringLiteral("geometry")).toByteArray();
     if (!geometry.isEmpty()) restoreGeometry(geometry);
     if (inputSource_) {
-        const int src = s.value(QStringLiteral("inputSource"), 0).toInt();
-        if (src >= 0 && src < inputSource_->count()) inputSource_->setCurrentIndex(src);
+        // The id is what is stored now; the old index is still read so an upgrade keeps the
+        // receiver the operator last used.
+        static const char* kLegacy[] = {"pluto", "rtlsdr", "file", "hackrf", "pluto-usb", "satdump"};
+        QString wanted = s.value(QStringLiteral("receiverId")).toString();
+        if (wanted.isEmpty()) {
+            const int legacy = s.value(QStringLiteral("inputSource"), 0).toInt();
+            if (legacy >= 0 && legacy < 6) wanted = QString::fromLatin1(kLegacy[legacy]);
+        }
+        const int entry = inputSource_->findData(wanted);
+        if (entry >= 0) inputSource_->setCurrentIndex(entry);
     }
-    if (wavPath_) {
+    if (receiverOptions_) {
         const QString path = s.value(QStringLiteral("filePath")).toString();
-        if (!path.isEmpty() && QFileInfo::exists(path)) wavPath_->setText(path);
+        if (!path.isEmpty() && QFileInfo::exists(path) &&
+            receiverOptions_->receiverId() == QLatin1String("file"))
+            receiverOptions_->setValue(QStringLiteral("path"), path);
     }
     if (satelliteSelector_) {
         const int sat = s.value(QStringLiteral("satellite"), 0).toInt();
@@ -505,8 +513,10 @@ void MainWindow::closeEvent(QCloseEvent* event) {
     QSettings s(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
     s.beginGroup(QStringLiteral("ui2"));
     s.setValue(QStringLiteral("geometry"), saveGeometry());
-    if (inputSource_) s.setValue(QStringLiteral("inputSource"), inputSource_->currentIndex());
-    if (wavPath_) s.setValue(QStringLiteral("filePath"), wavPath_->text().trimmed());
+    if (inputSource_) {
+        s.setValue(QStringLiteral("receiverId"), currentSourceId());
+        s.setValue(QStringLiteral("inputSource"), inputSource_->currentIndex());
+    }
     if (satelliteSelector_) s.setValue(QStringLiteral("satellite"), satelliteSelector_->currentData().toInt());
     if (stack_) s.setValue(QStringLiteral("page"), stack_->currentIndex());
     s.endGroup();
