@@ -65,7 +65,8 @@ private:
     static nadir::sdk::ReceiverCaps caps() {
         nadir::sdk::ReceiverCaps c;
         c.live = false; c.file = true; c.gain = false;
-        c.dcBlocking = true; c.reportsSpectrum = true; c.adjustableSampleRate = false;
+        c.dcBlocking = true; c.reportsSpectrum = true;
+        c.adjustableSampleRate = false; c.adjustableBandwidth = false;
         return c;
     }
 

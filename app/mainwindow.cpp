@@ -727,6 +727,7 @@ void MainWindow::runWavFileForDiagnosis(const QString& path, bool autoSelectSate
     const int fileEntry = inputSource_->findData(QStringLiteral("file"));
     if (fileEntry >= 0) inputSource_->setCurrentIndex(fileEntry);
     receiverOptions_->setValue(QStringLiteral("path"), path);
+    lastFilePath_ = path;
     if (autoSelectSatellite) selectSatelliteForFile(path);
     // 4x playback processes the entire recording while keeping the normal
     // streaming DSP chain and its stateful block boundaries intact.
@@ -1262,7 +1263,7 @@ void MainWindow::updateInputUi() {
     if (receiverOptions_) receiverOptions_->setRunning(running);
     if (inputSource_) inputSource_->setEnabled(!running);
 
-    if (freq_) freq_->setEnabled(caps.live && !running);
+    if (freq_) freq_->setEnabled(caps.live);
     if (gain_) gain_->setEnabled(caps.gain);
     if (dcBlocking_) dcBlocking_->setEnabled(caps.dcBlocking && !running);
     const bool rawFile = caps.file &&
@@ -1277,7 +1278,7 @@ void MainWindow::updateInputUi() {
         }
     }
     if (bandwidth_) {
-        const bool editable = caps.live && caps.adjustableSampleRate && !running;
+        const bool editable = caps.adjustableBandwidth && !running;
         bandwidth_->setEnabled(editable);
         if (bandwidthManual_) {
             bandwidthManual_->setVisible(bandwidth_->currentData().toInt() == -1);

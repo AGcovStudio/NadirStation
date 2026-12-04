@@ -332,6 +332,7 @@ private:
     QTimer* settingsRefreshTimer_ = nullptr;
     QString outputRootPath_;
     QString plutoIp_;
+    QString lastFilePath_;   // the recording the panel announced last, so it is announced once
     qint64 displayedLogSize_ = -1;
 
     // One bridge, for whichever receiver the source panel has selected. It is recreated when the

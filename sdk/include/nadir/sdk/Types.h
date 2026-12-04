@@ -78,6 +78,9 @@ struct ReceiverCaps {
     bool gain = true, biasTee = false, antennaPower = false;
     bool dcBlocking = true, frequencyShift = true;
     bool adjustableSampleRate = true;
+    // The RF bandwidth box: false for a driver that has no filter to set (a recording, a server
+    // that follows its own device).
+    bool adjustableBandwidth = true;
     bool reportsSpectrum = false;
     // Highest rate the device accepts, 0 = no limit this build knows about. The host uses it to
     // refuse a service that needs more, with the device's own name in the message rather than a
@@ -117,8 +120,7 @@ struct DeviceField {
     QStringList options;             // Choice: values as text, in display order
     QStringList optionLabels;        // Choice: shown text; empty means use `options`
     QString note;                    // tool tip
-    bool secret = false;
-    bool visible = true;             // false: kept for compatibility, not shown
+    bool secret = false;             // Text: mask what is typed
 };
 
 // The operator's selection, resolved from resources/satellites.json by the host and handed to the

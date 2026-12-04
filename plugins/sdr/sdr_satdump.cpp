@@ -55,6 +55,7 @@ private:
         nadir::sdk::ReceiverCaps c;
         c.live = true; c.network = true; c.gain = false;
         c.dcBlocking = true; c.frequencyShift = true; c.reportsSpectrum = true;
+        c.adjustableBandwidth = false;   // the server's own device decides its filter
         c.requiresAddress = true;
         return c;
     }

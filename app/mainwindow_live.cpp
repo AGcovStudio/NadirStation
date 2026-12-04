@@ -104,7 +104,19 @@ QWidget* MainWindow::makeControlPanel() {
 
     // Directly into the panel's form, so the rows line up with the rest of the column.
     receiverOptions_ = new ReceiverOptions(sourceForm.layout(), this);
-    connect(receiverOptions_, &ReceiverOptions::changed, this, [this] { updateInputUi(); });
+    connect(receiverOptions_, &ReceiverOptions::changed, this, [this] {
+        // A recording chosen in the panel says what it is and which service its name implies,
+        // exactly as the browse button always did. The path is only read on editingFinished, so
+        // this fires once per choice, not per keystroke.
+        if (isFileSource() && receiverOptions_) {
+            const QString path = receiverOptions_->textValue(QStringLiteral("path")).trimmed();
+            if (!path.isEmpty() && path != lastFilePath_) {
+                lastFilePath_ = path;
+                onFilePathEdited(path);
+            }
+        }
+        updateInputUi();
+    });
     connect(inputSource_, &QComboBox::currentIndexChanged, this, [this](int) {
         // A different receiver is a different link: rebuild its rows, its bridge, and the controls
         // that depend on what it can do.
