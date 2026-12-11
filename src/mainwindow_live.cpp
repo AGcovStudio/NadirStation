@@ -81,7 +81,7 @@ QWidget* MainWindow::makeControlPanel() {
     auto* sourceBox = new QWidget;
     Form sourceForm(sourceBox);
     inputSource_ = new QComboBox;
-    inputSource_->addItems({"Pluto IP", "RTL-SDR", "File input (WAV / cs16 / cs8)", "HackRF One", "Pluto USB", "SatDump SDR Server"});
+    inputSource_->addItems({"Pluto IP", "RTL-SDR", "File input (WAV / cs16 / cs8)", "HackRF One", "Pluto USB", "SatDump SDR Server", "USRP B210 (UHD)"});
     sourceForm.row(QStringLiteral("Input"), inputSource_);
     dcBlocking_ = new QCheckBox(QStringLiteral("DC blocking"));
     dcBlocking_->setChecked(QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"))
@@ -164,6 +164,29 @@ QWidget* MainWindow::makeControlPanel() {
     sourceForm.row(QString(), satDumpOptions_);
     satDumpOptions_->hide();
 
+    b210Options_ = new QWidget;
+    Form b210Form(b210Options_);
+    const QSettings b210Settings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
+    b210Serial_ = new QLineEdit(b210Settings.value(QStringLiteral("b210/serial")).toString());
+    b210Serial_->setPlaceholderText(QStringLiteral("Automatic"));
+    b210Serial_->setToolTip(QStringLiteral("Optional UHD device serial. Enter one when multiple USRPs are connected."));
+    b210Channel_ = new QComboBox;
+    b210Channel_->addItems({QStringLiteral("A (RX 1)"), QStringLiteral("B (RX 2)")});
+    b210Channel_->setCurrentIndex(b210Settings.value(QStringLiteral("b210/channel")).toInt() == 1 ? 1 : 0);
+    b210Antenna_ = new QComboBox;
+    b210Antenna_->addItems({QStringLiteral("RX2"), QStringLiteral("TX/RX")});
+    b210Antenna_->setCurrentIndex(b210Settings.value(QStringLiteral("b210/antenna")).toInt() == 1 ? 1 : 0);
+    b210Wire_ = new QComboBox;
+    b210Wire_->addItems({QStringLiteral("16-bit (sc16)"), QStringLiteral("8-bit (sc8)")});
+    b210Wire_->setCurrentIndex(b210Settings.value(QStringLiteral("b210/wire")).toInt() == 1 ? 1 : 0);
+    b210Wire_->setToolTip(QStringLiteral("USB transport format. Recording format is selected separately."));
+    b210Form.row(QStringLiteral("Device serial"), b210Serial_);
+    b210Form.row(QStringLiteral("RX channel"), b210Channel_);
+    b210Form.row(QStringLiteral("Antenna port"), b210Antenna_);
+    b210Form.row(QStringLiteral("USB sample format"), b210Wire_);
+    sourceForm.row(QString(), b210Options_);
+    b210Options_->hide();
+
     auto* wavRow = new QWidget;
     auto* wavLay = new QHBoxLayout(wavRow);
     wavLay->setContentsMargins(0, 0, 0, 0);
@@ -231,10 +254,11 @@ QWidget* MainWindow::makeControlPanel() {
     gain_->setToolTip(QStringLiteral("Takes effect at once while receiving; remembered per satellite and input source.\n"
                                      "The PlutoSDR's AD9361 tops out near 71 dB around 1.7 GHz: a higher value is limited to what the board accepts."));
     tuneForm.row(QStringLiteral("Gain"), gain_);
-    // Applied at once while the Pluto runs, and remembered per satellite and input source, so the
+    // Applied at once while Pluto or B210 runs, and remembered per satellite and input source, so the
     // value tuned for one downlink comes back with it.
     connect(gain_, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, [this](double v) {
         if (receiver_ && receiver_->isRunning()) receiver_->setGainLive(v);
+        if (b210Receiver_ && b210Receiver_->isRunning()) b210Receiver_->setGainLive(v);
         const int sat = satelliteSelector_ ? satelliteSelector_->currentData().toInt() : 0;
         if (sat > 0) {
             QSettings s(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
@@ -253,9 +277,9 @@ QWidget* MainWindow::makeControlPanel() {
     sampleRateManual_->setSingleStep(0.1);
     sampleRateManual_->setSuffix(QStringLiteral(" MS/s"));
     sampleRateManual_->setValue(2.5);
-    sampleRateManual_->setToolTip(QStringLiteral("Sample rate in MS/s. What the device accepts depends on the input: "
-                                                 "RTL-SDR up to 3.2, HackRF One 2 to 20, PlutoSDR up to 61.44 "
-                                                 "(lossless over the network up to about 12.5)."));
+    sampleRateManual_->setToolTip(QStringLiteral("Sample rate in MS/s. RTL-SDR: up to 3.2. HackRF One: 2 to 20. "
+                                                 "PlutoSDR: up to 61.44 (about 12.5 lossless over the network). "
+                                                 "USRP B210: up to 61.44 with one RX channel over USB 3."));
     sampleRateManual_->hide();
     auto* sampleRateRow = new QWidget;
     auto* sampleRateLay = new QHBoxLayout(sampleRateRow);

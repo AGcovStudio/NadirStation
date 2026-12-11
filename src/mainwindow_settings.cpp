@@ -282,12 +282,12 @@ QWidget* MainWindow::makeSettingsPage() {
     makeStatusCard(QStringLiteral("UTC"), utcTimeLabel_, QStringLiteral("—"));
     makeStatusCard(QStringLiteral("Receiver / decoder"), stationSettingsStatus_, QStringLiteral("Ready"));
     makeStatusCard(QStringLiteral("Satellite"), satelliteSettingsStatus_, QStringLiteral("Not selected"));
-    makeStatusCard(QStringLiteral("Calibration-2"), calibrationSettingsStatus_, QStringLiteral("Waiting for calibration data"));
+    makeStatusCard(QStringLiteral("Radiometric calibration"), calibrationSettingsStatus_, QStringLiteral("No observation yet"));
+    calibrationSettingsStatus_->parentWidget()->hide();
     makeStatusCard(QStringLiteral("Output storage"), storageSettingsStatus_, QStringLiteral("—"));
 
     auto* about = new QLabel(QStringLiteral(
-        "© AGcov (BI2QYN)\nAll rights reserved\nDeveloper: AGcov (BI2QYN)\n\n"
-        "FY-2 S-VISSR satellite ground station\nReceive · Decode · Calibrate · Image · Regional products"));
+        "NadirStation\nSatellite reception and image processing\n\n© AGcov (BI2QYN)"));
     about->setAlignment(Qt::AlignCenter);
     about->setWordWrap(true);
     about->setObjectName(QStringLiteral("Note"));
@@ -323,23 +323,30 @@ QWidget* MainWindow::makeSettingsPage() {
 
     settingsRefreshTimer_ = new QTimer(this);
     settingsRefreshTimer_->setInterval(1000);
-    connect(settingsRefreshTimer_, &QTimer::timeout, this, [this] {
+    connect(settingsRefreshTimer_, &QTimer::timeout, this, [this, page] {
+        if (!page->isVisible()) return;
         const QDateTime now = QDateTime::currentDateTime();
         localTimeLabel_->setText(now.toString(QStringLiteral("yyyy-MM-dd  HH:mm:ss")));
         utcTimeLabel_->setText(now.toUTC().toString(QStringLiteral("yyyy-MM-dd  HH:mm:ss 'UTC'")));
-        const bool receiving = (receiver_ && receiver_->isRunning()) || (wavReceiver_ && wavReceiver_->isRunning()) ||
-                               (rtlReceiver_ && rtlReceiver_->isRunning()) || (hackrfReceiver_ && hackrfReceiver_->isRunning());
+        const bool receiving = activeInput_ != InputSource::None;
         const bool decoding = decoder_ && decoder_->enabled();
         stationSettingsStatus_->setText(QStringLiteral("RX %1   ·   Decode %2\n%3")
             .arg(receiving ? QStringLiteral("RUNNING") : QStringLiteral("IDLE"),
                  decoding ? QStringLiteral("ON") : QStringLiteral("OFF"),
-                 connLabel_ ? connLabel_->text() : QStringLiteral("Pluto status unavailable")));
+                 connLabel_ ? connLabel_->text() : QStringLiteral("Receiver status unavailable")));
         satelliteSettingsStatus_->setText(satelliteSelector_ && satelliteSelector_->currentIndex() > 0
             ? satelliteSelector_->currentText() : QStringLiteral("Select a target satellite"));
 
         QString calibration = QStringLiteral("No observation yet");
+        const bool usesCalibrationGroups = selectedSatelliteName_.startsWith(QStringLiteral("FY-2"));
+        calibrationSettingsStatus_->parentWidget()->setVisible(usesCalibrationGroups);
         QDir outputDir(outputRootPath_);
-        const QFileInfoList sessions = outputDir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Time);
+        QFileInfoList sessions;
+        if (usesCalibrationGroups) {
+            QDir spacecraftDir(outputDir.filePath(selectedSatelliteName_));
+            sessions = spacecraftDir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Time);
+            sessions += outputDir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Time);
+        }
         for (const QFileInfo& session : sessions) {
             QDir sessionDir(session.absoluteFilePath());
             QString manifestPath = sessionDir.filePath(QStringLiteral("FY2_Observation.json"));

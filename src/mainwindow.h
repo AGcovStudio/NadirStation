@@ -25,6 +25,7 @@
 #include "rtlsdrreceiver.h"
 #include "hackrfreceiver.h"
 #include "satdumpreceiver.h"
+#include "uhdreceiver.h"
 #include "nadirstationdecoder.h"
 #include "spectrumwidget.h"
 #include "constellationwidget.h"
@@ -218,7 +219,7 @@ private:
     std::shared_ptr<nadirstation::IqRecorder> iqRecorder_ = std::make_shared<nadirstation::IqRecorder>();
     void startIqRecording(double sampleRate, double centreHz, bool rtl);
     // Values are the Input box indices.
-    enum class InputSource { None = -1, Pluto, Rtl, File, HackRf, PlutoUsb, SatDump };
+    enum class InputSource { None = -1, Pluto, Rtl, File, HackRf, PlutoUsb, SatDump, B210 };
     InputSource activeInput_ = InputSource::None;
     void finishRx(bool inputFinished);
     void stopIqRecording();
@@ -237,6 +238,11 @@ private:
     QCheckBox* dcBlocking_ = nullptr;
     QWidget* satDumpOptions_ = nullptr;
     QLineEdit* satDumpHost_ = nullptr;
+    QWidget* b210Options_ = nullptr;
+    QLineEdit* b210Serial_ = nullptr;
+    QComboBox* b210Channel_ = nullptr;
+    QComboBox* b210Antenna_ = nullptr;
+    QComboBox* b210Wire_ = nullptr;
     QSpinBox* satDumpPort_ = nullptr;
     QSpinBox* satDumpDevice_ = nullptr;
     QDoubleSpinBox* freqShift_ = nullptr;   // kHz, issue #4
@@ -347,6 +353,7 @@ private:
     std::unique_ptr<RtlSdrReceiver> rtlReceiver_;
     std::unique_ptr<HackRfReceiver> hackrfReceiver_;
     std::unique_ptr<SatDumpReceiver> satDumpReceiver_;
+    std::unique_ptr<UhdReceiver> b210Receiver_;
     std::unique_ptr<NadirStationDecoder> decoder_;
     QThread* decoderThread_ = nullptr;
     struct DisplayMailbox {

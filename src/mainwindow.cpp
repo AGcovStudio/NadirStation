@@ -6,6 +6,7 @@
 #include "decoderpage.h"
 #include "fy4page.h"
 #include <QApplication>
+#include <QRegularExpression>
 #include <QStandardItemModel>
 #include <utility>
 
@@ -16,13 +17,14 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     resize(1440, 900);
     setMinimumSize(1280, 760);
 
-    qRegisterMetaType<std::shared_ptr<std::vector<std::complex<float>>>>("FY2IQPtr");
-    qRegisterMetaType<std::vector<float>>("FY2FloatVector");
+    qRegisterMetaType<std::shared_ptr<std::vector<std::complex<float>>>>();
+    qRegisterMetaType<std::vector<float>>();
     receiver_ = std::make_unique<PlutoReceiver>();
     wavReceiver_ = std::make_unique<WavReceiver>();
     rtlReceiver_ = std::make_unique<RtlSdrReceiver>();
     hackrfReceiver_ = std::make_unique<HackRfReceiver>();
     satDumpReceiver_ = std::make_unique<SatDumpReceiver>();
+    b210Receiver_ = std::make_unique<UhdReceiver>();
     decoder_ = std::make_unique<NadirStationDecoder>();
     QSettings appSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
     outputRootPath_ = nadirstation::observationDataRoot(appSettings.value(QStringLiteral("paths/outputRoot")).toString());
@@ -133,6 +135,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(rtlReceiver_.get(), &RtlSdrReceiver::samplesReady, this, toRecorder, Qt::DirectConnection);
     connect(hackrfReceiver_.get(), &HackRfReceiver::samplesReady, this, toRecorder, Qt::DirectConnection);
     connect(satDumpReceiver_.get(), &SatDumpReceiver::samplesReady, this, toRecorder, Qt::DirectConnection);
+    connect(b210Receiver_.get(), &UhdReceiver::samplesReady, this, toRecorder, Qt::DirectConnection);
     connect(recordBtn_, &QPushButton::toggled, this, [this](bool armed) {
         if (!armed) {
             stopIqRecording();
@@ -142,6 +145,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
             startIqRecording(hackrfReceiver_->sampleRate(), hackrfReceiver_->frequencyHz(), false);
         } else if (satDumpReceiver_->isRunning()) {
             startIqRecording(satDumpReceiver_->sampleRate(), satDumpReceiver_->frequencyHz(), false);
+        } else if (b210Receiver_->isRunning() && b210Receiver_->sampleRate() > 0.0) {
+            startIqRecording(b210Receiver_->sampleRate(), b210Receiver_->frequencyHz(), false);
         } else if (receiver_->isRunning()) {
             startIqRecording(receiver_->sampleRate(), receiver_->frequencyHz(), false);
         }
@@ -157,6 +162,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(receiver_.get(), &PlutoReceiver::statusMessage, this, logLoss);
     connect(rtlReceiver_.get(), &RtlSdrReceiver::statusMessage, this, logLoss);
     connect(hackrfReceiver_.get(), &HackRfReceiver::statusMessage, this, logLoss);
+    connect(b210Receiver_.get(), &UhdReceiver::statusMessage, this, logLoss);
     recordTimer_ = new QTimer(this);
     recordTimer_->setInterval(1000);
     connect(recordTimer_, &QTimer::timeout, this, [this] {
@@ -287,6 +293,22 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(satDumpReceiver_.get(), &SatDumpReceiver::finished, this, [this] {
         if (activeInput_ == InputSource::SatDump && !satDumpReceiver_->isRunning()) finishRx(true);
     }, Qt::QueuedConnection);
+    connect(b210Receiver_.get(), &UhdReceiver::samplesReady,
+            decoder_.get(), &NadirStationDecoder::processSamples, Qt::DirectConnection);
+    connect(b210Receiver_.get(), &UhdReceiver::sampleRateChanged, decoder_.get(), [this](double rate) {
+        QMetaObject::invokeMethod(decoder_.get(), [this, rate] { decoder_->setSampleRate(rate); }, Qt::BlockingQueuedConnection);
+    }, Qt::DirectConnection);
+    connect(b210Receiver_.get(), &UhdReceiver::statusMessage, this, &MainWindow::updateStatus);
+    connect(b210Receiver_.get(), &UhdReceiver::deviceConnected, this, [this](bool connected) {
+        if (activeInput_ != InputSource::B210) return;
+        setConnState(connected ? QStringLiteral("USRP B210: connected") : QStringLiteral("USRP B210: offline"),
+                     connected ? QStringLiteral("ok") : QStringLiteral("warn"));
+        if (connected && recordBtn_->isChecked() && !iqRecorder_->active())
+            startIqRecording(b210Receiver_->sampleRate(), b210Receiver_->frequencyHz(), false);
+    });
+    connect(b210Receiver_.get(), &UhdReceiver::finished, this, [this] {
+        if (activeInput_ == InputSource::B210 && !b210Receiver_->isRunning()) finishRx(true);
+    }, Qt::QueuedConnection);
     connect(decoder_.get(), &NadirStationDecoder::statusMessage, this, &MainWindow::updateStatus);
     connect(decoder_.get(), &NadirStationDecoder::symbolConstellation, this, [mailbox=displayMailbox_](const std::shared_ptr<std::vector<std::complex<float>>>& s) {
         std::lock_guard lock(mailbox->mutex);
@@ -373,6 +395,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(receiver_.get(), &PlutoReceiver::spectrumReady, this, acceptSpectrum, Qt::DirectConnection);
     connect(wavReceiver_.get(), &WavReceiver::spectrumReady, this, acceptSpectrum, Qt::DirectConnection);
     connect(satDumpReceiver_.get(), &SatDumpReceiver::spectrumReady, this, acceptSpectrum, Qt::DirectConnection);
+    connect(b210Receiver_.get(), &UhdReceiver::spectrumReady, this, acceptSpectrum, Qt::DirectConnection);
     displayTimer_=new QTimer(this);
     displayTimer_->setTimerType(Qt::PreciseTimer);
     displayTimer_->setInterval(25);
@@ -456,6 +479,7 @@ MainWindow::~MainWindow() {
     if (rtlReceiver_) rtlReceiver_->stop();
     if (hackrfReceiver_) hackrfReceiver_->stop();
     if (satDumpReceiver_) satDumpReceiver_->stop();
+    if (b210Receiver_) b210Receiver_->stop();
     if (decoderThread_) {
         QMetaObject::invokeMethod(decoder_.get(), [this] { decoder_->setEnabled(false); }, Qt::BlockingQueuedConnection);
         decoderThread_->quit();
@@ -734,6 +758,7 @@ void MainWindow::applySatelliteSelection() {
                                    : source == 2 ? QStringLiteral("File input")
                                    : source == 3 ? QStringLiteral("HackRF One")
                                    : source == 5 ? QStringLiteral("SatDump SDR Server")
+                                   : source == static_cast<int>(InputSource::B210) ? QStringLiteral("USRP B210")
                                    : source == 4 ? QStringLiteral("PlutoSDR USB") : QStringLiteral("PlutoSDR");
         const QString service = satelliteId == 16 ? QStringLiteral("MetOp AHRPT")
                               : satelliteId == 17 ? QStringLiteral("METEOR HRPT")
@@ -916,7 +941,7 @@ bool MainWindow::exportGgakPng(const QString& tab, const QString& path) {
 
 void MainWindow::refreshSystemStatus() {
     if (!systemPage_) return;
-    const bool receiving = satDumpReceiver_->isRunning() || (receiver_ && receiver_->isRunning()) || (wavReceiver_ && wavReceiver_->isRunning()) ||
+    const bool receiving = b210Receiver_->isRunning() || satDumpReceiver_->isRunning() || (receiver_ && receiver_->isRunning()) || (wavReceiver_ && wavReceiver_->isRunning()) ||
                            (rtlReceiver_ && rtlReceiver_->isRunning()) || (hackrfReceiver_ && hackrfReceiver_->isRunning());
     const bool decoding = decoder_ && decoder_->enabled();
     const int sourceIndex = inputSource_ ? inputSource_->currentIndex() : 0;
@@ -924,6 +949,7 @@ void MainWindow::refreshSystemStatus() {
                          : sourceIndex == 1 ? QStringLiteral("RTL-SDR · USB")
                          : sourceIndex == 3 ? QStringLiteral("HackRF One · USB")
                          : sourceIndex == 5 ? QStringLiteral("SatDump SDR Server")
+                         : sourceIndex == static_cast<int>(InputSource::B210) ? QStringLiteral("USRP B210 · USB")
                          : sourceIndex == 4 ? QStringLiteral("PlutoSDR · USB") : QStringLiteral("PlutoSDR · IP");
     QString state;
     if (receiving && decoding) state = QStringLiteral("RECEIVING · DECODING");
@@ -931,7 +957,8 @@ void MainWindow::refreshSystemStatus() {
     else if (decoding) state = QStringLiteral("RX IDLE · DECODER ARMED");
     else state = QStringLiteral("IDLE · READY");
     systemPage_->setStationSummary(state, source,
-        sampleRate_ ? QStringLiteral("%1 MS/s").arg(sampleRateHz() / 1e6, 0, 'f', 3) : QStringLiteral("—"),
+        sampleRate_ ? QStringLiteral("%1 MS/s").arg((activeInput_ == InputSource::B210 && b210Receiver_->sampleRate() > 0.0
+            ? b210Receiver_->sampleRate() : sampleRateHz()) / 1e6, 0, 'f', 3) : QStringLiteral("—"),
         bandwidth_ ? bandwidth_->currentText() : QStringLiteral("—"),
         gain_ ? gain_->value() : 0.0);
 }
@@ -972,7 +999,8 @@ void MainWindow::startRx() {
     rtlReceiver_->setDcBlocking(dcBlocking);
     hackrfReceiver_->setDcBlocking(dcBlocking);
     wavReceiver_->setDcBlocking(dcBlocking);
-    if (!receiver_->readyToStart()) {
+    const auto requested = static_cast<InputSource>(inputSource_->currentIndex());
+    if ((requested == InputSource::Pluto || requested == InputSource::PlutoUsb) && !receiver_->readyToStart()) {
         statusBar()->showMessage(QStringLiteral("Pluto is still stopping. Try again when it disconnects."), 5000);
         return;
     }
@@ -1154,6 +1182,42 @@ void MainWindow::startRx() {
         return;
     }
 
+    if (requested == InputSource::B210) {
+        const auto serial = b210Serial_->text().trimmed();
+        const double rate = sampleRateHz();
+        const double shift = frequencyShiftHz();
+        if (!serial.isEmpty() && !QRegularExpression(QStringLiteral("^[A-Za-z0-9_-]+$")).match(serial).hasMatch()) {
+            updateStatus(QStringLiteral("Enter a valid USRP serial number, or leave it empty for automatic selection."));
+            return;
+        }
+        if (rate < 200000.0 || rate > 61440000.0 || std::abs(shift) >= 0.45 * rate) {
+            updateStatus(QStringLiteral("Choose 0.2 to 61.44 MS/s and a frequency shift within ±45% of the sample rate."));
+            return;
+        }
+        const int channel = b210Channel_->currentIndex();
+        const int antenna = b210Antenna_->currentIndex();
+        const int wire = b210Wire_->currentIndex();
+        QSettings settings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
+        settings.beginGroup(QStringLiteral("b210"));
+        settings.setValue(QStringLiteral("serial"), serial);
+        settings.setValue(QStringLiteral("channel"), channel);
+        settings.setValue(QStringLiteral("antenna"), antenna);
+        settings.setValue(QStringLiteral("wire"), wire);
+        settings.endGroup();
+        // Keep USB capture moving if the decoder falls behind.
+        decoder_->setIngressBackpressureEnabled(false);
+        QMetaObject::invokeMethod(decoder_.get(), [this, channel] {
+            decoder_->setSourceLabel(channel == 0 ? QStringLiteral("USRP B210 RX A") : QStringLiteral("USRP B210 RX B"));
+        }, Qt::QueuedConnection);
+        activeInput_ = InputSource::B210;
+        b210Receiver_->start({freq_->value() * 1e6, rate, rfBandwidthHz(), gain_->value(), shift,
+                              serial, channel == 1, antenna == 1, wire == 1, dcBlocking});
+        rxBtn_->setText(QStringLiteral("Stop USRP Receiving"));
+        setConnState(QStringLiteral("USRP B210: opening"), QStringLiteral("warn"));
+        updateInputUi();
+        return;
+    }
+
     // Keep Pluto ingress bounded just like WAV playback. If DSP briefly falls
     // behind, let the receiver thread wait for the decoder instead of allowing
     // an ever-growing queue to turn live demodulation into delayed playback.
@@ -1290,6 +1354,7 @@ void MainWindow::finishRx(bool inputFinished) {
     if (source == InputSource::Rtl) rtlReceiver_->stop();
     if (source == InputSource::HackRf) hackrfReceiver_->stop();
     if (source == InputSource::SatDump) satDumpReceiver_->stop();
+    if (source == InputSource::B210) b210Receiver_->stop();
     if (source == InputSource::Pluto || source == InputSource::PlutoUsb) receiver_->stop();
     stopIqRecording();
     nadirstation::log::write(QStringLiteral("GUI stopRx: %1 receiver stopped")
@@ -1297,6 +1362,7 @@ void MainWindow::finishRx(bool inputFinished) {
              source == InputSource::Rtl ? QStringLiteral("RTL-SDR") :
              source == InputSource::HackRf ? QStringLiteral("HackRF") :
              source == InputSource::SatDump ? QStringLiteral("SatDump SDR") :
+             source == InputSource::B210 ? QStringLiteral("USRP B210") :
              source == InputSource::PlutoUsb ? QStringLiteral("Pluto USB") : QStringLiteral("Pluto")));
     nadirstation::log::flush();
 
@@ -1409,6 +1475,7 @@ void MainWindow::updateInputUi() {
     const bool rtl = inputSource_ && inputSource_->currentIndex() == 1;
     const bool hackrf = inputSource_ && inputSource_->currentIndex() == static_cast<int>(InputSource::HackRf);
     const bool remote = inputSource_ && inputSource_->currentIndex() == static_cast<int>(InputSource::SatDump);
+    const bool b210 = inputSource_ && inputSource_->currentIndex() == static_cast<int>(InputSource::B210);
     const bool plutoUsbInput = inputSource_ && inputSource_->currentIndex() == static_cast<int>(InputSource::PlutoUsb);
     const bool running = activeInput_ != InputSource::None;
     if (inputSource_) inputSource_->setEnabled(!running);
@@ -1416,13 +1483,16 @@ void MainWindow::updateInputUi() {
     if (wavBrowse_) wavBrowse_->setEnabled(wav && !running);
     if (wavSpeed_) wavSpeed_->setEnabled(wav);
     if (wavRange_) wavRange_->setEnabled(wav);
-    if (freq_) freq_->setEnabled(!wav);
-    if (gain_) gain_->setEnabled(!wav && !hackrf && !remote);
+    if (freq_) freq_->setEnabled(!wav && !(b210 && running));
+    if (gain_) {
+        gain_->setEnabled(!wav && !hackrf && !remote);
+        gain_->setRange(b210 ? 0.0 : -30.0, b210 ? 76.0 : 73.0);
+    }
     if (dcBlocking_) dcBlocking_->setEnabled(!running);
     // For a raw I/Q file the Sample Rate box is the fallback rate, so it stays usable.
     const bool rawFile = wav && wavPath_ && WavReceiver::isRawIq(wavPath_->text().trimmed());
     if (sampleRate_) {
-        const bool rateEditable = !wav || (rawFile && !running);
+        const bool rateEditable = (!wav && !(b210 && running)) || (rawFile && !running);
         sampleRate_->setEnabled(rateEditable);
         if (sampleRateManual_) {
             sampleRateManual_->setVisible(sampleRate_->currentData().toInt() == -1);
@@ -1445,6 +1515,10 @@ void MainWindow::updateInputUi() {
         satDumpOptions_->setVisible(remote);
         satDumpOptions_->setEnabled(remote && !running);
     }
+    if (b210Options_) {
+        b210Options_->setVisible(b210);
+        b210Options_->setEnabled(!running);
+    }
     if (hackrfDeviceIndex_) hackrfDeviceIndex_->setEnabled(hackrf && !running);
     if (hackrfAntennaPower_) hackrfAntennaPower_->setEnabled(hackrf && !running);
     if (hackrfAmp_) hackrfAmp_->setEnabled(hackrf && !running);
@@ -1462,7 +1536,9 @@ void MainWindow::updateInputUi() {
         setConnState("Pluto USB: ready", QStringLiteral("warn"));
     } else if (remote && !satDumpReceiver_->isRunning()) {
         setConnState(QStringLiteral("SatDump SDR: ready"), QStringLiteral("idle"));
-    } else if (!wav && !rtl && !hackrf && !remote && !(receiver_ && receiver_->isRunning())) {
+    } else if (b210 && !running) {
+        setConnState(QStringLiteral("USRP B210: ready"), QStringLiteral("idle"));
+    } else if (!wav && !rtl && !hackrf && !remote && !b210 && !(receiver_ && receiver_->isRunning())) {
         setConnState("Pluto: offline (simulation)", QStringLiteral("warn"));
     }
 }
@@ -1525,6 +1601,7 @@ void MainWindow::updateMetrics(float snr, float peak, float avg, double sr) {
                         : sourceIndex == 2 ? QStringLiteral("WAV input")
                         : sourceIndex == 3 ? QStringLiteral("HackRF One USB")
                         : sourceIndex == 5 ? QStringLiteral("SatDump SDR")
+                        : sourceIndex == static_cast<int>(InputSource::B210) ? QStringLiteral("USRP B210")
                         : sourceIndex == 4 ? QStringLiteral("Pluto USB") : QStringLiteral("Pluto IP");
     statusBar()->showMessage(QString("RX %1 MS/s · %2")
         .arg(sr / 1e6, 0, 'f', 3).arg(input));
@@ -1539,6 +1616,7 @@ void MainWindow::applySpectrumSettings() {
     if(rtlReceiver_) rtlReceiver_->setSpectrumSettings(points,window);
     if(hackrfReceiver_) hackrfReceiver_->setSpectrumSettings(points,window);
     if(satDumpReceiver_) satDumpReceiver_->setSpectrumSettings(points,window);
+    if(b210Receiver_) b210Receiver_->setSpectrumSettings(points,window);
     statusBar()->showMessage(QStringLiteral("Spectrum: %1 points · %2 · AvgNum %3 (display only)")
         .arg(points).arg(fftWindow_->currentText()).arg(fftAvgNum_->currentText()),3500);
 }
@@ -1586,10 +1664,7 @@ void MainWindow::scheduleCaptureWindow(const QString& startTime, const QString& 
     connect(scheduledStart_, &QTimer::timeout, this, [this, stopAt] {
         nadirstation::log::write(QStringLiteral("scheduled Pluto capture starting"));
         if (decoder_ && !decoder_->enabled()) startDecode();
-        if ((receiver_ && !receiver_->isRunning()) &&
-            (!rtlReceiver_ || !rtlReceiver_->isRunning()) &&
-            (!hackrfReceiver_ || !hackrfReceiver_->isRunning()) &&
-            (!wavReceiver_ || !wavReceiver_->isRunning())) startRx();
+        if (activeInput_ == InputSource::None) startRx();
         statusBar()->showMessage(QStringLiteral("Scheduled reception in progress; ends automatically at %1").arg(stopAt.toString(QStringLiteral("HH:mm"))));
     });
 
@@ -1597,9 +1672,7 @@ void MainWindow::scheduleCaptureWindow(const QString& startTime, const QString& 
     scheduledStop_->setSingleShot(true);
     connect(scheduledStop_, &QTimer::timeout, this, [this] {
         nadirstation::log::write(QStringLiteral("scheduled Pluto capture stopping and finalizing"));
-        if ((receiver_ && receiver_->isRunning()) || (rtlReceiver_ && rtlReceiver_->isRunning()) ||
-            (hackrfReceiver_ && hackrfReceiver_->isRunning()) ||
-            (wavReceiver_ && wavReceiver_->isRunning())) stopRx();
+        if (activeInput_ != InputSource::None) stopRx();
         statusBar()->showMessage(QStringLiteral("Scheduled reception finished; the image is saved and loaded, the current page is unchanged"), 12000);
     });
 

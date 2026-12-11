@@ -2,7 +2,7 @@
 
 **Meteorological satellite reception and processing station**
 
-By AGcov (BI2QYN) · Version 2.2.0 · [AGPL-3.0](LICENSE)
+By AGcov (BI2QYN) · Version 2.2.1 · [AGPL-3.0](LICENSE)
 
 NADIR Station takes baseband from an SDR or recording on Windows and GNU/Linux. It demodulates the signal, synchronises and corrects frames, then produces imagery and Level-1 and Level-2 products.
 
@@ -26,11 +26,19 @@ NADIR Station takes baseband from an SDR or recording on Windows and GNU/Linux. 
 
 ## Reception
 
-- Input sources include PlutoSDR over IP or USB, RTL-SDR, HackRF One, SatDump SDR Server and recorded IQ (`.cs16`, `.cs8`, `.cu8`, `.wav`). To change the Pluto IP, open Settings → PlutoSDR network. The factory address is `192.168.2.1`.
+- Input sources include PlutoSDR over IP or USB, RTL-SDR, HackRF One, USRP B210, SatDump SDR Server and recorded IQ (`.cs16`, `.cs8`, `.cu8`, `.wav`). To change the Pluto IP, open Settings → PlutoSDR network. The factory address is `192.168.2.1`.
 - Live displays a spectrum, waterfall, constellation, SNR trend and lock state. It also records IQ. HackRF offers independent RF amplifier, LNA and VGA controls. Frequency shift and DC Blocking are available in the receiver controls.
 - Enable **Save decoded frames (CADU or native format)** in Settings to save `frames.cadu` for CCSDS downlinks or protocol-specific binary files for other downlinks.
 - The Decoder page displays stage health, the loss funnel, scope traces and a status timeline.
 - Logs and default images use `NadirStationDATA`. The image output location can be changed in Settings.
+
+### USRP B210
+
+Install the [Ettus UHD runtime](https://files.ettus.com/manual/page_install.html) and matching B210 FPGA images, then connect the radio over USB 3. In **Live → Input**, select **USRP B210 (UHD)**. Select frontend **A (RX 1)** or **B (RX 2)** and the **RX2** or **TX/RX** connector on that frontend. The receiver uses one frontend at a time. Leave **Device serial** blank for automatic selection or fill it in to select a specific radio.
+
+Choose **16-bit (sc16)** or **8-bit (sc8)** USB samples, select a satellite and sample rate, then click **Start Receiving**. Click **Start Decode** to decode the selected downlink. The decoder and recording metadata use the actual sample rate read back from UHD.
+
+On Windows the application loads UHD from the application directory or the standard Ettus installation. On GNU/Linux make `libuhd.so` discoverable or specify the library path. Set `NADIRSTATION_UHD_DLL` to the absolute path for a custom installation. The source controls follow the [SatDump USRP implementation](https://github.com/SatDump/SatDump/blob/master/plugins/sdr_sources/usrp_sdr_support/usrp_sdr.cpp).
 
 ## Products
 
@@ -63,7 +71,7 @@ Use Qt 6 with the MinGW 64-bit kit and CMake 3.21 or later. [libiio](https://git
 rem Set QT_DIR, MINGW_DIR and LIBIIO_ROOT for your installation if needed.
 build_windows.bat
 rem Requires Inno Setup.
-build_installer_2.2.0.bat
+make_installer.bat
 ```
 
 The build produces `build\NADIR_Station.exe` with the Qt runtime and `resources\`. The installer is written to `dist\`.

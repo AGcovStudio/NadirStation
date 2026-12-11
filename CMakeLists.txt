@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(NadirStation VERSION 2.2.0 LANGUAGES C CXX)
+project(NadirStation VERSION 2.2.1 LANGUAGES C CXX)
 
 if(UNIX AND NOT APPLE)
     include(GNUInstallDirs)
@@ -73,6 +73,8 @@ set(SOURCES
     src/rtlsdrreceiver.cpp
     src/hackrfreceiver.cpp
     src/satdumpreceiver.cpp
+    src/uhdreceiver.cpp
+    src/uhdreceiver.h
     src/wavreceiver.cpp
     src/nadirstationdecoder.cpp
     src/imageproducts.cpp
