@@ -30,7 +30,7 @@ foreach ($dir in 'platforms','styles','imageformats','iconengines','generic','ne
     if (!(Test-Path -LiteralPath $source -PathType Container)) { continue }
     $target = (New-Item -ItemType Directory -Path (Join-Path $stage $dir)).FullName
     Get-ChildItem -LiteralPath $source -File -Filter 'q*.dll' |
-        Where-Object { !$_.Name.EndsWith('d.dll') } | Copy-Item -Destination $target
+        Where-Object { !$_.Name.EndsWith('d.dll') -or $_.Name.EndsWith('backend.dll') } | Copy-Item -Destination $target
 }
 foreach ($required in 'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll', 'Qt6Network.dll',
                       'platforms\qwindows.dll', 'imageformats\qjpeg.dll') {

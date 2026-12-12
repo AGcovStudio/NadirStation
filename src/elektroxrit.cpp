@@ -650,11 +650,13 @@ void XritProducts::closeObservation(const QString& stamp) {
     evictedThrough_ = stamp;
 }
 
+void XritProducts::drain() {
+    std::unique_lock<std::mutex> lock(m_);
+    idle_.wait(lock, [this] { return queue_.empty() && !busy_; });
+}
+
 void XritProducts::finalize() {
-    {
-        std::unique_lock<std::mutex> lock(m_);
-        idle_.wait(lock, [this] { return queue_.empty() && !busy_; });
-    }
+    drain();
     while (!canvases_.empty()) {
         const QString oldest = canvases_.begin()->second.stamp;
         closeObservation(oldest);

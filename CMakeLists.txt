@@ -61,6 +61,7 @@ set(SOURCES
     src/mainwindow_images.cpp
     src/mainwindow_add.cpp
     src/mainwindow_settings.cpp
+    src/cadupage.cpp
     src/fy4page.cpp src/fy4page.h
     src/spectrumwidget.cpp
     src/constellationwidget.cpp
@@ -102,6 +103,7 @@ set(SOURCES
 
 set(HEADERS
     src/mainwindow.h
+    src/cadupage.h
     src/mainwindow_common.h
     src/uikit.h
     src/uitheme.h

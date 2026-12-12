@@ -31,7 +31,7 @@
 
 namespace {
 // Stack positions, in the order the constructor adds the pages.
-enum Page { Live = 0, Images = 1, AddData = 2, System = 3, Telemetry = 4, Settings = 5, Ggak = 6, Globe = 7, Passes = 8, Decoder = 9, Fy4Packets = 10 };
+enum Page { Live = 0, Images = 1, AddData = 2, System = 3, Telemetry = 4, Settings = 5, Ggak = 6, Globe = 7, Passes = 8, Decoder = 9, Fy4Packets = 10, Cadu = 11 };
 }
 
 QWidget* MainWindow::makeNavRail() {
@@ -77,6 +77,7 @@ QWidget* MainWindow::makeNavRail() {
     group(QStringLiteral("Receive"));
     item(QStringLiteral("Live"), Live, QStringLiteral("Receiver, spectrum, constellation and decoder state"));
     item(QStringLiteral("Decoder"), Decoder, QStringLiteral("Every stage of the receive chain, live: where data is lost and why"));
+    item(QStringLiteral("CADU Decoder"), Cadu, QStringLiteral("Decode saved CADU frames into files and images"));
     item(QStringLiteral("FY-4 packets"), Fy4Packets, QStringLiteral("FY-4C / FY-4B HRIT transport stream: PIDs, PSI, MPE / IP flows, CADUs and HRIT files, encryption, latest packets"));
     group(QStringLiteral("Products"));
     item(QStringLiteral("Images"), Images, QStringLiteral("Decoded observations, channels and regional products"));
@@ -289,6 +290,7 @@ void MainWindow::showPageByName(const QString& name) {
     else if (key.startsWith(QStringLiteral("globe"))) index = Globe;
     else if (key.startsWith(QStringLiteral("pass")) || key.startsWith(QStringLiteral("orbit"))) index = Passes;
     else if (key.startsWith(QStringLiteral("dec")) || key.startsWith(QStringLiteral("pipe"))) index = Decoder;
+    else if (key.startsWith(QStringLiteral("cadu"))) index = Cadu;
     else if (key.startsWith(QStringLiteral("space")) || key == QStringLiteral("sw")) {
         index = Ggak;
         if (ggakPage_) ggakPage_->showTab(QStringLiteral("Space Weather"));

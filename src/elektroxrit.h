@@ -66,6 +66,8 @@ public:
     void submit(gk2a::LritFile&& file, const QString& outputRoot);
     // Write every channel that has any segment (end of reception), then wait for the queue.
     void finalize();
+    // Let offline importers pace file submission without dropping images from a full queue.
+    void drain();
     void reset();
 
     struct Update {

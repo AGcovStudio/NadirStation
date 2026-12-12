@@ -32,6 +32,20 @@ NADIR Station takes baseband from an SDR or recording on Windows and GNU/Linux. 
 - The Decoder page displays stage health, the loss funnel, scope traces and a status timeline.
 - Logs and default images use `NadirStationDATA`. The image output location can be changed in Settings.
 
+### Decode a CADU recording
+
+Open **CADU Decoder**, select a satellite and downlink, and choose the input file, output folder and export mode. The page accepts aligned, de-randomized 1024-byte CADUs from NADIR Station or SatDump. Each run writes to a new folder and reports frame counts and counter gaps by virtual channel.
+
+| Downlink | Export |
+|---|---|
+| ELEKTRO-L LRIT / HRIT | Images and xRIT files, or xRIT files alone |
+| GK-2A HRIT | Images and xRIT files, or xRIT files alone. Select a local key file for encrypted imagery. |
+| GK-2A LRIT | Reassembled xRIT files |
+| METEOR LRPT | Images and derived products |
+| MetOp AHRPT | AVHRR images and products for the other instruments present in the recording |
+
+For MetOp, open the exported `MetOp_Observation.json` through **Images → Import** to browse the decoded products.
+
 ### USRP B210
 
 Install the [Ettus UHD runtime](https://files.ettus.com/manual/page_install.html) and matching B210 FPGA images, then connect the radio over USB 3. In **Live → Input**, select **USRP B210 (UHD)**. Select frontend **A (RX 1)** or **B (RX 2)** and the **RX2** or **TX/RX** connector on that frontend. The receiver uses one frontend at a time. Leave **Device serial** blank for automatic selection or fill it in to select a specific radio.

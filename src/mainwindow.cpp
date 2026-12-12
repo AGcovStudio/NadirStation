@@ -1,5 +1,6 @@
 // Main window: construction, satellite selection, receiving and decoding control.
 #include "mainwindow.h"
+#include "cadupage.h"
 #include "datapaths.h"
 #include "snrtrend.h"
 #include "mainwindow_common.h"
@@ -69,6 +70,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(decoder_.get(), &NadirStationDecoder::pipelineSnapshot, decoderPage_, &DecoderPage::setSnapshot, Qt::QueuedConnection);
     fy4Page_ = new Fy4HritPage;
     stack_->addWidget(fy4Page_);   // 10
+    stack_->addWidget(new CaduPage(outputRootPath_));   // 11
     connect(decoder_.get(), &NadirStationDecoder::fy4Snapshot, fy4Page_, &Fy4HritPage::setSnapshot, Qt::QueuedConnection);
     // Space weather is a view of the GGAK data, so it is the first tab of the GGAK page.
     spaceWeatherPage_ = new SpaceWeatherPage;
