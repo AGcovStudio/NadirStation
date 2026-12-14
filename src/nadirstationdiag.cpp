@@ -345,18 +345,20 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
         syncCount = double(meteorDeframer_.frames());
         syncLocked = meteorDeframer_.locked();
         syncPartial = meteorDeframer_.frames() > 0;
-        syncDetail = QStringLiteral("HRPT frame marker");
+        syncDetail = QStringLiteral("HRPT soft marker correlation");
         const double fly = double(meteorDeframer_.flywheelFrames());
         syncMetrics << metric(QStringLiteral("Frames"), n0(syncCount))
                     << metric(QStringLiteral("Flywheel frames"), n0(fly), syncCount > 0 && fly / syncCount > 0.2 ? Warn : Ok)
-                    << metric(QStringLiteral("Marker bit errors"), n0(double(meteorDeframer_.markerErrorsTotal())));
+                    << metric(QStringLiteral("Marker bit errors"), n0(double(meteorDeframer_.markerErrorsTotal())))
+                    << metric(QStringLiteral("Lock losses"), n0(double(meteorDeframer_.lockLosses())));
         fecNone = true;
         fecTitle = QStringLiteral("Bit decisions");
         fecDetail = QStringLiteral("Uncoded link: no FEC, errors go straight into the pixels");
         fecPassed = syncCount - fly;
         fecRejected = -1.0;
         const double errPerFrame = syncCount > 0 ? double(meteorDeframer_.markerErrorsTotal()) / syncCount : std::nan("");
-        fecMetrics << metric(QStringLiteral("Marker errors / frame"), n1(errPerFrame, 2), errPerFrame > 2.0 ? Warn : Ok,
+        fecMetrics << metric(QStringLiteral("Marker BER"), syncCount > 0 ? n1(100.0 * errPerFrame / 32.0, 2) + QStringLiteral("%") : QStringLiteral("—"))
+                   << metric(QStringLiteral("Marker errors / frame"), n1(errPerFrame, 2), errPerFrame > 2.0 ? Warn : Ok,
                              QStringLiteral("Wrong bits in the known frame marker: a sample of the channel bit error rate"));
         fecOverride = !std::isfinite(errPerFrame) ? Idle : errPerFrame > 6.0 ? Error : errPerFrame > 2.0 ? Warn : Ok;
         fecWhyOverride = QStringLiteral("METEOR HRPT has no error correction; bit errors from the marker estimate the damage in the image.");

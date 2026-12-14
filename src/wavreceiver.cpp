@@ -1,4 +1,5 @@
 #include "wavreceiver.h"
+#include <thread>
 #include "dsp.h"
 #include "runtime_logger.h"
 
@@ -325,7 +326,7 @@ bool WavReceiver::openWav() {
 
 bool WavReceiver::start() {
     if (running_.exchange(true)) return true;
-    if (worker_.joinable()) worker_.join();
+    if (worker_) { worker_->wait(); worker_.reset(); }
     if (!prepared_) {
         if (!openWav()) {
             running_ = false;
@@ -333,13 +334,15 @@ bool WavReceiver::start() {
         }
     }
     prepared_ = false;
-    worker_ = std::thread(&WavReceiver::run, this);
+    // Give Qt ownership of thread teardown, including its per-thread file and signal state.
+    worker_.reset(QThread::create([this] { run(); }));
+    worker_->start();
     return true;
 }
 
 void WavReceiver::stop() {
     const bool wasRunning = running_.exchange(false);
-    if (worker_.joinable()) worker_.join();
+    if (worker_) { worker_->wait(); worker_.reset(); }
     if (wasRunning) emit deviceConnected(false);
 }
 

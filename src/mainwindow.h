@@ -1,5 +1,6 @@
 #pragma once
 #include <QMainWindow>
+#include <QMap>
 #include <QListWidget>
 #include <QTreeWidget>
 #include <QStackedWidget>
@@ -85,6 +86,7 @@ private slots:
     void browseWav();
     QString selectSatelliteForFile(const QString& path);
     void updateInputUi();
+    void refreshSampleRates();
     void updateMetrics(float snr, float peak, float avg, double sr);
     void updateStatus(const QString& text);
     void onImagePreviewReady(const QString& timestamp, const QList<QString>& paths);
@@ -199,6 +201,8 @@ private:
     QComboBox* satelliteSelector_ = nullptr;
     QDoubleSpinBox* gain_ = nullptr;
     QComboBox* sampleRate_ = nullptr;
+    int rateSource_ = -1;
+    QMap<int, double> manualRates_;  // MS/s, remembered separately for each input
     QDoubleSpinBox* sampleRateManual_ = nullptr;   // MS/s, shown when "Manual" is chosen
     QComboBox* bandwidth_ = nullptr;
     QDoubleSpinBox* bandwidthManual_ = nullptr;   // MHz, shown when "Manual" is chosen

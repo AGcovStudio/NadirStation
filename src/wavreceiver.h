@@ -5,7 +5,7 @@
 #include <atomic>
 #include <complex>
 #include <memory>
-#include <thread>
+#include <QThread>
 #include <vector>
 #include <algorithm>
 #include <QtGlobal>
@@ -86,5 +86,5 @@ private:
     std::atomic<int> fftWindow_{static_cast<int>(nadirstation::dsp::SpectrumWindow::Hann)};
     bool prepared_ = false;
     bool dcBlocking_ = false;
-    std::thread worker_;
+    std::unique_ptr<QThread> worker_;
 };

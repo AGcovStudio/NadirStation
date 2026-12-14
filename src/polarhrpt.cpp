@@ -4,6 +4,8 @@
 #include <QImageWriter>
 #include <QRegularExpression>
 #include <QTimeZone>
+#include <QSaveFile>
+#include <QTextStream>
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -134,6 +136,10 @@ QStringList Imager::slotNames(const QString& instrument) {
 
 void Imager::addLine(const std::array<const std::uint16_t*, 6>& channels, double unixTime) {
     std::lock_guard<std::mutex> lock(m_);
+    appendLine(channels, unixTime);
+}
+
+void Imager::appendLine(const std::array<const std::uint16_t*, 6>& channels, double unixTime) {
     for (int c = 0; c < 6; ++c) {
         auto& d = data_[std::size_t(c)];
         const std::size_t at = d.size();
@@ -144,6 +150,95 @@ void Imager::addLine(const std::array<const std::uint16_t*, 6>& channels, double
         }
     }
     times_.push_back(unixTime);
+}
+
+namespace {
+constexpr std::array<int, 3> displaySlots{0, 1, 4};
+
+// Only change isolated outliers. Prefer a single low-confidence bit flip
+// consistent with nearby counts. A median substitute is a display estimate.
+int restorePixel(const std::uint16_t* p, int width, int weak, int span) {
+    // At the noisy end of the pass, adjacent samples often have large bit
+    // errors too. Use a wider reference only on affected rows.
+    if (span) {
+        std::array<int, 33> patch;
+        int n = 0;
+        for (int y = -1; y <= 1; ++y)
+            for (int x = -span; x <= span; ++x) patch[n++] = p[y * width + x];
+        std::nth_element(patch.begin(), patch.begin() + n / 2, patch.begin() + n);
+        const int median = patch[n / 2];
+        if (std::abs(*p - median) > 12 && (weak || std::abs(*p - median) > 64))
+            return median;
+    }
+    if (!(weak & 0x3f8)) return *p;
+    std::array<int, 8> near{p[-width-1], p[-width], p[-width+1], p[-1],
+                            p[1], p[width-1], p[width], p[width+1]};
+    std::sort(near.begin(), near.end());
+    const int centre = (near[3] + near[4] + 1) / 2;
+    const int tolerance = std::max(10, 2 * (near[5] - near[2]));
+    if (std::abs(*p - centre) <= tolerance) return *p;
+    int candidate = centre;
+    int best = tolerance;
+    for (int bit = 8; bit < 1024; bit <<= 1) {
+        if (!(weak & bit)) continue;
+        const int value = *p ^ bit;
+        if (std::abs(value - centre) < best) {
+            candidate = value;
+            best = std::abs(value - centre);
+        }
+    }
+    return candidate;
+}
+}
+
+void Imager::addMeteorLine(const std::array<const std::uint16_t*, 6>& channels, double unixTime,
+                           const std::array<std::vector<std::uint16_t>, 3>& weak, int syncErrors, bool gap) {
+    std::lock_guard<std::mutex> lock(m_);
+    appendLine(channels, unixTime);
+    const std::size_t rows = times_.size();
+    int uncertain = 0, replaced = 0;
+    for (std::size_t k = 0; k < displaySlots.size(); ++k) {
+        const auto& src = data_[displaySlots[k]];
+        auto& dst = cleaned_[k];
+        dst.insert(dst.end(), src.end() - width_, src.end());
+        for (const auto mask : weak[k]) uncertain += std::popcount(mask);
+        // The newest row has no successor yet. Use a horizontal estimate
+        // until the full neighbourhood becomes available, also at pass ends.
+        const auto newest = (rows - 1) * width_;
+        for (int x = 2; x < width_ - 2; ++x) {
+            const auto i = newest + x;
+            if (!(weak[k][x] & 0x3f8)) continue;
+            const int span = std::min({x, width_ - x - 1, 5});
+            std::array<int, 11> strip;
+            std::copy_n(src.data() + i - span, 2 * span + 1, strip.data());
+            std::nth_element(strip.begin(), strip.begin() + span, strip.begin() + 2 * span + 1);
+            if (std::abs(int(src[i]) - strip[span]) > 14) dst[i] = std::uint16_t(strip[span]);
+        }
+        // Refine the previous row when the following row arrives. Never use
+        // neighbours across a known break in the downlink.
+        if (rows >= 3 && !gap && !quality_.back().gap) {
+            const auto offset = (rows - 2) * width_;
+            const double weakFraction = double(quality_.back().weakBits) / (30 * width_);
+            const int span = weakFraction > 0.32 ? 5 : weakFraction > 0.26 ? 2 : 0;
+            if (k == 0) quality_.back().replaced = 0;
+            for (int x = 1; x < width_ - 1; ++x) {
+                const auto i = offset + x;
+                dst[i] = std::uint16_t(restorePixel(&src[i], width_, previousWeak_[k][x],
+                                                   std::min({span, x, width_ - 1 - x})));
+                if (dst[i] != src[i]) ++quality_.back().replaced;
+            }
+        }
+        previousWeak_[k] = weak[k];
+        for (int x = 0; x < width_; ++x)
+            if (dst[newest + x] != src[newest + x]) ++replaced;
+    }
+    quality_.push_back({syncErrors, uncertain, replaced, gap});
+}
+
+const std::vector<std::uint16_t>& Imager::displayCounts(int slot) const {
+    for (std::size_t k = 0; k < displaySlots.size(); ++k)
+        if (displaySlots[k] == slot && cleaned_[k].size() == data_[slot].size()) return cleaned_[k];
+    return data_[slot];
 }
 
 int Imager::lines() const {
@@ -186,34 +281,37 @@ QImage Imager::preview(int maxLines, bool half, QString* what) const {
     const int step = half ? 2 : 1;
     const int w = width_ / step, h = (rows + step - 1) / step;
     const std::size_t from = std::size_t(first) * std::size_t(width_), to = std::size_t(total) * std::size_t(width_);
+    const auto& visible = displayCounts(0);
+    const auto& nirCounts = displayCounts(1);
+    const auto& infrared = displayCounts(4);
     // Day or night: the near-infrared channel is almost empty at night.
-    const auto nir = percentiles(data_[1], from, to, 0.5, 0.97);
+    const auto nir = percentiles(nirCounts, from, to, 0.5, 0.97);
     const bool day = present_[1] > 0 && nir.second > 160.0;
     QImage img(w, h, QImage::Format_RGB32);
     if (img.isNull()) return img;
     if (day) {
-        const auto r = percentiles(data_[1], from, to, 0.005, 0.995);
-        const auto b = percentiles(data_[0], from, to, 0.005, 0.995);
+        const auto r = percentiles(nirCounts, from, to, 0.005, 0.995);
+        const auto b = percentiles(visible, from, to, 0.005, 0.995);
         for (int y = 0; y < h; ++y) {
             QRgb* o = reinterpret_cast<QRgb*>(img.scanLine(y));
             const std::size_t row = std::size_t(first + y * step) * std::size_t(width_);
             for (int x = 0; x < w; ++x) {
                 const std::size_t i = row + std::size_t(x * step);
-                const int rr = std::clamp(int((data_[1][i] - r.first) * 255.0 / (r.second - r.first)), 0, 255);
-                const int bb = std::clamp(int((data_[0][i] - b.first) * 255.0 / (b.second - b.first)), 0, 255);
+                const int rr = std::clamp(int((nirCounts[i] - r.first) * 255.0 / (r.second - r.first)), 0, 255);
+                const int bb = std::clamp(int((visible[i] - b.first) * 255.0 / (b.second - b.first)), 0, 255);
                 o[x] = qRgb(rr, rr, bb);
             }
         }
         if (what) *what = QStringLiteral("221 false colour");
     } else {
-        const auto t = percentiles(data_[4], from, to, 0.005, 0.995);
+        const auto t = percentiles(infrared, from, to, 0.005, 0.995);
         // AVHRR's infrared counts already rise as the scene gets colder; MSU-MR's fall.
         const bool irInvert = instrument_ != QLatin1String("AVHRR");
         for (int y = 0; y < h; ++y) {
             QRgb* o = reinterpret_cast<QRgb*>(img.scanLine(y));
             const std::size_t row = std::size_t(first + y * step) * std::size_t(width_);
             for (int x = 0; x < w; ++x) {
-                const int c = std::clamp(int((data_[4][row + std::size_t(x * step)] - t.first) * 255.0 / (t.second - t.first)), 0, 255);
+                const int c = std::clamp(int((infrared[row + std::size_t(x * step)] - t.first) * 255.0 / (t.second - t.first)), 0, 255);
                 const int v = irInvert ? 255 - c : c;
                 o[x] = qRgb(v, v, v);
             }
@@ -235,11 +333,11 @@ QImage Imager::channel16(int slot) const {
     return img;
 }
 
-QImage Imager::channel8(int slot, bool invert) const {
+QImage Imager::channel8(int slot, bool invert, bool clean) const {
     const int h = int(times_.size());
     QImage img(width_, h, QImage::Format_Grayscale8);
     if (img.isNull()) return img;
-    const auto& d = data_[std::size_t(slot)];
+    const auto& d = clean ? displayCounts(slot) : data_[std::size_t(slot)];
     const auto p = percentiles(d, 0, d.size(), 0.005, 0.995);
     for (int y = 0; y < h; ++y) {
         uchar* o = img.scanLine(y);
@@ -258,7 +356,7 @@ QStringList Imager::save(const QString& dir, const QString& stem) const {
     if (times_.empty()) return written;
     QDir().mkpath(dir);
     const QStringList names = slotNames(instrument_);
-    const std::size_t minLines = std::max<std::size_t>(10, times_.size() / 20);
+    const std::size_t minLines = quality_.empty() ? std::max<std::size_t>(10, times_.size() / 20) : 0;
     auto present = [&](int s) { return present_[std::size_t(s)] > minLines; };
     for (int s = 0; s < 6; ++s) {
         if (!present(s)) continue;
@@ -266,11 +364,11 @@ QStringList Imager::save(const QString& dir, const QString& stem) const {
         if (savePng(channel16(s), path)) written << path;
     }
     const int w = width_, h = int(times_.size());
-    auto rgb = [&](int r, int g, int b, const QString& name) {
+    auto rgb = [&](int r, int g, int b, const QString& name, bool clean = false) {
         if (!present(r) || !present(g) || !present(b)) return;
-        const QImage R = channel8(r, false), G = channel8(g, false), B = channel8(b, false);
+        const QImage R = channel8(r, false, clean), G = r == g ? R : channel8(g, false, clean), B = channel8(b, false, clean);
         QImage out(w, h, QImage::Format_RGB32);
-        if (out.isNull() || R.isNull()) return;
+        if (out.isNull() || R.isNull() || G.isNull() || B.isNull()) return;
         for (int y = 0; y < h; ++y) {
             const uchar *pr = R.constScanLine(y), *pg = G.constScanLine(y), *pb = B.constScanLine(y);
             QRgb* o = reinterpret_cast<QRgb*>(out.scanLine(y));
@@ -281,6 +379,23 @@ QStringList Imager::save(const QString& dir, const QString& stem) const {
     };
     rgb(1, 1, 0, QStringLiteral("221_FalseColour"));
     rgb(2, 1, 0, QStringLiteral("321_NaturalColour"));
+    if (!quality_.empty()) {
+        rgb(1, 1, 0, QStringLiteral("221_Despeckled"), true);
+        const QString ir = QDir(dir).filePath(stem + QStringLiteral("_IR108_Despeckled.png"));
+        if (savePng(channel8(4, true, true), ir)) written << ir;
+        QSaveFile file(QDir(dir).filePath(stem + QStringLiteral("_LineQuality.csv")));
+        if (file.open(QIODevice::WriteOnly)) {
+            QTextStream csv(&file);
+            csv << "row_1based,sync_errors_of_64,weak_bit_percent_ch125,display_pixels_changed_ch125,gap_before\n";
+            for (std::size_t i = 0; i < quality_.size(); ++i) {
+                const auto& q = quality_[i];
+                csv << i + 1 << ',' << q.syncErrors << ',' << 100.0 * q.weakBits / (30 * width_)
+                    << ',' << q.replaced << ',' << int(q.gap) << '\n';
+            }
+            csv.flush();
+            file.commit();
+        }
+    }
     // 10.8 um, cold tops coloured.
     if (present(4)) {
         const QImage t = channel8(4, instrument_ != QLatin1String("AVHRR"));
@@ -357,18 +472,31 @@ void MeteorDemod::configure(double sampleRate, double bitRate) {
     fs_ = sampleRate;
     rb_ = bitRate;
     T_ = fs_ / rb_;
-    // Carrier loop: noise bandwidth about 3.8 kHz -- wide enough for the Doppler rate of a low pass,
-    // two decades under the bit rate so the Manchester data does not leak into it. (Simulated: 1.2 to
-    // 3.8 kHz make no measurable difference to the bit error rate.)
-    const double zeta = 0.707, bn = 3800.0 / fs_;
+    // Average phase error across short blocks to reject the Manchester transitions.
+    const double zeta = 0.707, bn = 850.0 / fs_;
     const double wn = 2.0 * bn / (zeta + 1.0 / (4.0 * zeta));
     kp_ = 2.0 * zeta * wn;
     ki_ = wn * wn;
-    // Bit clock loop (Mueller & Muller on the Manchester matched filter), per bit.
-    const double tb = 0.004, tz = 1.0;
-    const double twn = tb / (tz + 1.0 / (4.0 * tz));
-    tKp_ = 2.0 * tz * twn;
-    tKi_ = twn * twn;
+    // A band-limited Manchester pulse. Smoothing the two half-bit rectangles
+    // accounts for the rounded transitions observed in the 3 MS/s downlink.
+    radius_ = int(std::ceil(0.85 * T_));
+    const int count = 2 * radius_ + 1;
+    taps_.resize(phases_ * count);
+    for (int p = 0; p < phases_; ++p) {
+        auto* taps = taps_.data() + p * count;
+        double dc = 0.0;
+        for (int i = -radius_; i <= radius_; ++i) {
+            const double u = (i - double(p) / phases_) / T_;
+            const double scale = 0.08 * std::sqrt(2.0);
+            taps[i + radius_] = float(0.5 * (std::erf((u + 0.5) / scale) +
+                std::erf((u - 0.5) / scale) - 2.0 * std::erf(u / scale)));
+            dc += taps[i + radius_];
+        }
+        // Reject the residual carrier even for non-integer samples per bit.
+        for (int i = 0; i < count; ++i) taps[i] -= float(dc / count);
+    }
+    tKp_ = 0.00055;
+    tKi_ = 0.00000025;
     acqLength_ = std::size_t(1) << 16;
     while (double(acqLength_) / fs_ < 0.02) acqLength_ <<= 1;
     reset();
@@ -378,20 +506,22 @@ void MeteorDemod::reset() {
     phase_ = freq_ = 0.0;
     amp_ = 0.0;
     pow_ = 0.0;
-    cum_.clear();
-    base_ = 0.0;
+    history_.clear();
     next_ = 0.0;
     period_ = T_;
-    prevY_ = 0.0;
     yAvg_ = 1.0;
     yVar_ = 1.0;
     lock_ = 0.0;
     snrDb_ = 0.0;
-    sum_ = 0.0;
     acquiring_ = true;
     acqBuf_.clear();
-    sampleIndex_ = 0;
-    pending_.clear();
+    acquisitions_ = 0;
+}
+
+void MeteorDemod::reacquire() {
+    const int count = acquisitions_;
+    reset();
+    acquisitions_ = count;
 }
 
 void MeteorDemod::acquire() {
@@ -423,7 +553,14 @@ void MeteorDemod::acquire() {
     const double den = l - 2.0 * c + r;
     const double frac = std::fabs(den) > 1e-30 ? 0.5 * (l - r) / den : 0.0;
     freq_ = kTwoPi * (double(best) + std::clamp(frac, -0.5, 0.5)) / double(n);
-    phase_ = 0.0;
+    std::complex<double> carrier{};
+    const auto step = std::polar(1.0, -freq_);
+    std::complex<double> osc{1.0, 0.0};
+    for (std::size_t i = 0; i < 2048; ++i) {
+        carrier += std::complex<double>(acqBuf_[i]) * osc;
+        osc *= step;
+    }
+    phase_ = std::arg(carrier);
     double p = 0.0;
     for (const auto& z : acqBuf_) p += std::norm(z);
     pow_ = p / double(acqBuf_.size());
@@ -450,80 +587,81 @@ void MeteorDemod::process(const std::vector<std::complex<float>>& iq, std::vecto
 
 void MeteorDemod::runSamples(const std::complex<float>* x, std::size_t n, std::vector<float>& soft,
                              std::vector<std::complex<float>>* constellation) {
-    // 1. carrier loop and detection: the quadrature part, normalised by the carrier amplitude.
-    std::vector<double> d(n);
-    double ph = phase_, fr = freq_, amp = amp_, pw = pow_;
-    for (std::size_t i = 0; i < n; ++i) {
-        const std::complex<double> z = std::complex<double>(x[i]) * std::complex<double>(std::cos(-ph), std::sin(-ph));
-        pw += 1e-4 * (std::norm(z) - pw);
-        amp += 2e-4 * (z.real() - amp);
-        const double a = std::max(std::fabs(amp), 1e-3 * std::sqrt(pw) + 1e-12);
-        const double err = std::clamp(z.imag() / a, -1.5, 1.5);
-        fr += ki_ * err;
-        ph += fr + kp_ * err;
-        if (ph > kPi) ph -= kTwoPi; else if (ph < -kPi) ph += kTwoPi;
-        d[i] = z.imag() / a;
-    }
-    phase_ = ph; freq_ = fr; amp_ = amp; pow_ = pw;
-    // Carrier on the wrong side (amplitude negative means a pi slip): flip it back.
-    if (amp_ < 0.0) { phase_ += kPi; amp_ = -amp_; }
-
-    // 2. cumulative sum, sample k covers [k, k+1).
-    if (cum_.empty()) { cum_.push_back(0.0); base_ = double(sampleIndex_); sum_ = 0.0; }
-    const bool first = next_ == 0.0;
-    cum_.reserve(cum_.size() + n);
-    for (std::size_t i = 0; i < n; ++i) { sum_ += d[i]; cum_.push_back(sum_); }
-    sampleIndex_ += n;
-    const double end = base_ + double(cum_.size() - 1);   // time up to which the integral is known
-    auto C = [&](double t) {
-        const double rel = t - base_;
-        if (rel <= 0.0) return cum_.front();
-        const std::size_t k = std::size_t(rel);
-        if (k + 1 >= cum_.size()) return cum_.back();
-        const double f = rel - double(k);
-        return cum_[k] + f * (cum_[k + 1] - cum_[k]);
-    };
-    auto mf = [&](double t) { return 2.0 * C(t - 0.5 * T_) - C(t - T_) - C(t); };
-    if (first) {
-        // Choose the bit-clock phase: 32 candidates over one bit, energy over the available bits.
-        const double span = std::min(end - base_ - 2.0 * T_, 4000.0 * T_);
-        double bestE = -1.0, bestP = 0.0;
-        for (int k = 0; k < 32; ++k) {
-            const double p = base_ + T_ + T_ * k / 32.0;
-            double e = 0.0;
-            for (double t = p; t < base_ + span; t += T_) e += std::fabs(mf(t));
-            if (e > bestE) { bestE = e; bestP = p; }
+    // Recursive mixer within a short block. Re-anchor it at each loop update
+    // so that oscillator roundoff never accumulates across blocks.
+    history_.reserve(history_.size() + n);
+    for (std::size_t at = 0; at < n; at += 32) {
+        const std::size_t count = std::min<std::size_t>(32, n - at);
+        auto osc = std::polar(1.0, -phase_);
+        const auto step = std::polar(1.0, -freq_);
+        std::complex<double> mean{};
+        double power = 0.0;
+        for (std::size_t j = 0; j < count; ++j) {
+            const auto z = std::complex<double>(x[at + j]) * osc;
+            osc *= step;
+            mean += z;
+            power += std::norm(z);
+            history_.emplace_back(float(z.imag()), float(z.real()));
         }
-        next_ = bestP;
-        period_ = T_;
+        const double dt = double(count);
+        pow_ += 1e-4 * (power - dt * pow_);
+        amp_ += 2e-4 * (mean.real() - dt * amp_);
+        const double scale = std::max(std::abs(amp_), 0.10 * std::sqrt(pow_) + 1e-12);
+        const double error = std::clamp(mean.imag() / scale, -dt, dt);
+        phase_ += freq_ * dt + kp_ * error;
+        freq_ += ki_ * error;
+        phase_ = std::remainder(phase_, kTwoPi);
     }
-    // 3. bits: matched filter at the clock, Mueller & Muller timing error, soft value out.
-    while (next_ + 1.0 <= end) {
-        const double y = mf(next_);
-        // Mueller & Muller, sign chosen so that a late clock is pulled back (checked in simulation).
-        const double e = (y >= 0.0 ? prevY_ : -prevY_) - (prevY_ >= 0.0 ? y : -y);
-        prevY_ = y;
-        const double ay = std::fabs(y);
+
+    const int count = 2 * radius_ + 1;
+    auto matched = [&](double t) {
+        const int i = int(t);
+        const int p = std::min(phases_ - 1, int((t - i) * phases_));
+        const auto* x0 = history_.data() + i - radius_;
+        const auto* taps = taps_.data() + p * count;
+        std::complex<float> z{};
+        for (int j = 0; j < count; ++j) z += x0[j] * taps[j];
+        return z;
+    };
+    const double delta = 0.12 * T_;
+    const double end = double(history_.size()) - radius_ - delta;
+    if (next_ == 0.0) {
+        double best = -1.0;
+        for (int p = 0; p < 32; ++p) {
+            const double first = radius_ + delta + T_ * p / 32.0;
+            double score = 0.0;
+            for (double t = first; t < std::min(end, first + 4000.0 * T_); t += T_)
+                score += std::abs(matched(t).real());
+            if (score > best) { best = score; next_ = first; }
+        }
+        yAvg_ = std::max(1e-9, best / 4000.0);
+    }
+    soft.reserve(soft.size() + std::size_t(n / T_) + 1);
+    while (next_ < end) {
+        const auto z = matched(next_);
+        const double y = z.real();
+        const double ay = std::abs(y);
         yAvg_ += 0.002 * (ay - yAvg_);
         yVar_ += 0.002 * ((ay - yAvg_) * (ay - yAvg_) - yVar_);
-        const double en = std::clamp(e / std::max(yAvg_, 1e-9), -2.0, 2.0);
-        period_ += tKi_ * en * T_ * 0.25;
-        period_ = std::clamp(period_, T_ * 0.995, T_ * 1.005);
-        next_ += period_ + tKp_ * en * T_ * 0.25;
-        const float s = float(y / std::max(yAvg_, 1e-9));
-        soft.push_back(s);
-        if (constellation && constellation->size() < 4096) constellation->emplace_back(s, 0.0f);
+        const double gain = 1.0 / std::max(yAvg_, 1e-9);
+        // Early/late gradient of the matched pulse, with limited influence
+        // from near-zero decisions and impulsive interference.
+        const double slope = matched(next_ + delta).real() - matched(next_ - delta).real();
+        const double error = std::clamp(slope * gain * std::clamp(y * gain, -1.0, 1.0), -2.0, 2.0);
+        period_ = std::clamp(period_ + tKi_ * error * T_, T_ * 0.999, T_ * 1.001);
+        next_ += period_ + tKp_ * error * T_;
+        soft.push_back(float(y * gain));
+        if (constellation && constellation->size() < 4096)
+            constellation->emplace_back(float(y * gain), float(z.imag() * gain));
+    }
+    const auto drop = std::size_t(std::max(0.0, next_ - radius_ - delta - 1.0));
+    if (drop > 0) {
+        history_.erase(history_.begin(), history_.begin() + drop);
+        next_ -= double(drop);
     }
     const double snr = yAvg_ * yAvg_ / std::max(yVar_, 1e-12);
     snrDb_ = 10.0 * std::log10(std::max(snr, 1e-6));
     lock_ = std::clamp((snrDb_ - 3.0) / 10.0, 0.0, 1.0);
-    // 4. drop what the clock has passed (keep two bits of history).
-    const double keepFrom = next_ - 3.0 * T_ - 2.0;
-    if (keepFrom - base_ > 65536.0) {
-        const std::size_t drop = std::size_t(keepFrom - base_);
-        cum_.erase(cum_.begin(), cum_.begin() + long(drop));
-        base_ += double(drop);
-    }
 }
 
 // =============================================================================================
@@ -534,63 +672,89 @@ constexpr int kFrameBits = 8192;
 }
 
 void MeteorDeframer::reset() {
-    win_.clear();
     bits_.clear();
-    state_ = 0;
-    inverted_ = false;
-    misses_ = good_ = 0;
-    untilMarker_ = 0;
-    collecting_ = false;
-    reg_ = 0;
+    inverted_ = locked_ = gap_ = false;
+    misses_ = 0;
+    frames_ = flywheel_ = markerErrors_ = losses_ = 0;
 }
 
-void MeteorDeframer::startFrame() {
-    bits_.clear();
-    bits_.reserve(kFrameBits);
-    collecting_ = true;
-    untilMarker_ = kFrameBits;
-}
+std::vector<MeteorDeframer::Frame> MeteorDeframer::feed(const std::vector<float>& soft) {
+    std::vector<Frame> out;
+    bits_.insert(bits_.end(), soft.begin(), soft.end());
+    auto marker = [&](std::size_t pos) {
+        std::uint32_t word = 0;
+        for (int i = 0; i < 32; ++i) word = (word << 1) | (bits_[pos + i] > 0);
+        return word;
+    };
+    // Normalised soft correlation. Clip spikes so one strong impulse cannot
+    // decide the frame polarity or drown out the rest of the marker.
+    auto score = [&](std::size_t pos) {
+        float dot = 0, energy = 0;
+        for (int i = 0; i < 32; ++i) {
+            const float b = std::clamp(bits_[pos + i], -2.5f, 2.5f);
+            dot += (kAsm & (0x80000000u >> i)) ? b : -b;
+            energy += b * b;
+        }
+        return dot / std::sqrt(32 * energy + 1e-12f);
+    };
 
-std::vector<std::vector<std::uint8_t>> MeteorDeframer::feed(const std::vector<float>& soft) {
-    std::vector<std::vector<std::uint8_t>> out;
-    for (float b : soft) {
-        reg_ = (reg_ << 1) | (b > 0.0f ? 1u : 0u);
-        if (collecting_) {
-            bits_.push_back(b);
-            if (--untilMarker_ > 0) continue;
-            // 8192 bits since the last marker: the last 32 are the next marker.
-            const int err = std::popcount(reg_ ^ (inverted_ ? ~kAsm : kAsm));
-            markerErrors_ += std::size_t(err);
-            const bool markerOk = err <= (state_ == 1 ? 5 : 8);
-            if (markerOk || (state_ == 2 && misses_ < 4)) {
-                if (state_ == 1 && !markerOk) { state_ = 0; collecting_ = false; continue; }
-                state_ = 2;
-                if (markerOk) misses_ = 0; else { ++misses_; ++flywheel_; }
-                // The frame: marker as sent plus the 8160 bits that followed it.
-                std::vector<std::uint8_t> f(1024, 0);
-                f[0] = 0x1A; f[1] = 0xCF; f[2] = 0xFC; f[3] = 0x1D;
-                for (int i = 0; i < kFrameBits - 32; ++i) {
-                    const bool bit = (bits_[std::size_t(i)] > 0.0f) != inverted_;
-                    if (bit) f[std::size_t(4 + i / 8)] |= std::uint8_t(0x80u >> (i % 8));
+    std::size_t pos = 0;
+    while (bits_.size() - pos >= kFrameBits + 32) {
+        if (!locked_) {
+            // Check every offset, including candidates inside an earlier false
+            // hit. Keep two frames of lookahead for weak-signal confirmation.
+            if (bits_.size() - pos < 2 * kFrameBits + 32) break;
+            auto word = marker(pos);
+            while (bits_.size() - pos >= 2 * kFrameBits + 32) {
+                const int errors = std::popcount(word ^ kAsm);
+                if (errors <= 8 || errors >= 24) {
+                    const float sign = errors >= 24 ? -1.f : 1.f;
+                    const float a = score(pos) * sign;
+                    const float b = score(pos + kFrameBits) * sign;
+                    if (a > 0.38f && b > 0.32f) {
+                        const float c = score(pos + 2 * kFrameBits) * sign;
+                        if (a + b > 1.65f || (c > 0.32f && a + b + c > 1.87f)) {
+                            inverted_ = sign < 0;
+                            locked_ = true;
+                            misses_ = 0;
+                            break;
+                        }
+                    }
                 }
-                out.push_back(std::move(f));
-                ++frames_;
-                startFrame();
-            } else {
-                state_ = 0;
-                collecting_ = false;
+                word = (word << 1) | (bits_[pos + 32] > 0);
+                ++pos;
             }
-            continue;
+            if (!locked_) break;
         }
-        // Search: the marker in either polarity, at most 3 bits wrong.
-        const int e0 = std::popcount(reg_ ^ kAsm), e1 = std::popcount(reg_ ^ ~kAsm);
-        if (std::min(e0, e1) <= 3) {
-            inverted_ = e1 < e0;
-            state_ = 1;
+        const auto next = pos + kFrameBits;
+        const float confidence = score(next) * (inverted_ ? -1.f : 1.f);
+        if (confidence < 0.35f) {
+            if (++misses_ > 4) {
+                ++losses_;
+                gap_ = true;
+                locked_ = false;
+                ++pos;
+                continue;
+            }
+            ++flywheel_;
+        } else {
             misses_ = 0;
-            startFrame();
         }
+        markerErrors_ += std::popcount(marker(next) ^ (inverted_ ? ~kAsm : kAsm));
+        auto& frame = out.emplace_back();
+        frame.discontinuity = gap_;
+        gap_ = false;
+        for (int i = 0; i < 4; ++i) frame.bytes[i] = std::uint8_t(kAsm >> (24 - 8 * i));
+        for (int i = 32; i < kFrameBits; ++i) {
+            if (std::abs(bits_[pos + i]) < 0.70f)
+                frame.weak[i / 8] |= std::uint8_t(0x80u >> (i % 8));
+            if ((bits_[pos + i] > 0) != inverted_)
+                frame.bytes[i / 8] |= std::uint8_t(0x80u >> (i % 8));
+        }
+        ++frames_;
+        pos = next;
     }
+    bits_.erase(bits_.begin(), bits_.begin() + pos);
     return out;
 }
 
@@ -602,10 +766,14 @@ constexpr std::size_t kLineBits = 11850 * 8;
 }
 
 void MsuMrReader::reset() {
+    weakBits_.clear();
+    gap_ = false;
     bits_.clear();
     pos_ = 0;
     locked_ = false;
     misses_ = 0;
+    lines_ = 0;
+    referenceTime_ = 0.0;
     serialVotes_ = {};
     lastTime_ = 0.0;
 }
@@ -617,29 +785,65 @@ int MsuMrReader::serial() const {
     return best;
 }
 
-void MsuMrReader::feedFrame(const std::uint8_t* frame, Imager& imager) {
+void MsuMrReader::feedFrame(const MeteorDeframer::Frame& frame, Imager& imager, const QDateTime& referenceUtc) {
+    if (referenceTime_ == 0.0) {
+        const auto reference = referenceUtc.isValid() ? referenceUtc : QDateTime::currentDateTimeUtc();
+        referenceTime_ = double(reference.toSecsSinceEpoch());
+    }
+    if (frame.discontinuity) {
+        gap_ = true;
+        weakBits_.clear();
+        // A partial scan must not be joined to data from a later lock.
+        bits_.clear();
+        pos_ = 0;
+        locked_ = false;
+        lastTime_ = 0;
+    }
     static const int kStart[4] = {22, 278, 534, 790};
     static const int kLen[4] = {238, 238, 238, 234};
     for (int part = 0; part < 4; ++part)
         for (int i = 0; i < kLen[part]; ++i) {
-            const std::uint8_t v = frame[kStart[part] + i];
-            for (int b = 7; b >= 0; --b) bits_.push_back((v >> b) & 1u);
+            const auto index = kStart[part] + i;
+            for (int b = 7; b >= 0; --b) {
+                bits_.push_back((frame.bytes[index] >> b) & 1u);
+                weakBits_.push_back((frame.weak[index] >> b) & 1u);
+            }
         }
     auto syncErrors = [&](std::size_t at) {
         std::uint64_t r = 0;
         for (int i = 0; i < 64; ++i) r = (r << 1) | bits_[at + std::size_t(i)];
         return std::popcount(r ^ kMsuSync);
     };
+    // Weight disagreements on reliable bits twice as heavily. Combining
+    // two 64-bit markers at the exact scan period rejects random matches.
+    auto reliableErrors = [&](std::size_t at) {
+        int errors = 0;
+        for (int i = 0; i < 64; ++i) {
+            const auto expected = (kMsuSync >> (63 - i)) & 1u;
+            if (!weakBits_[at + i] && bits_[at + i] != expected) ++errors;
+        }
+        return errors;
+    };
+    auto paired = [&](std::size_t at, int errors) {
+        if (errors > 16) return false;
+        const int total = errors + syncErrors(at + kLineBits);
+        return total <= 28 && total + reliableErrors(at) + reliableErrors(at + kLineBits) <= 34;
+    };
     for (;;) {
         if (!locked_) {
-            if (bits_.size() < pos_ + 64) break;
+            if (bits_.size() < pos_ + kLineBits + 64) break;
             std::uint64_t r = 0;
             std::size_t i = pos_;
             for (int k = 0; k < 64; ++k) r = (r << 1) | bits_[i + std::size_t(k)];
             bool found = false;
             for (;;) {
-                if (std::popcount(r ^ kMsuSync) <= 6) { found = true; break; }
-                if (i + 64 >= bits_.size()) break;
+                const int errors = std::popcount(r ^ kMsuSync);
+                // A damaged line header needs an independent marker exactly one scan later.
+                if (errors <= 6 || paired(i, errors)) {
+                    found = true;
+                    break;
+                }
+                if (i + kLineBits + 64 >= bits_.size()) break;
                 r = (r << 1) | bits_[i + 64];
                 ++i;
             }
@@ -649,32 +853,48 @@ void MsuMrReader::feedFrame(const std::uint8_t* frame, Imager& imager) {
             misses_ = 0;
         }
         if (bits_.size() < pos_ + kLineBits + 64) break;
-        if (syncErrors(pos_) > 10) {
+        const int errors = syncErrors(pos_);
+        if (errors > 13 && !paired(pos_, errors)) {
             // Marker damaged: keep the line only when the next marker is where it should be;
             // otherwise the stream slipped (frames lost upstream) and the line is not whole.
-            if (++misses_ > 3 || syncErrors(pos_ + kLineBits) > 10) { locked_ = false; ++pos_; continue; }
+            if (++misses_ > 3 || syncErrors(pos_ + kLineBits) > 12) {
+                locked_ = false;
+                gap_ = true;
+                ++pos_;
+                continue;
+            }
         } else {
             misses_ = 0;
         }
         std::vector<std::uint8_t> line(11850, 0);
         for (std::size_t k = 0; k < kLineBits; ++k)
             if (bits_[pos_ + k]) line[k / 8] |= std::uint8_t(0x80u >> (k % 8));
-        takeLine(line, imager);
+        takeLine(line, imager, errors);
+        gap_ = false;
         pos_ += kLineBits;
     }
     if (pos_ > 4 * kLineBits) {
         const std::size_t drop = pos_ - kLineBits / 4;
         bits_.erase(bits_.begin(), bits_.begin() + long(drop));
+        weakBits_.erase(weakBits_.begin(), weakBits_.begin() + long(drop));
         pos_ -= drop;
     }
 }
 
-void MsuMrReader::takeLine(const std::vector<std::uint8_t>& b, Imager& imager) {
-    static thread_local std::array<std::vector<std::uint16_t>, 6> ch;
+void MsuMrReader::takeLine(const std::vector<std::uint8_t>& b, Imager& imager, int syncErrors) {
+    std::array<std::vector<std::uint16_t>, 3> weak;
+    for (std::size_t k = 0; k < displaySlots.size(); ++k) {
+        weak[k].resize(1572);
+        for (int x = 0; x < 1572; ++x) {
+            const auto at = pos_ + (50 + (x / 4) * 30 + displaySlots[k] * 5) * 8 + (x % 4) * 10;
+            for (int j = 0; j < 10; ++j)
+                weak[k][x] |= std::uint16_t(weakBits_[at + j] << (9 - j));
+        }
+    }
+    std::array<std::array<std::uint16_t, 1572>, 6> ch;
     std::array<const std::uint16_t*, 6> slotPtr{};
     for (int c = 0; c < 6; ++c) {
         auto& v = ch[std::size_t(c)];
-        v.resize(1572);
         for (int g = 0; g < 393; ++g) {
             const std::size_t p = std::size_t(50 + g * 30 + c * 5);
             const std::uint64_t w = (std::uint64_t(b[p]) << 32) | (std::uint64_t(b[p + 1]) << 24) |
@@ -686,14 +906,14 @@ void MsuMrReader::takeLine(const std::vector<std::uint8_t>& b, Imager& imager) {
         }
         slotPtr[std::size_t(c)] = v.data();
     }
-    // Moscow time of day; the date is the reception's (UTC).
-    if (!day_.isValid()) day_ = QDateTime::currentDateTimeUtc().date();
+    // The downlink carries Moscow time of day only. Choose the UTC day
+    // closest to the recording start, also across Moscow and UTC midnight.
     double t = 0.0;
     if (b[8] < 24 && b[9] < 60 && b[10] < 60) {
         const double sod = b[8] * 3600.0 + b[9] * 60.0 + b[10] + b[11] / 255.0 - 3 * 3600.0;
-        t = double(QDateTime(day_, QTime(0, 0), QTimeZone::utc()).toSecsSinceEpoch()) + sod;
+        t = std::round((referenceTime_ - sod) / 86400.0) * 86400.0 + sod;
     }
-    imager.addLine(slotPtr, t);
+    imager.addMeteorLine(slotPtr, t, weak, syncErrors, gap_);
     ++serialVotes_[std::size_t(b[12] >> 4)];
     lastTime_ = t;
     ++lines_;

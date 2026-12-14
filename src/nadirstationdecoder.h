@@ -70,6 +70,7 @@ public:
     void setSymbolRate(double symbolRate);
     double symbolRate() const { return symbolRate_; }
     void setIngressBackpressureEnabled(bool enabled);
+    void setMeteorRecordingStart(const QDateTime& utc) { meteorRecordingStart_ = utc; }
     void setSourceLabel(const QString& label) { sourceLabel_ = label; }
     // Which spacecraft the operator selected. The decoder needs it to place its
     // products under a per-spacecraft folder: a timestamp alone does not say
@@ -439,7 +440,8 @@ private:
     qint64 polarProgressMs_ = 0;
     double polarSnrY1_ = 0.0, polarSnrY2_ = 0.0;
     int polarPasses_ = 0;
-    std::size_t polarFramesBefore_ = 0;
+    QDateTime meteorRecordingStart_;
+    double meteorLastSyncMs_ = 0.0;
     void processGgakSamples(const std::vector<std::complex<float>>& iq);
     void resetGgak();
     void storeGgakFrame(const nadirstation::ggak::Frame& frame);

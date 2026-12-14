@@ -2,15 +2,14 @@
 //
 //   MetOp   QpskDemod (RRC 0.5, 2.3333 Msym/s, carrier search +-100 kHz for Doppler) -> HritDecoder
 //           (soft Viterbi, tolerant sync, RS) on its own thread -> AVHRR/3 lines (VCID 9)
-//   METEOR  MeteorDemod (carrier PLL on the residual carrier, Manchester matched filter, M&M clock)
+//   METEOR  MeteorDemod (carrier PLL on the residual carrier, Manchester matched filter, early/late clock)
 //           -> soft bits -> MeteorDeframer -> MsuMrReader -> MSU-MR lines
 //   both    -> Imager: the picture grows on the Live page while the pass comes in; when the lines
 //              stop for 30 s (end of pass) or reception ends, every channel and the composites are
 //              written to <root>/<MetOp|METEOR>/<time of the first line>/ and shown on the Images page.
 //
 // Simulated thresholds (synthetic signal made from the real CADUs of our own passes, Doppler
-// 23 kHz drifting 400 Hz/s, 30 ppm clock error): MetOp 99 % of CADUs at Es/N0 1.5 dB (6 MS/s);
-// METEOR within 0.1 dB of a receiver that knows the carrier and the clock exactly.
+// 23 kHz drifting 400 Hz/s, 30 ppm clock error): MetOp 99 % of CADUs at Es/N0 1.5 dB (6 MS/s).
 #include "nadirstationdecoder.h"
 #include "runtime_logger.h"
 #include <QCoreApplication>
@@ -60,7 +59,7 @@ void NadirStationDecoder::resetPolar() {
     polarLinesSeen_ = 0;
     polarPreviewMs_ = polarProgressMs_ = 0;
     polarSnrY1_ = polarSnrY2_ = 0.0;
-    polarFramesBefore_ = 0;
+    meteorLastSyncMs_ = 0.0;
 }
 
 void NadirStationDecoder::publishPolarPreview(bool force) {
@@ -76,7 +75,7 @@ void NadirStationDecoder::publishPolarPreview(bool force) {
     const QDateTime t = polarImager_->firstTime();
     const QString stamp = t.isValid() ? t.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss 'UTC'")) : QStringLiteral("live");
     emit hritLivePreviewReady(stamp, img, QStringLiteral("%1 · %2 lines · %3")
-        .arg(isMetop() ? QStringLiteral("MetOp AVHRR") : QStringLiteral("METEOR MSU-MR")).arg(lines).arg(what));
+        .arg(isMetop() ? QStringLiteral("MetOp AVHRR") : QStringLiteral("METEOR MSU-MR · despeckled")).arg(lines).arg(what));
 }
 
 void NadirStationDecoder::finalizePolarPass(const QString& why) {
@@ -94,7 +93,8 @@ void NadirStationDecoder::finalizePolarPass(const QString& why) {
     int scidSeen = -1;
     // TLE for the map products: the Passes page's cache (Celestrak / SatNOGS downloads) and any
     // .tle / .txt beside the program, matched on the NORAD number of the satellite heard.
-    auto findTle = [](int norad, double* epoch) {
+    auto findTle = [first](int norad, double* epoch) {
+        const double target = double(first.isValid() ? first.toSecsSinceEpoch() : QDateTime::currentSecsSinceEpoch());
         nadirstation::pass::TleEntry best;
         *epoch = -1.0;
         if (norad == 0) return best;
@@ -109,7 +109,10 @@ void NadirStationDecoder::finalizePolarPass(const QString& why) {
             for (const auto& e : nadirstation::pass::parseTle(file.readAll().toStdString())) {
                 if (e.norad != norad) continue;
                 nadirstation::pass::Tracker t(e);
-                if (t.valid() && t.epochUnix() > *epoch) { *epoch = t.epochUnix(); best = e; }
+                if (t.valid() && (*epoch < 0 || std::abs(t.epochUnix() - target) < std::abs(*epoch - target))) {
+                    *epoch = t.epochUnix();
+                    best = e;
+                }
             }
         }
         return best;
@@ -195,7 +198,14 @@ void NadirStationDecoder::finalizePolarPass(const QString& why) {
             link = QJsonObject{{QStringLiteral("cadus_rs_ok"), qint64(st.cadusWithGoodRs)}, {QStringLiteral("cadus_sync"), qint64(st.cadusWithSync)},
                                {QStringLiteral("cadus_corrected"), qint64(st.cadusCorrected)}, {QStringLiteral("fec"), QStringLiteral("K=7 convolutional, punctured rate 3/4, soft Viterbi; RS(255,223) I=4")}};
         } else {
-            link = QJsonObject{{QStringLiteral("frames"), qint64(meteorDeframer_.frames())}, {QStringLiteral("flywheel_frames"), qint64(meteorDeframer_.flywheelFrames())}};
+            link = QJsonObject{
+                {QStringLiteral("frames"), qint64(meteorDeframer_.frames())},
+                {QStringLiteral("flywheel_frames"), qint64(meteorDeframer_.flywheelFrames())},
+                {QStringLiteral("date_source"), meteorRecordingStart_.isValid() ? QStringLiteral("recording filename UTC") : QStringLiteral("reception UTC")},
+                {QStringLiteral("sync_losses"), qint64(meteorDeframer_.lockLosses())},
+                {QStringLiteral("carrier_acquisitions"), meteorDemod_.acquisitions()},
+                {QStringLiteral("marker_bit_errors"), qint64(meteorDeframer_.markerErrorsTotal())},
+                {QStringLiteral("image_processing"), QStringLiteral("CH1-6: received 10-bit counts x 64. Despeckled: display estimates using soft decisions and nearby pixels. LineQuality: weak bits have normalized magnitude below 0.70.")}};
         }
         QJsonObject root{
             {QStringLiteral("schema"), QStringLiteral("NadirStation.Polar.Observation.v1")},
@@ -279,12 +289,21 @@ void NadirStationDecoder::processPolarSamples(const std::vector<std::complex<flo
         meteorDemod_.process(iq, soft, &cons);
         carrierOffsetHz_ = float(meteorDemod_.carrierOffsetHz());
         lockMeasure = float(meteorDemod_.lockMeasure());
-        // Soft bits on the real axis, spread vertically a little so the two clusters read as such.
-        for (std::size_t i = 0; i < cons.size(); ++i) cons[i].imag(0.15f * float(int(i % 7) - 3) / 3.0f);
         publishConstellation(cons);
-        for (auto& f : meteorDeframer_.feed(soft)) {
-            archiveFrame(QStringLiteral("meteor_hrpt_frames.bin"), f.data(), qsizetype(f.size()));
-            if (polarImager_) { msumr_.feedFrame(f.data(), *polarImager_); mtvza_.feedFrame(f.data(), msumr_.lastTime()); }
+        for (const auto& frame : meteorDeframer_.feed(soft)) {
+            meteorLastSyncMs_ = polarStreamMs_;
+            archiveFrame(QStringLiteral("meteor_hrpt_frames.bin"), frame.bytes.data(), qsizetype(frame.bytes.size()));
+            if (polarImager_) {
+                msumr_.feedFrame(frame, *polarImager_, meteorRecordingStart_);
+                mtvza_.feedFrame(frame.bytes.data(), msumr_.lastTime());
+            }
+        }
+        // Reception may have started on noise or lost the pilot in a fade.
+        // Re-run acquisition without discarding the pass or its statistics.
+        if (!meteorDeframer_.locked() && polarStreamMs_ - meteorLastSyncMs_ > 1200.0) {
+            meteorDemod_.reacquire();
+            meteorDeframer_.discardPending();
+            meteorLastSyncMs_ = polarStreamMs_;
         }
         good = meteorDeframer_.frames() - meteorDeframer_.flywheelFrames();
         sync = meteorDeframer_.frames();
@@ -300,10 +319,15 @@ void NadirStationDecoder::processPolarSamples(const std::vector<std::complex<flo
         }
         polarLinesSeen_ = lines;
         polarLastLineMs_ = polarStreamMs_;
-    } else if (lines > 20 && polarStreamMs_ - polarLastLineMs_ > kPassEndSilenceMs) {
+    } else if (lines >= (metop ? 21 : 2) && polarStreamMs_ - polarLastLineMs_ > kPassEndSilenceMs) {
         finalizePolarPass(QStringLiteral("no lines for 30 s"));
         // Next pass: search the carrier again.
-        if (metop) metopDemod_.reset(); else { meteorDemod_.reset(); meteorDeframer_.reset(); msumr_.reset(); }
+        if (metop) metopDemod_.reset(); else {
+            meteorDemod_.reset();
+            meteorDeframer_.reset();
+            meteorLastSyncMs_ = polarStreamMs_;
+            msumr_.reset();
+        }
         avhrr_.reset();
     }
     publishPolarPreview(false);
@@ -332,8 +356,10 @@ void NadirStationDecoder::processPolarSamples(const std::vector<std::complex<flo
                   .arg(service).arg(carrierOffsetHz_, 0, 'f', 0).arg(lockMeasure * 100.0f, 0, 'f', 1)
             : metop ? QStringLiteral("%1: RS ok %2 / sync %3; AVHRR lines %4; carrier %5 Hz")
                           .arg(service).arg(good).arg(sync).arg(lines).arg(carrierOffsetHz_, 0, 'f', 0)
-                    : QStringLiteral("%1: frames %2 (%3 on the flywheel); MSU-MR lines %4; carrier %5 Hz")
-                          .arg(service).arg(sync).arg(meteorDeframer_.flywheelFrames()).arg(lines).arg(carrierOffsetHz_, 0, 'f', 0);
+                    : QStringLiteral("%1: %2 frames, %3 held, %4 MSU-MR lines, carrier %5 Hz, marker BER %6%, lock losses %7")
+                          .arg(service).arg(sync).arg(meteorDeframer_.flywheelFrames()).arg(lines).arg(carrierOffsetHz_, 0, 'f', 0)
+                          .arg(100.0 * meteorDeframer_.markerErrorsTotal() / (32.0 * sync), 0, 'f', 2)
+                          .arg(meteorDeframer_.lockLosses());
         emit statusMessage(msg);
         nadirstation::log::write(msg);
     }

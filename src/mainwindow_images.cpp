@@ -1045,6 +1045,8 @@ void MainWindow::loadImagePaths(const QStringList& paths, const QString& timesta
                 {QStringLiteral("RGB_221_FalseColour"), QStringLiteral("RGB · 221 false colour")},
                 {QStringLiteral("RGB_321_NaturalColour"), QStringLiteral("RGB · 321 natural colour")},
                 {QStringLiteral("RGB_IR_FalseColour"), QStringLiteral("RGB · IR false colour (3.7, 10.8, 12 µm)")},
+                {QStringLiteral("IR108_Despeckled"), QStringLiteral("10.8 µm infrared · despeckled")},
+                {QStringLiteral("RGB_221_Despeckled"), QStringLiteral("RGB 221 false colour · despeckled")},
                 {QStringLiteral("IR108_Grey"), QStringLiteral("10.8 µm infrared (cold bright)")},
                 {QStringLiteral("IR108_Enhanced"), QStringLiteral("10.8 µm infrared, cold tops coloured")}};
             static const QRegularExpression elektroL2(QStringLiteral("^ELEKTRO-L_(LRIT|HRIT)_[0-9]{8}_[0-9]{4}_(.+)$"));
@@ -1304,6 +1306,8 @@ QImage MainWindow::processedCurrentImage() const {
     if (src.width() > 4096 || src.height() > 4096) return src;
     const QString sourcePath = currentPaths_.value(product_ ? product_->currentIndex() : -1);
     const QString fileName = QFileInfo(sourcePath).completeBaseName();
+    // MSU-MR provides separate raw and confidence-guided display products.
+    if (fileName.startsWith(QStringLiteral("MSUMR_"))) return src;
     // The labelled projection pictures carry their own text and graticule; no repair or median pass.
     if (fileName.startsWith(QStringLiteral("GK2A_Proj_"), Qt::CaseInsensitive)) return src;
     // ELEKTRO-L xRIT images are shown as decoded: no median, and no line repair either (black rows
@@ -1539,7 +1543,7 @@ void MainWindow::saveCurrentImage() {
     const QString sourcePath = currentPaths_.value(product_->currentIndex());
     const QImage source = sourcePath.isEmpty() ? currentImage_ : QImage(sourcePath);
     QImage out = source.isNull() ? QImage() : source.copy();
-    if (!out.isNull()) {
+    if (!out.isNull() && !QFileInfo(sourcePath).fileName().startsWith(QStringLiteral("MSUMR_"))) {
         out = out.format() == QImage::Format_Grayscale16 || out.format() == QImage::Format_Indexed8
             ? nadirstation::products::repairMissingLinesMedian(out, 2)
             : nadirstation::products::repairMissingLines(out, 8);

@@ -2,7 +2,7 @@
 
 **Meteorological satellite reception and processing station**
 
-By AGcov (BI2QYN) · Version 2.2.1 · [AGPL-3.0](LICENSE)
+By AGcov (BI2QYN) · Version 2.2.2 · [AGPL-3.0](LICENSE)
 
 NADIR Station takes baseband from an SDR or recording on Windows and GNU/Linux. It demodulates the signal, synchronises and corrects frames, then produces imagery and Level-1 and Level-2 products.
 
@@ -27,10 +27,19 @@ NADIR Station takes baseband from an SDR or recording on Windows and GNU/Linux. 
 ## Reception
 
 - Input sources include PlutoSDR over IP or USB, RTL-SDR, HackRF One, USRP B210, SatDump SDR Server and recorded IQ (`.cs16`, `.cs8`, `.cu8`, `.wav`). To change the Pluto IP, open Settings → PlutoSDR network. The factory address is `192.168.2.1`.
+- **Sample rate** lists presets for the active receiver. Choose **Manual** to enter a rate in MS/s. Each input remembers its manual rate until the application closes. File input uses the selected rate as a fallback for raw IQ when the recording has no rate metadata.
 - Live displays a spectrum, waterfall, constellation, SNR trend and lock state. It also records IQ. HackRF offers independent RF amplifier, LNA and VGA controls. Frequency shift and DC Blocking are available in the receiver controls.
 - Enable **Save decoded frames (CADU or native format)** in Settings to save `frames.cadu` for CCSDS downlinks or protocol-specific binary files for other downlinks.
 - The Decoder page displays stage health, the loss funnel, scope traces and a status timeline.
 - Logs and default images use `NadirStationDATA`. The image output location can be changed in Settings.
+
+### METEOR-M HRPT
+
+Select **METEOR HRPT** at 1700 MHz. Start with 3 MS/s on a wideband receiver or 2.4 MS/s on RTL-SDR. Decoder shows the bit error rate measured on frame markers. The uncoded image payload can contain errors even while frame sync is stable.
+
+The MSU-MR folder includes original 10-bit counts scaled by 64 in 16-bit PNGs, plus separate **Despeckled** infrared and RGB 221 display products. The live preview uses the same confidence-guided processing. In `MSUMR_LineQuality.csv`, rows start at 1. Weak bits have a normalized decision magnitude below 0.70. Weak-bit percentages and changed pixel counts cover channels 1, 2 and 5. A gap flag marks the first scan after a detected interruption.
+
+For replay, filenames starting with `yyyy-MM-dd_HH-mm-ss` provide the UTC date for the instrument clock. Other filenames use the reception date.
 
 ### Decode a CADU recording
 

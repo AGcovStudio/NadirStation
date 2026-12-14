@@ -19,8 +19,8 @@
 // METEOR-M2-4 (2026-08-27) passes: the AVHRR and MSU-MR channel images agree pixel for pixel.
 //
 // Soft decisions. MetOp: 8-bit soft symbols into the Viterbi decoder (the GK-2A HRIT path), with
-// Reed-Solomon as the arbiter. METEOR: the Manchester matched filter (integrate the first half-bit,
-// subtract the second, at the tracked bit clock) gives each bit's soft value; the frame marker is
+// Reed-Solomon as the arbiter. METEOR: a fractional-delay Manchester matched filter
+// with early/late timing recovery gives each bit's soft value; the frame marker is
 // found by soft correlation in both polarities and frames are held on a flywheel through a damaged
 // marker; the MSU-MR line marker is matched with a tolerance and also flywheeled.
 //
@@ -34,7 +34,6 @@
 #include <array>
 #include <complex>
 #include <cstdint>
-#include <deque>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -74,6 +73,9 @@ public:
     Imager(QString instrument, int width);
     // One scan line; channels[c] is null when the instrument did not send slot c on this line.
     void addLine(const std::array<const std::uint16_t*, 6>& channels, double unixTime);
+    // Three display channels get separate, confidence-guided copies.
+    void addMeteorLine(const std::array<const std::uint16_t*, 6>& channels, double unixTime,
+                       const std::array<std::vector<std::uint16_t>, 3>& weak, int syncErrors, bool gap);
     int lines() const;
     // Channel slot names as the user writes them in RGB formulas.
     static QStringList slotNames(const QString& instrument);
@@ -92,7 +94,12 @@ public:
     std::vector<double> lineTimes() const;
     std::vector<std::uint16_t> slotCounts(int slot) const;
 private:
-    QImage channel8(int slot, bool invert) const;
+    void appendLine(const std::array<const std::uint16_t*, 6>& channels, double unixTime);
+    const std::vector<std::uint16_t>& displayCounts(int slot) const;
+    QImage channel8(int slot, bool invert, bool clean = false) const;
+    struct LineQuality { int syncErrors, weakBits, replaced; bool gap; };
+    std::vector<LineQuality> quality_;
+    std::array<std::vector<std::uint16_t>, 3> cleaned_, previousWeak_;
     QImage channel16(int slot) const;
     QString instrument_;
     int width_;
@@ -129,6 +136,7 @@ public:
     double carrierOffsetHz() const { return freq_ * fs_ / 6.283185307179586; }
     double lockMeasure() const { return lock_; }      // 0..1, from the bit-decision SNR
     double snrDb() const { return snrDb_; }
+    void reacquire();
     bool acquired() const { return !acquiring_; }
     int acquisitions() const { return acquisitions_; }
     void setSearchSpanHz(double hz) { searchHz_ = hz; }
@@ -142,50 +150,49 @@ private:
     double phase_ = 0.0, freq_ = 0.0, kp_ = 0.0, ki_ = 0.0;
     double amp_ = 0.0;            // carrier amplitude (mean of the in-phase part)
     double pow_ = 0.0;            // input power, for the AGC
-    // bit clock: cumulative sum of the detected (quadrature) signal, sample-indexed
-    std::vector<double> cum_;     // cum_[i] = integral up to sample base_ + i
-    double base_ = 0.0;
-    double next_ = 0.0;           // end of the next bit, absolute samples
+    // Fractional-delay Manchester pulse, centred on the bit transition.
+    static constexpr int phases_ = 128;
+    int radius_ = 0;
+    std::vector<float> taps_;
+    std::vector<std::complex<float>> history_;
+    double next_ = 0.0;           // next bit centre relative to history_
     double period_ = 4.5;
     double tKp_ = 0.0, tKi_ = 0.0;
-    double prevY_ = 0.0;
     double yAvg_ = 1.0, yVar_ = 1.0;
     double lock_ = 0.0, snrDb_ = 0.0;
-    double sum_ = 0.0;
     bool acquiring_ = true;
     int acquisitions_ = 0;
     std::vector<std::complex<float>> acqBuf_;
     std::size_t acqLength_ = 1u << 16;
-    std::uint64_t sampleIndex_ = 0;
-    std::vector<std::complex<float>> pending_;
 };
 
 // Frame sync on soft bits: 32-bit marker, 8192-bit frames, both polarities, flywheel.
 class MeteorDeframer {
 public:
-    std::vector<std::vector<std::uint8_t>> feed(const std::vector<float>& soft);
+    struct Frame {
+        std::array<std::uint8_t, 1024> bytes{};
+        std::array<std::uint8_t, 1024> weak{};
+        bool discontinuity = false;
+    };
+    std::vector<Frame> feed(const std::vector<float>& soft);
     void reset();
-    bool locked() const { return state_ == 2; }
+    bool locked() const { return locked_; }
     std::size_t frames() const { return frames_; }
     std::size_t flywheelFrames() const { return flywheel_; }
     std::size_t markerErrorsTotal() const { return markerErrors_; }
+    void discardPending() { bits_.clear(); gap_ = frames_ != 0; locked_ = false; }
+    std::size_t lockLosses() const { return losses_; }
 private:
-    std::deque<float> win_;          // the last bits, newest at the back
-    std::vector<float> bits_;        // bits of the frame being collected
-    int state_ = 0;                  // 0 search, 1 verify, 2 locked
-    bool inverted_ = false;
-    int misses_ = 0, good_ = 0;
-    long untilMarker_ = 0;           // bits until the next expected marker end
-    bool collecting_ = false;
-    std::size_t frames_ = 0, flywheel_ = 0, markerErrors_ = 0;
-    std::uint32_t reg_ = 0;          // hard bits, newest in bit 0
-    void startFrame();
+    std::vector<float> bits_;
+    bool locked_ = false, inverted_ = false, gap_ = false;
+    int misses_ = 0;
+    std::size_t frames_ = 0, flywheel_ = 0, markerErrors_ = 0, losses_ = 0;
 };
 
 // MSU-MR scan lines out of the HRPT frames.
 class MsuMrReader {
 public:
-    void feedFrame(const std::uint8_t* frame, Imager& imager);
+    void feedFrame(const MeteorDeframer::Frame& frame, Imager& imager, const QDateTime& referenceUtc = {});
     void reset();
     std::size_t lines() const { return lines_; }
     // Serial number of the MSU-MR (line byte 12, high nibble; the most common one of the pass):
@@ -195,13 +202,15 @@ public:
     // own and takes this one.
     double lastTime() const { return lastTime_; }
 private:
-    void takeLine(const std::vector<std::uint8_t>& line, Imager& imager);
+    void takeLine(const std::vector<std::uint8_t>& line, Imager& imager, int syncErrors);
+    std::vector<std::uint8_t> weakBits_;
+    bool gap_ = false;
     std::vector<std::uint8_t> bits_;   // unpacked stream, one bit per byte
     std::size_t pos_ = 0;
     bool locked_ = false;
     int misses_ = 0;
     std::size_t lines_ = 0;
-    QDate day_;
+    double referenceTime_ = 0.0;
     std::array<int, 16> serialVotes_{};
     double lastTime_ = 0.0;
 };

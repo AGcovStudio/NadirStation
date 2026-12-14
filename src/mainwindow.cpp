@@ -7,6 +7,7 @@
 #include "decoderpage.h"
 #include "fy4page.h"
 #include <QApplication>
+#include <QTimeZone>
 #include <QRegularExpression>
 #include <QStandardItemModel>
 #include <utility>
@@ -14,7 +15,7 @@
 std::function<void(const QString&, double)> MainWindow::startupProgress;
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
-    setWindowTitle(QStringLiteral("NADIR STATION"));
+    setWindowTitle(QStringLiteral("NADIR STATION %1").arg(QCoreApplication::applicationVersion()));
     resize(1440, 900);
     setMinimumSize(1280, 760);
 
@@ -437,6 +438,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
             }
             return;
         }
+        refreshSampleRates();
         applySatelliteSelection();
         updateInputUi();
     });
@@ -675,47 +677,21 @@ void MainWindow::applySatelliteSelection() {
     }
     // The two services need different demodulator settings, so the control panel is biased
     // towards the right ones rather than left at whatever the previous spacecraft needed.
-    const bool rtlInput = inputSource_ && inputSource_->currentIndex() == static_cast<int>(InputSource::Rtl);
-    // The RF bandwidth box belongs to the user: it starts on None and a satellite choice no longer moves it.
-    const auto setBandwidthPreset = [rtlInput](int hz) { (void)rtlInput; (void)hz; };
-    if(satelliteId==12) {
-        if(sampleRate_)sampleRate_->setCurrentText(QStringLiteral("6.000 MS/s"));
-        setBandwidthPreset(5200000);
-        // NMSC HRIT Mission Specification, Table 9.1: root-raised cosine, roll-off 0.5.
-    }
-    if(satelliteId==13) {
-        // The signal occupies 3.17 MHz (2.111 Msym/s, roll-off 0.5): 3 MS/s keeps all but the faint outer
-        // roll-off and stays clear of FY-2 at 1687.5 MHz.
-        if(sampleRate_)sampleRate_->setCurrentText(QStringLiteral("3.000 MS/s"));
-        setBandwidthPreset(5200000);
-    }
-    if (satelliteId == 10 || satelliteId == 11) {
-        setBandwidthPreset(1000000);
-    }
-    if (satelliteId == 19 || satelliteId == 20) {
-        // 4.3 MSym/s x 1.35 = 5.8 MHz, 5.7 MSym/s x 1.35 = 7.7 MHz: 8 MS/s holds either.
-        if (sampleRate_) sampleRate_->setCurrentText(QStringLiteral("8.000 MS/s"));
-    }
-    if (satelliteId == 21) {
-        // 6 MSym/s x 1.35 = 8.1 MHz: 10 MS/s.
-        if (sampleRate_) sampleRate_->setCurrentText(QStringLiteral("10.000 MS/s"));
-    }
-    if (satelliteId == 16) {
-        // 2.33 Msym/s with roll-off 0.5 occupies 3.5 MHz, and the Doppler moves it +-40 kHz.
-        if (sampleRate_) sampleRate_->setCurrentText(QStringLiteral("6.000 MS/s"));
-        setBandwidthPreset(5200000);
-    }
-    if ((satelliteId == 22 || satelliteId == 23) && sampleRate_)
-        sampleRate_->setCurrentText(QStringLiteral("2.000 MS/s"));
-    if (satelliteId == 17) {
-        // Manchester at 665.4 kbit/s puts its energy within about +-1.3 MHz of the carrier.
-        if (sampleRate_) sampleRate_->setCurrentText(QStringLiteral("3.000 MS/s"));
-        setBandwidthPreset(5200000);
-    }
-    if (satelliteId == 14 || satelliteId == 15) {
-        // LRIT occupies 0.44 MHz, HRIT 1.55 MHz; 3 MS/s holds either with room for the carrier offset.
-        if (sampleRate_) sampleRate_->setCurrentText(QStringLiteral("3.000 MS/s"));
-        setBandwidthPreset(satelliteId == 15 ? 5200000 : 1000000);
+    // Keep explicit manual tuning when a satellite preset changes.
+    if (sampleRate_ && sampleRate_->currentData().toInt() != -1 && activeInput_ == InputSource::None) {
+        int rateKHz = 0;
+        switch (satelliteId) {
+        case 12: case 16: case 24: rateKHz = 6000; break;
+        case 13: case 14: case 15: case 17: rateKHz = 3000; break;
+        case 19: case 20: rateKHz = 8000; break;
+        case 21: rateKHz = 10000; break;
+        case 22: case 23: rateKHz = 2000; break;
+        default: break;
+        }
+        if (inputSource_->currentIndex() == int(InputSource::Rtl) && rateKHz)
+            rateKHz = satelliteId == 12 ? 3200 : rateKHz <= 2000 ? 2048 : 2400;
+        const int index = sampleRate_->findData(rateKHz);
+        if (index >= 0) sampleRate_->setCurrentIndex(index);
     }
 
     // Demodulator defaults for the service, applied on every satellite change; both boxes accept a
@@ -830,7 +806,7 @@ void MainWindow::applySatelliteSelection() {
         chainHint_->setText(satelliteId == 16
             ? QStringLiteral("IQ → carrier search ±100 kHz → RRC 0.5 → Gardner → QPSK Costas → soft Viterbi → RS → CCSDS packets → AVHRR lines (live)")
             : satelliteId == 17
-            ? QStringLiteral("IQ → residual-carrier PLL → PM detection → Manchester matched filter → M&M clock → soft frame sync → MSU-MR lines (live)")
+            ? QStringLiteral("IQ → residual-carrier PLL → PM detection → Manchester matched filter → early/late clock → soft frame sync → MSU-MR lines (live)")
             : satelliteId == 22 || satelliteId == 23
             ? QStringLiteral("IQ → carrier search and frequency correction → OQPSK carrier and symbol timing → RRC → "
                              "soft Viterbi and differential decoding → Reed–Solomon with erasures → "
@@ -1035,12 +1011,17 @@ void MainWindow::startRx() {
             return;
         }
         const double wavSr = wavReceiver_->sampleRate();
+        QDateTime recordingStart = QDateTime::fromString(QFileInfo(path).fileName().left(19),
+                                                         QStringLiteral("yyyy-MM-dd_HH-mm-ss"));
+        if (recordingStart.isValid()) recordingStart.setTimeZone(QTimeZone::utc());
         if (decoderThread_ && decoderThread_->isRunning()) {
-            QMetaObject::invokeMethod(decoder_.get(), [this, wavSr] {
+            QMetaObject::invokeMethod(decoder_.get(), [this, wavSr, recordingStart] {
+                decoder_->setMeteorRecordingStart(recordingStart);
                 decoder_->setSampleRate(wavSr);
                 nadirstation::log::write(QStringLiteral("WAV decoder sample rate armed before playback: %1").arg(wavSr, 0, 'f', 0));
             }, Qt::BlockingQueuedConnection);
         } else {
+            decoder_->setMeteorRecordingStart(recordingStart);
             decoder_->setSampleRate(wavSr);
         }
         // Max-speed WAV uses the same bounded streaming transport as real-time playback.
@@ -1061,6 +1042,7 @@ void MainWindow::startRx() {
         if (!wavReceiver_->start()) {
             decoder_->setIngressBackpressureEnabled(false);
             stopDecode();
+            QMetaObject::invokeMethod(decoder_.get(), [this] { decoder_->setMeteorRecordingStart({}); }, Qt::QueuedConnection);
             return;
         }
         activeInput_ = InputSource::File;
@@ -1073,7 +1055,7 @@ void MainWindow::startRx() {
     }
 
     if (inputSource_ && inputSource_->currentIndex() == 1 && (selectedSatelliteName_==QStringLiteral("GOES GVAR")||selectedSatelliteName_==QStringLiteral("GOES SD"))) {
-        statusBar()->showMessage(QStringLiteral("GOES GVAR needs wideband IQ of at least 2.75 MS/s (the RTL-SDR tops out at 2.4 MS/s); use a Pluto or file input."),10000);
+        statusBar()->showMessage(QStringLiteral("GOES GVAR needs wideband IQ of at least 2.75 MS/s (higher RTL-SDR rates may drop samples); use a Pluto or file input."),10000);
         return;
     }
     // GK-2A HRIT from an RTL-SDR is an experiment at 3.2 MS/s, the most it delivers: the signal is 4.5 MHz
@@ -1084,10 +1066,11 @@ void MainWindow::startRx() {
         return;
     }
     if (inputSource_ && inputSource_->currentIndex() == 1) {
-        if (sampleRateHz() <= 0.0 ||
-            (sampleRateHz() > 2400000.0 && !(rtlHrit && sampleRateHz() == 3200000.0)))
-            sampleRate_->setCurrentText(QStringLiteral("2.400 MS/s"));
         const double rtlRate = sampleRateHz();
+        if (rtlRate <= 225000 || (rtlRate > 300000 && rtlRate <= 900000) || rtlRate > 3200000) {
+            statusBar()->showMessage(QStringLiteral("RTL-SDR: choose 0.226–0.300 or 0.901–3.200 MS/s."), 8000);
+            return;
+        }
         if (decoder_) decoder_->setIngressBackpressureEnabled(true);
         const QString sourceName = QStringLiteral("RTL-SDR USB device %1").arg(rtlDeviceIndex_->value());
         if (decoderThread_ && decoderThread_->isRunning()) {
@@ -1371,8 +1354,9 @@ void MainWindow::finishRx(bool inputFinished) {
     const bool quitAfterDecode = source == InputSource::File && inputFinished && diagnosticWavMode_;
     if (decoder_) {
         if (selectedSatelliteName_ == QStringLiteral("GK-2A HRIT")) hritShowOnFinalize_ = true;
-        QMetaObject::invokeMethod(decoder_.get(), [this, quitAfterDecode] {
+        QMetaObject::invokeMethod(decoder_.get(), [this, quitAfterDecode, source] {
             decoder_->setEnabled(false);
+            if (source == InputSource::File) decoder_->setMeteorRecordingStart({});
             if (quitAfterDecode) {
                 nadirstation::log::write(QStringLiteral("Diagnostic WAV decode finalized; closing runner."));
                 QMetaObject::invokeMethod(this, [] { QCoreApplication::quit(); }, Qt::QueuedConnection);
@@ -1472,6 +1456,60 @@ void MainWindow::browseWav() {
     }
 }
 
+void MainWindow::refreshSampleRates() {
+    const int source = inputSource_->currentIndex();
+    if (source == rateSource_) return;
+    if (rateSource_ >= 0) {
+        if (sampleRate_->currentData().toInt() == -1)
+            manualRates_.insert(rateSource_, sampleRateManual_->value());
+        else
+            manualRates_.remove(rateSource_);
+    }
+    rateSource_ = source;
+    // Rates are integer kS/s. Use item data for tuning, independent of display text.
+    QList<int> rates;
+    int defaultRate = 2500;
+    switch (static_cast<InputSource>(source)) {
+    case InputSource::Rtl:
+        rates = {250, 1024, 1536, 1792, 1920, 2048, 2160, 2400, 2560, 2880, 3200};
+        defaultRate = 2400;
+        break;
+    case InputSource::HackRf:
+        for (int k = 2000; k <= 20000; k += 1000) rates << k;
+        defaultRate = 3000;
+        break;
+    case InputSource::Pluto:
+    case InputSource::PlutoUsb:
+        for (int k = 1000; k <= 20000; k += 500) rates << k;
+        rates << 2400 << 3200;
+        break;
+    case InputSource::B210:
+        // Common single-channel requests. UHD reports the negotiated rate.
+        rates = {200, 250, 500, 1000, 1500, 1920, 2000, 2400, 2500, 3000, 3200, 3840,
+                 4000, 5000, 6000, 7680, 8000, 10000, 12000, 15360, 16000, 20000,
+                 25000, 30720, 40000, 50000, 56000, 61440};
+        break;
+    case InputSource::SatDump:
+    case InputSource::File:
+    case InputSource::None:
+        rates = {250, 500, 1000, 1024, 1500, 1536, 2000, 2048, 2400, 2500, 2560, 3000,
+                 3200, 4000, 5000, 6000, 8000, 10000, 10500, 12000, 15360, 20000, 30720, 61440};
+        break;
+    }
+    std::sort(rates.begin(), rates.end());
+    {
+        const QSignalBlocker block(sampleRate_);
+        sampleRate_->clear();
+        for (int k : rates)
+            sampleRate_->addItem(QStringLiteral("%1 MS/s").arg(k / 1000.0, 0, 'f', 3), k);
+        sampleRate_->addItem(QStringLiteral("Manual…"), -1);
+        sampleRate_->setCurrentIndex(-1);
+    }
+    const bool manual = manualRates_.contains(source);
+    sampleRateManual_->setValue(manualRates_.value(source, defaultRate / 1000.0));
+    sampleRate_->setCurrentIndex(sampleRate_->findData(manual ? -1 : defaultRate));
+}
+
 void MainWindow::updateInputUi() {
     const bool wav = inputSource_ && inputSource_->currentIndex() == 2;
     const bool rtl = inputSource_ && inputSource_->currentIndex() == 1;
@@ -1494,7 +1532,7 @@ void MainWindow::updateInputUi() {
     // For a raw I/Q file the Sample Rate box is the fallback rate, so it stays usable.
     const bool rawFile = wav && wavPath_ && WavReceiver::isRawIq(wavPath_->text().trimmed());
     if (sampleRate_) {
-        const bool rateEditable = (!wav && !(b210 && running)) || (rawFile && !running);
+        const bool rateEditable = !running && (!wav || rawFile);
         sampleRate_->setEnabled(rateEditable);
         if (sampleRateManual_) {
             sampleRateManual_->setVisible(sampleRate_->currentData().toInt() == -1);
@@ -1857,5 +1895,5 @@ double MainWindow::sampleRateHz() const {
     if (!sampleRate_) return 0.0;
     if (sampleRate_->currentData().toInt() == -1)   // "Manual": the value typed next to the box, in MS/s
         return sampleRateManual_ ? std::round(sampleRateManual_->value() * 1e6) : 0.0;
-    return std::round(sampleRate_->currentText().section(QLatin1Char(' '), 0, 0).toDouble() * 1e6);   // "2.500 MS/s"
+    return sampleRate_->currentData().toInt() * 1000.0;
 }
