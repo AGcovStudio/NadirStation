@@ -27,6 +27,7 @@
 #include "hackrfreceiver.h"
 #include "satdumpreceiver.h"
 #include "uhdreceiver.h"
+#include "airspyreceiver.h"
 #include "nadirstationdecoder.h"
 #include "spectrumwidget.h"
 #include "constellationwidget.h"
@@ -223,7 +224,7 @@ private:
     std::shared_ptr<nadirstation::IqRecorder> iqRecorder_ = std::make_shared<nadirstation::IqRecorder>();
     void startIqRecording(double sampleRate, double centreHz, bool rtl);
     // Values are the Input box indices.
-    enum class InputSource { None = -1, Pluto, Rtl, File, HackRf, PlutoUsb, SatDump, B210 };
+    enum class InputSource { None = -1, Pluto, Rtl, File, HackRf, PlutoUsb, SatDump, B210, Airspy };
     InputSource activeInput_ = InputSource::None;
     void finishRx(bool inputFinished);
     void stopIqRecording();
@@ -358,6 +359,13 @@ private:
     std::unique_ptr<HackRfReceiver> hackrfReceiver_;
     std::unique_ptr<SatDumpReceiver> satDumpReceiver_;
     std::unique_ptr<UhdReceiver> b210Receiver_;
+    std::unique_ptr<AirspyReceiver> airspyReceiver_;
+    QWidget* airspyOptions_ = nullptr;
+    QSpinBox* airspyGain_ = nullptr;
+    QComboBox* airspyMode_ = nullptr;
+    QCheckBox* airspyBias_ = nullptr;
+    bool airspyConnected_ = false;
+    QList<int> airspyRatesKHz_{2500, 10000};
     std::unique_ptr<NadirStationDecoder> decoder_;
     QThread* decoderThread_ = nullptr;
     struct DisplayMailbox {

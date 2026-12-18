@@ -27,6 +27,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     hackrfReceiver_ = std::make_unique<HackRfReceiver>();
     satDumpReceiver_ = std::make_unique<SatDumpReceiver>();
     b210Receiver_ = std::make_unique<UhdReceiver>();
+    airspyReceiver_ = std::make_unique<AirspyReceiver>();
     decoder_ = std::make_unique<NadirStationDecoder>();
     QSettings appSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
     outputRootPath_ = nadirstation::observationDataRoot(appSettings.value(QStringLiteral("paths/outputRoot")).toString());
@@ -139,6 +140,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(hackrfReceiver_.get(), &HackRfReceiver::samplesReady, this, toRecorder, Qt::DirectConnection);
     connect(satDumpReceiver_.get(), &SatDumpReceiver::samplesReady, this, toRecorder, Qt::DirectConnection);
     connect(b210Receiver_.get(), &UhdReceiver::samplesReady, this, toRecorder, Qt::DirectConnection);
+    connect(airspyReceiver_.get(), &AirspyReceiver::samplesReady, this, toRecorder, Qt::DirectConnection);
     connect(recordBtn_, &QPushButton::toggled, this, [this](bool armed) {
         if (!armed) {
             stopIqRecording();
@@ -148,6 +150,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
             startIqRecording(hackrfReceiver_->sampleRate(), hackrfReceiver_->frequencyHz(), false);
         } else if (satDumpReceiver_->isRunning()) {
             startIqRecording(satDumpReceiver_->sampleRate(), satDumpReceiver_->frequencyHz(), false);
+        } else if (activeInput_ == InputSource::Airspy && airspyReceiver_->isRunning() && airspyConnected_) {
+            startIqRecording(airspyReceiver_->sampleRate(), airspyReceiver_->frequencyHz(), false);
         } else if (b210Receiver_->isRunning() && b210Receiver_->sampleRate() > 0.0) {
             startIqRecording(b210Receiver_->sampleRate(), b210Receiver_->frequencyHz(), false);
         } else if (receiver_->isRunning()) {
@@ -166,6 +170,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(rtlReceiver_.get(), &RtlSdrReceiver::statusMessage, this, logLoss);
     connect(hackrfReceiver_.get(), &HackRfReceiver::statusMessage, this, logLoss);
     connect(b210Receiver_.get(), &UhdReceiver::statusMessage, this, logLoss);
+    connect(airspyReceiver_.get(), &AirspyReceiver::statusMessage, this, logLoss);
     recordTimer_ = new QTimer(this);
     recordTimer_->setInterval(1000);
     connect(recordTimer_, &QTimer::timeout, this, [this] {
@@ -312,6 +317,32 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(b210Receiver_.get(), &UhdReceiver::finished, this, [this] {
         if (activeInput_ == InputSource::B210 && !b210Receiver_->isRunning()) finishRx(true);
     }, Qt::QueuedConnection);
+    connect(airspyReceiver_.get(), &AirspyReceiver::samplesReady, decoder_.get(),
+            &NadirStationDecoder::processSamples, Qt::DirectConnection);
+    connect(airspyReceiver_.get(), &AirspyReceiver::metricsReady, this, &MainWindow::updateMetrics);
+    connect(airspyReceiver_.get(), &AirspyReceiver::statusMessage, this, &MainWindow::updateStatus);
+    connect(airspyReceiver_.get(), &AirspyReceiver::ratesDetected, this, [this](const QList<int>& rates) {
+        if (inputSource_->currentIndex() != int(InputSource::Airspy) || rates.isEmpty() || rates == airspyRatesKHz_) return;
+        const int current = sampleRate_->currentData().toInt();
+        const double manual = sampleRateManual_->value();
+        airspyRatesKHz_ = rates;
+        rateSource_ = -1;
+        refreshSampleRates();
+        if (current == -1) sampleRateManual_->setValue(manual);
+        const int index = sampleRate_->findData(current);
+        if (index >= 0) sampleRate_->setCurrentIndex(index);
+    });
+    connect(airspyReceiver_.get(), &AirspyReceiver::deviceConnected, this, [this](bool connected) {
+        if (activeInput_ != InputSource::Airspy || (connected && !airspyReceiver_->isRunning())) return;
+        airspyConnected_ = connected;
+        setConnState(connected ? QStringLiteral("Airspy R2: connected") : QStringLiteral("Airspy R2: offline"),
+                     connected ? QStringLiteral("ok") : QStringLiteral("warn"));
+        if (connected && recordBtn_->isChecked() && !iqRecorder_->active())
+            startIqRecording(airspyReceiver_->sampleRate(), airspyReceiver_->frequencyHz(), false);
+    });
+    connect(airspyReceiver_.get(), &AirspyReceiver::finished, this, [this] {
+        if (activeInput_ == InputSource::Airspy && !airspyReceiver_->isRunning()) finishRx(true);
+    }, Qt::QueuedConnection);
     connect(decoder_.get(), &NadirStationDecoder::statusMessage, this, &MainWindow::updateStatus);
     connect(decoder_.get(), &NadirStationDecoder::symbolConstellation, this, [mailbox=displayMailbox_](const std::shared_ptr<std::vector<std::complex<float>>>& s) {
         std::lock_guard lock(mailbox->mutex);
@@ -399,6 +430,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(wavReceiver_.get(), &WavReceiver::spectrumReady, this, acceptSpectrum, Qt::DirectConnection);
     connect(satDumpReceiver_.get(), &SatDumpReceiver::spectrumReady, this, acceptSpectrum, Qt::DirectConnection);
     connect(b210Receiver_.get(), &UhdReceiver::spectrumReady, this, acceptSpectrum, Qt::DirectConnection);
+    connect(airspyReceiver_.get(), &AirspyReceiver::spectrumReady, this, acceptSpectrum, Qt::DirectConnection);
     displayTimer_=new QTimer(this);
     displayTimer_->setTimerType(Qt::PreciseTimer);
     displayTimer_->setInterval(25);
@@ -484,6 +516,7 @@ MainWindow::~MainWindow() {
     if (hackrfReceiver_) hackrfReceiver_->stop();
     if (satDumpReceiver_) satDumpReceiver_->stop();
     if (b210Receiver_) b210Receiver_->stop();
+    if (airspyReceiver_) airspyReceiver_->stop();
     if (decoderThread_) {
         QMetaObject::invokeMethod(decoder_.get(), [this] { decoder_->setEnabled(false); }, Qt::BlockingQueuedConnection);
         decoderThread_->quit();
@@ -690,6 +723,10 @@ void MainWindow::applySatelliteSelection() {
         }
         if (inputSource_->currentIndex() == int(InputSource::Rtl) && rateKHz)
             rateKHz = satelliteId == 12 ? 3200 : rateKHz <= 2000 ? 2048 : 2400;
+        if (inputSource_->currentIndex() == int(InputSource::Airspy) && rateKHz > 0) {
+            const auto suitable = std::lower_bound(airspyRatesKHz_.begin(), airspyRatesKHz_.end(), rateKHz);
+            rateKHz = suitable == airspyRatesKHz_.end() ? airspyRatesKHz_.back() : *suitable;
+        }
         const int index = sampleRate_->findData(rateKHz);
         if (index >= 0) sampleRate_->setCurrentIndex(index);
     }
@@ -737,6 +774,7 @@ void MainWindow::applySatelliteSelection() {
                                    : source == 3 ? QStringLiteral("HackRF One")
                                    : source == 5 ? QStringLiteral("SatDump SDR Server")
                                    : source == static_cast<int>(InputSource::B210) ? QStringLiteral("USRP B210")
+                                   : source == int(InputSource::Airspy) ? QStringLiteral("Airspy R2")
                                    : source == 4 ? QStringLiteral("PlutoSDR USB") : QStringLiteral("PlutoSDR");
         const QString service = satelliteId == 16 ? QStringLiteral("MetOp AHRPT")
                               : satelliteId == 17 ? QStringLiteral("METEOR HRPT")
@@ -919,7 +957,7 @@ bool MainWindow::exportGgakPng(const QString& tab, const QString& path) {
 
 void MainWindow::refreshSystemStatus() {
     if (!systemPage_) return;
-    const bool receiving = b210Receiver_->isRunning() || satDumpReceiver_->isRunning() || (receiver_ && receiver_->isRunning()) || (wavReceiver_ && wavReceiver_->isRunning()) ||
+    const bool receiving = airspyReceiver_->isRunning() || b210Receiver_->isRunning() || satDumpReceiver_->isRunning() || (receiver_ && receiver_->isRunning()) || (wavReceiver_ && wavReceiver_->isRunning()) ||
                            (rtlReceiver_ && rtlReceiver_->isRunning()) || (hackrfReceiver_ && hackrfReceiver_->isRunning());
     const bool decoding = decoder_ && decoder_->enabled();
     const int sourceIndex = inputSource_ ? inputSource_->currentIndex() : 0;
@@ -928,6 +966,7 @@ void MainWindow::refreshSystemStatus() {
                          : sourceIndex == 3 ? QStringLiteral("HackRF One · USB")
                          : sourceIndex == 5 ? QStringLiteral("SatDump SDR Server")
                          : sourceIndex == static_cast<int>(InputSource::B210) ? QStringLiteral("USRP B210 · USB")
+                         : sourceIndex == int(InputSource::Airspy) ? QStringLiteral("Airspy R2")
                          : sourceIndex == 4 ? QStringLiteral("PlutoSDR · USB") : QStringLiteral("PlutoSDR · IP");
     QString state;
     if (receiving && decoding) state = QStringLiteral("RECEIVING · DECODING");
@@ -1167,6 +1206,30 @@ void MainWindow::startRx() {
         return;
     }
 
+    if (requested == InputSource::Airspy) {
+        const double rate = sampleRateHz();
+        const double frequency = freq_->value() * 1e6;
+        const double shift = frequencyShiftHz();
+        const double tune = frequency + shift;
+        if (rate <= 0 || std::abs(shift) >= 0.45 * rate || tune < 24e6 || tune > 1800e6) {
+            updateStatus(QStringLiteral("Airspy R2: check the sample rate, frequency (24–1800 MHz) and frequency shift."));
+            return;
+        }
+        decoder_->setIngressBackpressureEnabled(false);
+        QMetaObject::invokeMethod(decoder_.get(), [this, rate] {
+            decoder_->setSampleRate(rate);
+            decoder_->setSourceLabel(QStringLiteral("Airspy R2 USB"));
+        }, Qt::BlockingQueuedConnection);
+        airspyConnected_ = false;
+        activeInput_ = InputSource::Airspy;
+        airspyReceiver_->start({frequency, rate, shift, airspyGain_->value(),
+                                airspyMode_->currentIndex() == 1, airspyBias_->isChecked(), dcBlocking});
+        rxBtn_->setText(QStringLiteral("Stop Airspy Receiving"));
+        setConnState(QStringLiteral("Airspy R2: opening"), QStringLiteral("warn"));
+        updateInputUi();
+        return;
+    }
+
     if (requested == InputSource::B210) {
         const auto serial = b210Serial_->text().trimmed();
         const double rate = sampleRateHz();
@@ -1340,6 +1403,10 @@ void MainWindow::finishRx(bool inputFinished) {
     if (source == InputSource::HackRf) hackrfReceiver_->stop();
     if (source == InputSource::SatDump) satDumpReceiver_->stop();
     if (source == InputSource::B210) b210Receiver_->stop();
+    if (source == InputSource::Airspy) {
+        airspyReceiver_->stop();
+        airspyConnected_ = false;
+    }
     if (source == InputSource::Pluto || source == InputSource::PlutoUsb) receiver_->stop();
     stopIqRecording();
     nadirstation::log::write(QStringLiteral("GUI stopRx: %1 receiver stopped")
@@ -1348,6 +1415,7 @@ void MainWindow::finishRx(bool inputFinished) {
              source == InputSource::HackRf ? QStringLiteral("HackRF") :
              source == InputSource::SatDump ? QStringLiteral("SatDump SDR") :
              source == InputSource::B210 ? QStringLiteral("USRP B210") :
+             source == InputSource::Airspy ? QStringLiteral("Airspy R2") :
              source == InputSource::PlutoUsb ? QStringLiteral("Pluto USB") : QStringLiteral("Pluto")));
     nadirstation::log::flush();
 
@@ -1483,6 +1551,18 @@ void MainWindow::refreshSampleRates() {
         for (int k = 1000; k <= 20000; k += 500) rates << k;
         rates << 2400 << 3200;
         break;
+    case InputSource::Airspy:
+        rates = airspyRatesKHz_;
+        defaultRate = rates.contains(2500) ? 2500 : rates.front();
+        if (satelliteSelector_ && rates.contains(10000)) {
+            switch (satelliteSelector_->currentData().toInt()) {
+            case 12: case 13: case 14: case 15: case 16: case 17: case 19: case 20: case 21: case 24:
+                defaultRate = 10000;
+                break;
+            default: break;
+            }
+        }
+        break;
     case InputSource::B210:
         // Common single-channel requests. UHD reports the negotiated rate.
         rates = {200, 250, 500, 1000, 1500, 1920, 2000, 2400, 2500, 3000, 3200, 3840,
@@ -1515,6 +1595,7 @@ void MainWindow::updateInputUi() {
     const bool rtl = inputSource_ && inputSource_->currentIndex() == 1;
     const bool hackrf = inputSource_ && inputSource_->currentIndex() == static_cast<int>(InputSource::HackRf);
     const bool remote = inputSource_ && inputSource_->currentIndex() == static_cast<int>(InputSource::SatDump);
+    const bool airspy = inputSource_ && inputSource_->currentIndex() == int(InputSource::Airspy);
     const bool b210 = inputSource_ && inputSource_->currentIndex() == static_cast<int>(InputSource::B210);
     const bool plutoUsbInput = inputSource_ && inputSource_->currentIndex() == static_cast<int>(InputSource::PlutoUsb);
     const bool running = activeInput_ != InputSource::None;
@@ -1523,9 +1604,9 @@ void MainWindow::updateInputUi() {
     if (wavBrowse_) wavBrowse_->setEnabled(wav && !running);
     if (wavSpeed_) wavSpeed_->setEnabled(wav);
     if (wavRange_) wavRange_->setEnabled(wav);
-    if (freq_) freq_->setEnabled(!wav && !(b210 && running));
+    if (freq_) freq_->setEnabled(!wav && !((b210 || airspy) && running));
     if (gain_) {
-        gain_->setEnabled(!wav && !hackrf && !remote);
+        gain_->setEnabled(!wav && !hackrf && !remote && !airspy);
         gain_->setRange(b210 ? 0.0 : -30.0, b210 ? 76.0 : 73.0);
     }
     if (dcBlocking_) dcBlocking_->setEnabled(!running);
@@ -1540,7 +1621,7 @@ void MainWindow::updateInputUi() {
         }
     }
     if (bandwidth_) {
-        const bool editable = !wav && !remote && !running;
+        const bool editable = !wav && !remote && !airspy && !running;
         bandwidth_->setEnabled(editable);
         if (bandwidthManual_) {
             bandwidthManual_->setVisible(bandwidth_->currentData().toInt() == -1);
@@ -1554,6 +1635,11 @@ void MainWindow::updateInputUi() {
     if (satDumpOptions_) {
         satDumpOptions_->setVisible(remote);
         satDumpOptions_->setEnabled(remote && !running);
+    }
+    if (airspyOptions_) {
+        airspyOptions_->setVisible(airspy);
+        airspyBias_->setEnabled(!running);
+        airspyMode_->setEnabled(!running);
     }
     if (b210Options_) {
         b210Options_->setVisible(b210);
@@ -1578,7 +1664,9 @@ void MainWindow::updateInputUi() {
         setConnState(QStringLiteral("SatDump SDR: ready"), QStringLiteral("idle"));
     } else if (b210 && !running) {
         setConnState(QStringLiteral("USRP B210: ready"), QStringLiteral("idle"));
-    } else if (!wav && !rtl && !hackrf && !remote && !b210 && !(receiver_ && receiver_->isRunning())) {
+    } else if (airspy && !running) {
+        setConnState(QStringLiteral("Airspy R2: ready"), QStringLiteral("idle"));
+    } else if (!wav && !rtl && !hackrf && !remote && !b210 && !airspy && !(receiver_ && receiver_->isRunning())) {
         setConnState("Pluto: offline (simulation)", QStringLiteral("warn"));
     }
 }
@@ -1642,6 +1730,7 @@ void MainWindow::updateMetrics(float snr, float peak, float avg, double sr) {
                         : sourceIndex == 3 ? QStringLiteral("HackRF One USB")
                         : sourceIndex == 5 ? QStringLiteral("SatDump SDR")
                         : sourceIndex == static_cast<int>(InputSource::B210) ? QStringLiteral("USRP B210")
+                        : sourceIndex == int(InputSource::Airspy) ? QStringLiteral("Airspy R2")
                         : sourceIndex == 4 ? QStringLiteral("Pluto USB") : QStringLiteral("Pluto IP");
     statusBar()->showMessage(QString("RX %1 MS/s · %2")
         .arg(sr / 1e6, 0, 'f', 3).arg(input));
@@ -1657,6 +1746,7 @@ void MainWindow::applySpectrumSettings() {
     if(hackrfReceiver_) hackrfReceiver_->setSpectrumSettings(points,window);
     if(satDumpReceiver_) satDumpReceiver_->setSpectrumSettings(points,window);
     if(b210Receiver_) b210Receiver_->setSpectrumSettings(points,window);
+    if (airspyReceiver_) airspyReceiver_->setSpectrumSettings(points, window);
     statusBar()->showMessage(QStringLiteral("Spectrum: %1 points · %2 · AvgNum %3 (display only)")
         .arg(points).arg(fftWindow_->currentText()).arg(fftAvgNum_->currentText()),3500);
 }

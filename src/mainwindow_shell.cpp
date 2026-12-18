@@ -218,11 +218,12 @@ void MainWindow::refreshLinkStrip() {
     const bool pluto = receiver_ && receiver_->isRunning();
     const bool rtl = (rtlReceiver_ && rtlReceiver_->isRunning()) || (hackrfReceiver_ && hackrfReceiver_->isRunning());
     const bool file = wavReceiver_ && wavReceiver_->isRunning();
-    const bool receiving = pluto || rtl || file || satDumpReceiver_->isRunning() || b210Receiver_->isRunning();
+    const bool receiving = pluto || rtl || file || satDumpReceiver_->isRunning() || b210Receiver_->isRunning() || airspyReceiver_->isRunning();
     if (linkInput_) {
         const QString name = source == 1 ? QStringLiteral("RTL-SDR") : source == 2 ? QStringLiteral("File")
                            : source == 3 ? QStringLiteral("HackRF") : source == 5 ? QStringLiteral("SatDump SDR")
                            : source == static_cast<int>(InputSource::B210) ? QStringLiteral("USRP B210")
+                           : source == int(InputSource::Airspy) ? QStringLiteral("Airspy R2")
                            : source == 4 ? QStringLiteral("PlutoSDR USB") : QStringLiteral("PlutoSDR");
         linkInput_->setText(name);
         setTone(linkInput_, "tone", receiving ? QStringLiteral("ok") : QStringLiteral("idle"));

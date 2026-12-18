@@ -2,7 +2,7 @@
 
 **Meteorological satellite reception and processing station**
 
-By AGcov (BI2QYN) · Version 2.2.2 · [AGPL-3.0](LICENSE)
+By AGcov (BI2QYN) · Version 2.2.3 · [AGPL-3.0](LICENSE)
 
 NADIR Station takes baseband from an SDR or recording on Windows and GNU/Linux. It demodulates the signal, synchronises and corrects frames, then produces imagery and Level-1 and Level-2 products.
 
@@ -26,7 +26,7 @@ NADIR Station takes baseband from an SDR or recording on Windows and GNU/Linux. 
 
 ## Reception
 
-- Input sources include PlutoSDR over IP or USB, RTL-SDR, HackRF One, USRP B210, SatDump SDR Server and recorded IQ (`.cs16`, `.cs8`, `.cu8`, `.wav`). To change the Pluto IP, open Settings → PlutoSDR network. The factory address is `192.168.2.1`.
+- Input sources include PlutoSDR over IP or USB, RTL-SDR, HackRF One, Airspy R2, USRP B210, SatDump SDR Server and recorded IQ (`.cs16`, `.cs8`, `.cu8`, `.wav`). To change the Pluto IP, open Settings → PlutoSDR network. The factory address is `192.168.2.1`.
 - **Sample rate** lists presets for the active receiver. Choose **Manual** to enter a rate in MS/s. Each input remembers its manual rate until the application closes. File input uses the selected rate as a fallback for raw IQ when the recording has no rate metadata.
 - Live displays a spectrum, waterfall, constellation, SNR trend and lock state. It also records IQ. HackRF offers independent RF amplifier, LNA and VGA controls. Frequency shift and DC Blocking are available in the receiver controls.
 - Enable **Save decoded frames (CADU or native format)** in Settings to save `frames.cadu` for CCSDS downlinks or protocol-specific binary files for other downlinks.
@@ -54,6 +54,12 @@ Open **CADU Decoder**, select a satellite and downlink, and choose the input fil
 | MetOp AHRPT | AVHRR images and products for the other instruments present in the recording |
 
 For MetOp, open the exported `MetOp_Observation.json` through **Images → Import** to browse the decoded products.
+
+### Airspy R2
+
+Connect the R2 by USB, select **Airspy R2 (USB)** in **Live → Input**, and choose a satellite. Standard R2 rates are 2.5 and 10 MS/s. NADIR Station reads the rates reported by the device and offers **Manual** for entering a supported rate. Use **Linearity** or **Sensitivity** with the Airspy gain index (0–21). Enable the bias tee only for equipment designed to take antenna power.
+
+On Windows, use the WinUSB driver and a 64-bit [Airspy runtime](https://github.com/airspy/airspyone_host/releases). Put the runtime and its dependencies in a directory named `drivers/airspy` beside the executable, or set `NADIRSTATION_AIRSPY_DLL` to the full path of `airspy.dll`. An existing x64 SatDump installation can provide the runtime by pointing that variable at its `airspy.dll`. On Linux, install libairspy and its USB permissions rules.
 
 ### USRP B210
 

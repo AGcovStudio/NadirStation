@@ -7,26 +7,54 @@
 #include <cmath>
 #include <complex>
 #include <numeric>
+#include <memory>
+#include <mutex>
 
 namespace nadirstation::dsp {
 namespace {
 constexpr float PI = 3.14159265358979323846f;
 
-void fft(std::vector<std::complex<float>>& a) {
-    // Twiddles from a table computed once per size in double precision. The previous recurrence
-    // (w *= wlen) accumulated rounding over each butterfly group, which at 8192-16384 points
-    // raised the leakage floor of the displayed spectrum; the table also saves the per-call cos/sin.
-    const std::size_t n = a.size();
-    thread_local std::size_t tableSize = 0;
-    thread_local std::vector<std::complex<float>> twiddle;   // e^{-2 pi i k / n}, k < n/2
-    if (tableSize != n) {
-        twiddle.resize(n / 2);
+// Share immutable coefficients across receiver threads. Keep only the latest
+// configuration cached and let in-flight FFTs retain their own reference.
+struct SpectrumTables {
+    SpectrumWindow shape;
+    std::vector<float> windowTable;
+    std::vector<std::complex<float>> twiddle;
+
+    SpectrumTables(std::size_t fftSize, SpectrumWindow window)
+        : shape(window), windowTable(fftSize), twiddle(fftSize / 2) {
+        for (std::size_t i = 0; i < fftSize; ++i) {
+            const float phase = 2.0f * PI * i / static_cast<float>(fftSize - 1);
+            float w = 1.0f;
+            switch (window) {
+            case SpectrumWindow::Hann: w = 0.5f - 0.5f * std::cos(phase); break;
+            case SpectrumWindow::Hamming: w = 0.54f - 0.46f * std::cos(phase); break;
+            case SpectrumWindow::Blackman: w = 0.42f - 0.5f * std::cos(phase) + 0.08f * std::cos(2.0f * phase); break;
+            case SpectrumWindow::Nuttall:
+                w = 0.355768f - 0.487396f * std::cos(phase) + 0.144232f * std::cos(2.0f * phase) - 0.012604f * std::cos(3.0f * phase); break;
+            case SpectrumWindow::Rectangular: break;
+            }
+            windowTable[i] = w;
+        }
+        const auto n = fftSize;
         for (std::size_t k = 0; k < n / 2; ++k) {
             const double ang = -2.0 * 3.141592653589793238462643383279502884 * static_cast<double>(k) / static_cast<double>(n);
             twiddle[k] = std::complex<float>(static_cast<float>(std::cos(ang)), static_cast<float>(std::sin(ang)));
         }
-        tableSize = n;
     }
+};
+
+std::shared_ptr<const SpectrumTables> spectrumTables(std::size_t size, SpectrumWindow shape) {
+    static std::mutex mutex;
+    static std::shared_ptr<const SpectrumTables> cached;
+    std::lock_guard lock(mutex);
+    if (!cached || cached->windowTable.size() != size || cached->shape != shape)
+        cached = std::make_shared<SpectrumTables>(size, shape);
+    return cached;
+}
+
+void fft(std::vector<std::complex<float>>& a, const std::vector<std::complex<float>>& twiddle) {
+    const std::size_t n = a.size();
     for (std::size_t i = 1, j = 0; i < n; ++i) {
         std::size_t bit = n >> 1;
         for (; j & bit; bit >>= 1) j ^= bit;
@@ -116,36 +144,15 @@ std::vector<std::complex<float>> lowpass2(const std::vector<std::complex<float>>
 std::vector<float> spectrumPower(std::span<const std::complex<float>> samples, SpectrumWindow window) {
     const std::size_t fftSize = samples.size();
     if (fftSize < 2 || (fftSize & (fftSize - 1))) return {};
-    // The window depends only on its size and shape, so it is computed once and reused (the same
-    // formulas as before, evaluated per call until now).
-    thread_local std::size_t windowSize = 0;
-    thread_local SpectrumWindow windowShape = SpectrumWindow::Rectangular;
-    thread_local std::vector<float> windowTable;
-    if (windowSize != fftSize || windowShape != window || windowTable.size() != fftSize) {
-        windowTable.assign(fftSize, 1.0f);
-        for (std::size_t i = 0; i < fftSize; ++i) {
-            const float phase = 2.0f * PI * i / static_cast<float>(fftSize - 1);
-            float w = 1.0f;
-            switch (window) {
-            case SpectrumWindow::Hann: w = 0.5f - 0.5f * std::cos(phase); break;
-            case SpectrumWindow::Hamming: w = 0.54f - 0.46f * std::cos(phase); break;
-            case SpectrumWindow::Blackman: w = 0.42f - 0.5f * std::cos(phase) + 0.08f * std::cos(2.0f * phase); break;
-            case SpectrumWindow::Nuttall:
-                w = 0.355768f - 0.487396f * std::cos(phase) + 0.144232f * std::cos(2.0f * phase) - 0.012604f * std::cos(3.0f * phase); break;
-            case SpectrumWindow::Rectangular: break;
-            }
-            windowTable[i] = w;
-        }
-        windowSize = fftSize;
-        windowShape = window;
-    }
+    const auto tables = spectrumTables(fftSize, window);
+    const auto& windowTable = tables->windowTable;
     std::vector<std::complex<float>> a(fftSize);
     for (std::size_t i = 0; i < fftSize; ++i) {
         const std::complex<float> x = samples[i];
         // One non-finite sample would make every bin NaN and the display blank.
         a[i] = (std::isfinite(x.real()) && std::isfinite(x.imag())) ? x * windowTable[i] : std::complex<float>{};
     }
-    fft(a);
+    fft(a, tables->twiddle);
     std::vector<float> power(fftSize);
     for (std::size_t i = 0; i < fftSize; ++i) {
         const std::size_t k = (i + fftSize / 2) & (fftSize - 1);

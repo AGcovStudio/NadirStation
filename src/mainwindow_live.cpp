@@ -81,7 +81,7 @@ QWidget* MainWindow::makeControlPanel() {
     auto* sourceBox = new QWidget;
     Form sourceForm(sourceBox);
     inputSource_ = new QComboBox;
-    inputSource_->addItems({"Pluto IP", "RTL-SDR", "File input (WAV / cs16 / cs8)", "HackRF One", "Pluto USB", "SatDump SDR Server", "USRP B210 (UHD)"});
+    inputSource_->addItems({"Pluto IP", "RTL-SDR", "File input (WAV / cs16 / cs8)", "HackRF One", "Pluto USB", "SatDump SDR Server", "USRP B210 (UHD)", "Airspy R2 (USB)"});
     sourceForm.row(QStringLiteral("Input"), inputSource_);
     dcBlocking_ = new QCheckBox(QStringLiteral("DC blocking"));
     dcBlocking_->setChecked(QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"))
@@ -186,6 +186,23 @@ QWidget* MainWindow::makeControlPanel() {
     b210Form.row(QStringLiteral("USB sample format"), b210Wire_);
     sourceForm.row(QString(), b210Options_);
     b210Options_->hide();
+
+    airspyOptions_ = new QWidget;
+    Form airspyForm(airspyOptions_);
+    airspyMode_ = new QComboBox;
+    airspyMode_->addItems({QStringLiteral("Linearity"), QStringLiteral("Sensitivity")});
+    airspyGain_ = new QSpinBox;
+    airspyGain_->setRange(0, 21);
+    airspyGain_->setValue(14);
+    airspyGain_->setToolTip(QStringLiteral("Airspy gain index (0–21)."));
+    airspyBias_ = new QCheckBox(QStringLiteral("Enable 4.5 V antenna power"));
+    airspyBias_->setToolTip(QStringLiteral("Enable for an antenna or LNA that requires bias power."));
+    airspyForm.row(QStringLiteral("Gain mode"), airspyMode_);
+    airspyForm.row(QStringLiteral("Airspy gain"), airspyGain_);
+    airspyForm.row(QStringLiteral("Bias tee"), airspyBias_);
+    sourceForm.row(QString(), airspyOptions_);
+    airspyOptions_->hide();
+    connect(airspyGain_, &QSpinBox::valueChanged, airspyReceiver_.get(), &AirspyReceiver::setGainLive);
 
     auto* wavRow = new QWidget;
     auto* wavLay = new QHBoxLayout(wavRow);
