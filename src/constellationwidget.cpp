@@ -1,5 +1,6 @@
 #include "constellationwidget.h"
 #include <QPainter>
+#include <QPolygonF>
 #include <algorithm>
 #include <cmath>
 
@@ -57,17 +58,21 @@ void ConstellationWidget::paintEvent(QPaintEvent*) {
             p.drawLine(QPointF(target.x(),target.y()-4),QPointF(target.x(),target.y()+4));
         }
     }
-    p.setPen(Qt::NoPen);
     QColor dot = tint_;
-    dot.setAlpha(150);
-    p.setBrush(dot);
+    dot.setAlpha(185);
+    QPolygonF cloud;
+    cloud.reserve(qsizetype(points_.size()));
     for (const auto& z : points_) {
         const float x = std::clamp(z.real(), -lim, lim);
         const float y = std::clamp(z.imag(), -lim, lim);
-        const QPointF pt(r.center().x() + x / lim * r.width() * 0.47,
-                         r.center().y() - y / lim * r.height() * 0.47);
-        p.drawEllipse(pt, side > 260 ? 2.1 : 1.7, side > 260 ? 2.1 : 1.7);
+        cloud.append(QPointF(r.center().x() + x / lim * r.width() * 0.47,
+                             r.center().y() - y / lim * r.height() * 0.47));
     }
+    // One batched, non-antialiased point draw is substantially cheaper than painting an ellipse
+    // for every symbol at each constellation refresh.
+    p.setRenderHint(QPainter::Antialiasing, false);
+    p.setPen(QPen(dot, side > 260 ? 4 : 3, Qt::SolidLine, Qt::RoundCap));
+    p.drawPoints(cloud);
 
     p.setPen(QColor(154, 158, 165));
     p.setFont(QFont(QStringLiteral("Bahnschrift"), 8));

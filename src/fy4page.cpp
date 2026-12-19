@@ -218,6 +218,11 @@ void Fy4HritPage::present() {
               << QStringLiteral("Source packets (CRC-16 good) %1 · %2").arg(n(s.sourcePackets), s.apids.isEmpty() ? QStringLiteral("no APID yet") : s.apids.join(QStringLiteral(", ")))
               << QStringLiteral("HRIT files complete %1 · encrypted %2 · written (clear) %3 · lost to gaps %4")
                      .arg(n(s.hritFiles), n(s.keyFiles), n(s.clearFiles), n(s.partialFiles));
+            if (s.fileRecovery) {
+                t << QStringLiteral("Weak-frame recovery · BCH %1 · MPE CADUs %2").arg(n(s.bchRecoveredFrames), n(s.mpeCadusSaved))
+                  << QStringLiteral("CADU gaps %1 · estimated missing %2 · other counter jumps %3")
+                         .arg(n(s.caduGaps), n(s.missingCadus), n(s.caduCounterDiscontinuities));
+            }
             for (const auto& l : s.hritLog) t << QStringLiteral("  ") + l;
         }
         const QString text = t.join(QLatin1Char('\n'));

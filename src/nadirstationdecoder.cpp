@@ -11,6 +11,7 @@
 #include "gvarengine.h"
 #include "goessd.h"
 #include "runtime_logger.h"
+#include "fy4brecovery.h"
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QTimeZone>
@@ -413,7 +414,7 @@ NadirStationDecoder::NadirStationDecoder(QObject* parent) : QObject(parent) {
     ingressTimer_->setInterval(5);
     ingressTimer_->setTimerType(Qt::PreciseTimer);
     connect(ingressTimer_, &QTimer::timeout, this, [this]{
-        if(!((isHrit()||isGvar()||isGoesSd()||isFy4Hrit()||isElektroHrit()||isPolar()) && hritDspRunningNow())) drainQueuedSamplesLimited(8);
+        if(!((isHrit()||isGvar()||isGoesSd()||isFy4Hrit()||isElektroHrit()||isPolar()||isAws()) && hritDspRunningNow())) drainQueuedSamplesLimited(8);
         if(isHrit())publishHritPreview();
         if(isElektro())publishElektro();
         if(isGvar())publishGvarUpdates();
@@ -428,6 +429,7 @@ void NadirStationDecoder::setOutputRoot(const QString& root) {
 }
 
 void NadirStationDecoder::configurePsk() {
+    if (isEwaib()) return;
     pskDemod_.setQpsk(isHrit());
     // HRIT: the link decoder (Viterbi, sync, Reed-Solomon) runs on its own thread so a busy machine
     // does not overflow the IQ queue and drop blocks of samples.
@@ -436,6 +438,7 @@ void NadirStationDecoder::configurePsk() {
     hritFilesCompleted_=0;
     hritIqSamples_=0;
     lastHritProgressStatusMs_=0;
+    if(isHrit() && !hritImages_)hritImages_=std::make_unique<nadirstation::gk2a::HritImages>();
     if(hritImages_)hritImages_->reset();
     if(isGvar()){
         // GVAR has its own BPSK chain, block deframer and image assembler (gvarengine.h).
@@ -459,9 +462,22 @@ void NadirStationDecoder::configurePsk() {
     if(isFy4Hrit()){
         // FY-4C HRIT: DVB-S2 receiver with its own matched filter, PLHEADER tracking and LDPC (fy4hrit.h).
         // FY-4B HRIT-II (6 MSym/s, QPSK 8/9) has its own engine (fy4bhrit.h); the two share one interface
-        const bool wantB=isFy4bHrit();
-        if(fy4_ && (fy4_->linkName()==QStringLiteral("FY-4B HRIT-II"))!=wantB) fy4_.reset();
-        if(!fy4_){ if(wantB) fy4_=std::make_unique<nadirstation::fy4bhrit::Engine>(); else fy4_=std::make_unique<nadirstation::fy4hrit::Engine>(); }
+        const bool wantB = isFy4bHrit();
+        const bool recovery = wantB && fy4bFileRecovery_;
+        if (fy4_ && ((fy4_->linkName() == QStringLiteral("FY-4B HRIT-II")) != wantB ||
+                     fy4bRecoveryEngine_ != recovery)) fy4_.reset();
+        if (!fy4_) {
+            if (recovery) {
+                auto engine = std::make_unique<nadirstation::fy4brecovery::Engine>();
+                engine->setFileRecovery(true);
+                fy4_ = std::move(engine);
+            } else if (wantB) {
+                fy4_ = std::make_unique<nadirstation::fy4bhrit::Engine>();
+            } else {
+                fy4_ = std::make_unique<nadirstation::fy4hrit::Engine>();
+            }
+            fy4bRecoveryEngine_ = recovery;
+        }
         fy4_->setOutputRoot(outputRoot_);
         fy4_->configure(sampleRate_,symbolRate_);
         fy4LastSnapshotMs_=0;
@@ -490,6 +506,7 @@ void NadirStationDecoder::configurePsk() {
     }
     configurePolar();
     if (isMeteorLrpt()) meteorLrpt_.configure(sampleRate_);
+    if (isAws()) awsDecoder_.configure(sampleRate_);
     pskDemod_.setRectangularPulse(!isHrit() && !isGk2a() && !isGgak() && !isElektro() && fy2RectMatched_);
     if (sampleRate_ >= minimumRate)
         pskDemod_.configure(static_cast<float>(sampleRate_), static_cast<float>(symbolRate_), rrcAlpha_, pllBandwidth_);
@@ -508,6 +525,14 @@ void NadirStationDecoder::setSampleRate(double sampleRate) {
         // demodulator (filters, AGC, carrier and timing loops) when the rate is unchanged: that would
         // reset the carrier/timing loops every 100 ms and destroy lock.
         if (changed) {
+            if (isEwaib() && enabled_.load()) {
+                publishEwaib(ewaib_.finish(), true);
+                resetEwaib();
+            }
+            if (isDcp() && enabled_.load()) {
+                publishDcp(dcp_.finish(), true);
+                resetDcp();
+            }
             configurePsk();
             if (isGk2a()) resetGk2aLinkForRetune();
         }
@@ -543,6 +568,12 @@ void NadirStationDecoder::setDemodParameters(float rrcAlpha, float pllBandwidth)
     if (isGk2a()) resetGk2aLinkForRetune();
 }
 
+void NadirStationDecoder::setFy4bFileRecovery(bool enabled) {
+    if (fy4bFileRecovery_ == enabled) return;
+    if (isFy4bHrit() && enabled_.load()) setEnabled(false);
+    fy4bFileRecovery_ = enabled;
+}
+
 void NadirStationDecoder::setIngressBackpressureEnabled(bool enabled) {
     ++ingressBackpressureEpoch_;
     ingressBackpressureEnabled_.store(enabled, std::memory_order_release);
@@ -553,6 +584,7 @@ void NadirStationDecoder::resetGk2aLinkForRetune() {
     // A rate or loop change invalidates recovered symbols and assembled frames.
     gk2aLrit_.reset();
     hritDecoder_.reset(); hritAssembler_.reset(); hritAssembler_.setStrict(true); hritAssembler_.setLossTolerant(true);
+    if(isHrit() && !hritImages_)hritImages_=std::make_unique<nadirstation::gk2a::HritImages>();
     if(hritImages_)hritImages_->reset();
     gk2aLritAssembler_.reset();
     gk2aEverHadFrame_ = false;
@@ -595,7 +627,7 @@ void NadirStationDecoder::beginObservation() {
     // (the engines create that folder when something is saved). A session folder made here would only stay empty.
     const QString folder = spacecraftFolder();
     // MetOp / METEOR passes go to <root>/<MetOp|METEOR>/<AHRPT|HRPT>_<first line time>/ (finalizePolarPass).
-    const bool ownsItsFolders = folder == QStringLiteral("GK-2A HRIT") || folder == QStringLiteral("GOES GVAR") || folder == QStringLiteral("GOES SD") || folder == QStringLiteral("FY-4C HRIT") || folder == QStringLiteral("FY-4B HRIT") || isPolar();
+    const bool ownsItsFolders = folder == QStringLiteral("GK-2A HRIT") || folder == QStringLiteral("GOES GVAR") || folder == QStringLiteral("GOES SD") || folder == QStringLiteral("FY-4C HRIT") || folder == QStringLiteral("FY-4B HRIT") || isPolar() || isAws() || isEwaib();
     if (!ownsItsFolders) {
         QDir().mkpath(spacecraftDir);
         QDir().mkpath(sessionDir_);
@@ -685,6 +717,7 @@ void NadirStationDecoder::resetDecoderState() {
     gk2aLastGoodCfoHz_ = 0.0f;
     gk2aLrit_.reset();
     hritDecoder_.reset(); hritAssembler_.reset(); hritAssembler_.setStrict(true); hritAssembler_.setLossTolerant(true);
+    if(isHrit() && !hritImages_)hritImages_=std::make_unique<nadirstation::gk2a::HritImages>();
     if(hritImages_)hritImages_->reset();
     gk2aLritAssembler_.reset();
     pskDemod_.reset();
@@ -693,6 +726,8 @@ void NadirStationDecoder::resetDecoderState() {
     if(goessd_&&isGoesSd())goessd_->reset();
     if(fy4_&&isFy4Hrit())fy4_->reset();
     resetGgak();
+    if (isDcp()) resetDcp();
+    if (isEwaib()) resetEwaib();
     elektroLrit_.reset();
     elektroLrit_.setRescueEnabled(true);
     elektroHrit_.reset();
@@ -741,8 +776,9 @@ void NadirStationDecoder::setEnabledImpl(bool enabled) {
         nadirstation::log::setArmed(1, true);
         resetDecoderState();
         beginObservation();
-            enabled_ = true;
-        if (isHrit() || isGvar() || isGoesSd() || isFy4Hrit() || isElektroHrit() || isPolar()) startHritDsp();
+        if (isAws()) beginAws();
+        enabled_ = true;
+        if (isHrit() || isGvar() || isGoesSd() || isFy4Hrit() || isElektroHrit() || isPolar() || isAws()) startHritDsp();
         if (ingressTimer_ && !ingressTimer_->isActive()) ingressTimer_->start();
         nadirstation::log::write(QStringLiteral(
             "Decoder enabled; inputRate=%1 decimation=%2 demodRate=%3 samples/symbol=%4")
@@ -750,7 +786,13 @@ void NadirStationDecoder::setEnabledImpl(bool enabled) {
             .arg(pskDemod_.inputDecimation())
             .arg(pskDemod_.sampleRate(), 0, 'f', 0)
             .arg(pskDemod_.sampleRate() / pskDemod_.symbolRate(), 0, 'f', 3));
-        if (isMeteorLrpt()) {
+        if (isEwaib()) {
+            emit statusMessage(QStringLiteral("FY-4A EWAIB: searching for LoRa SF9 preambles at 1697 MHz."));
+        } else if (isDcp()) {
+            emit statusMessage(QStringLiteral("International DCP: scanning narrowband carriers for 100 bit/s reports."));
+        } else if (isAws()) {
+            emit statusMessage(QStringLiteral("AWS PFM: 1707 MHz, QPSK 1.785 MSym/s, soft Viterbi and RS(255,223) ×5."));
+        } else if (isMeteorLrpt()) {
             emit statusMessage(QStringLiteral("METEOR LRPT: OQPSK 72 ksym/s, soft Viterbi and Reed–Solomon."));
         } else if (isPolar())
             emit statusMessage(isMetop()
@@ -789,7 +831,7 @@ void NadirStationDecoder::setEnabledImpl(bool enabled) {
         nadirstation::log::flush();
     } else {
         enabled_ = false;
-        emit statusMessage(QStringLiteral("FY-2G decoder stopped."));
+        emit statusMessage(QStringLiteral("Decoder stopped."));
     }
 }
 
@@ -885,6 +927,18 @@ void NadirStationDecoder::processSamplesCore(const std::shared_ptr<std::vector<s
     static quint64 blockCounter = 0;
     const quint64 ingressId = ++blockCounter;
 
+    if (isEwaib()) {
+        if (sampleRate_ < nadirstation::ewaib::minimumInputRate) {
+            if (!lowRateReported_) {
+                lowRateReported_ = true;
+                emit statusMessage(QStringLiteral("FY-4A EWAIB needs at least 1.000 MS/s. Use 1.500 MS/s or higher."));
+            }
+            return;
+        }
+        publishEwaib(ewaib_.process(*samples));
+        return;
+    }
+
     // Advance signal time before the GK-2A carrier-search early return below. Reacquisition runs
     // through that branch; advancing the clock only after a winner existed froze time at the loss
     // point, so the reopened search could never age or publish fresh link state.
@@ -896,6 +950,11 @@ void NadirStationDecoder::processSamplesCore(const std::shared_ptr<std::vector<s
     if(isFy4Hrit()) {
         try { processFy4Samples(*samples); }
         catch(const std::exception& e){ emit statusMessage(QStringLiteral("%1 error: %2").arg(fy4_ ? fy4_->linkName() : QStringLiteral("FY-4 HRIT"), QString::fromUtf8(e.what()))); }
+        return;
+    }
+    if (isAws()) {
+        try { processAwsSamples(*samples); }
+        catch (const std::exception& e) { emit statusMessage(QStringLiteral("AWS error: %1").arg(QString::fromUtf8(e.what()))); }
         return;
     }
     if (isMeteorLrpt()) {
@@ -925,6 +984,14 @@ void NadirStationDecoder::processSamplesCore(const std::shared_ptr<std::vector<s
     if(isHrit()) {
         try { processHritSamples(*samples); }
         catch(const std::exception& e){ emit statusMessage(QStringLiteral("HRIT error: %1").arg(QString::fromUtf8(e.what()))); }
+        return;
+    }
+    if (isDcp()) {
+        try {
+            processDcpSamples(*samples);
+        } catch (const std::exception& e) {
+            emit statusMessage(QStringLiteral("DCP decoder: %1").arg(QString::fromUtf8(e.what())));
+        }
         return;
     }
     if (isGgak()) {
@@ -2176,6 +2243,7 @@ void NadirStationDecoder::refreshGk2aLinkState(qint64 now) {
         gk2aLritAssembler_.reset();
         gk2aLrit_.reset();
     hritDecoder_.reset(); hritAssembler_.reset(); hritAssembler_.setStrict(true); hritAssembler_.setLossTolerant(true);
+    if(isHrit() && !hritImages_)hritImages_=std::make_unique<nadirstation::gk2a::HritImages>();
     if(hritImages_)hritImages_->reset();
         gk2aRecoveryReferenceCfoHz_ = gk2aLastGoodCfoHz_;
         gk2aRecoveryAttempt_ = 1;
@@ -2209,6 +2277,7 @@ void NadirStationDecoder::refreshGk2aLinkState(qint64 now) {
     pskDemod_.reset();
     gk2aLrit_.reset();
     hritDecoder_.reset(); hritAssembler_.reset(); hritAssembler_.setStrict(true); hritAssembler_.setLossTolerant(true);
+    if(isHrit() && !hritImages_)hritImages_=std::make_unique<nadirstation::gk2a::HritImages>();
     if(hritImages_)hritImages_->reset();
     ++gk2aRecoveryAttempt_;
     gk2aReacquired_ = true;
@@ -3866,6 +3935,18 @@ void NadirStationDecoder::tryCompleteImage(bool finalPass) {
 }
 
 void NadirStationDecoder::finishDecoding() {
+    if (isEwaib()) {
+        publishEwaib(ewaib_.finish(), true);
+        return;
+    }
+    if (isDcp()) {
+        publishDcp(dcp_.finish(), true);
+        return;
+    }
+    if (isAws()) {
+        finishAws();
+        return;
+    }
     if (isMeteorLrpt()) {
         finishMeteorLrpt();
         return;

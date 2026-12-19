@@ -4,9 +4,16 @@
 #include "polarinstruments.h"
 
 #include "geomap.h"
+#include "metopmaps.h"
 
+#include <QCborMap>
+#include <QCborValue>
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QStandardPaths>
 #include <QTimeZone>
 #include <algorithm>
 #include <cmath>
@@ -39,6 +46,152 @@ std::pair<double, double> range(const GeoGrid& g, int band, double step) {
     return {lo, hi};
 }
 }  // namespace
+
+MetopOrbit findMetopOrbit(int spacecraftId, const QDateTime& observation,
+                          const QString& caduPath, const QString& tlePath) {
+    const int norad = spacecraftId == 11 ? 38771 : spacecraftId == 12 ? 29499 : spacecraftId == 13 ? 43689 : 0;
+    MetopOrbit best;
+    if (!norad) {
+        best.message = QStringLiteral("No MetOp spacecraft ID for map projection.");
+        return best;
+    }
+    const double when = (observation.isValid() ? observation : QDateTime::currentDateTimeUtc())
+                            .toMSecsSinceEpoch() / 1000.0;
+    const auto consider = [&](const QByteArray& data, const QString& source) {
+        for (const auto& tle : pass::parseTle(data.toStdString())) {
+            if (tle.norad != norad) continue;
+            const pass::Tracker tracker(tle);
+            if (!tracker.valid()) continue;
+            const double epoch = tracker.epochUnix();
+            if (!best.valid() || std::abs(when - epoch) < std::abs(when - best.epochUnix))
+                best = {tle, epoch, source, {}};
+        }
+    };
+    const auto read = [](const QString& path) {
+        QFile file(path);
+        constexpr qint64 limit = 16 * 1024 * 1024;
+        if (!file.open(QIODevice::ReadOnly) || file.size() > limit) return QByteArray{};
+        return file.read(limit);
+    };
+    if (!tlePath.isEmpty()) {
+        consider(read(tlePath), QFileInfo(tlePath).fileName());
+        if (!best.valid()) best.message = QStringLiteral("The selected TLE file has no valid orbit for this MetOp.");
+        return best;
+    }
+    if (!caduPath.isEmpty()) {
+        const QFileInfo input(caduPath);
+        const QDir folder = input.absoluteDir();
+        consider(read(folder.filePath(input.completeBaseName() + QStringLiteral(".tle"))),
+                 input.completeBaseName() + QStringLiteral(".tle"));
+        // SatDump stores the orbit chosen at reception alongside the saved CADU.
+        const auto product = QCborValue::fromCbor(read(folder.filePath(QStringLiteral("AVHRR/product.cbor")))).toMap();
+        const auto tle = product.value(QStringLiteral("tle")).toMap();
+        if (!tle.isEmpty()) {
+            const auto lines = tle.value(QStringLiteral("line1")).toString() + QLatin1Char('\n') +
+                               tle.value(QStringLiteral("line2")).toString();
+            consider(lines.toLatin1(), QStringLiteral("SatDump AVHRR/product.cbor"));
+        }
+    }
+    const QString cache = QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)).filePath(QStringLiteral("tle"));
+    const QString bundled = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("resources/orbits"));
+    for (const auto& folder : {cache, bundled}) {
+        for (const auto& file : QDir(folder).entryInfoList({QStringLiteral("*.tle"), QStringLiteral("*.txt")}, QDir::Files)) {
+            consider(read(file.absoluteFilePath()), file.fileName());
+        }
+    }
+    if (!best.valid()) best.message = QStringLiteral("No matching TLE. Choose a TLE file or load orbits in Passes.");
+    return best;
+}
+
+QStringList saveMetopAvhrrMaps(const Imager& imager, const MetopOrbit& orbit,
+                              const QString& dir, const QString& mapsDir, QString& report) {
+    if (!orbit.valid()) {
+        report = orbit.message;
+        return {};
+    }
+    const SwathGeo geo(orbit.tle.name, orbit.tle.line1, orbit.tle.line2);
+    if (!geo.valid() || !imager.slotPresent(4)) {
+        report = QStringLiteral("AVHRR map needs a valid orbit and channel 4 scan lines.");
+        return {};
+    }
+    const auto times = imager.lineTimes();
+    const auto thermal = imager.slotCounts(4);
+    const bool colour = imager.slotPresent(0) && imager.slotPresent(1);
+    const auto visible = colour ? imager.slotCounts(0) : std::vector<std::uint16_t>{};
+    const auto infrared = colour ? imager.slotCounts(1) : std::vector<std::uint16_t>{};
+    const int width = imager.width();
+    // MetOp AVHRR/3 collects 2048 views over +/-55.37 degrees, from right to left.
+    // EUMETSAT AVHRR Factsheet, Instrument Characteristics (Earth View).
+    constexpr double edge = 55.37;
+    constexpr int columnStride = 2;
+    constexpr double resolution = 0.02;
+    const double step = 2.0 * edge / (width - 1);
+    GeoGrid grid(colour ? 3 : 1);
+    double first = 0.0, last = 0.0;
+    for (std::size_t row = 0; row < times.size(); ++row) {
+        const double t = times[row];
+        // A lone invalid packet time should not move a scan thousands of kilometres.
+        const bool adjacent = (row > 0 && std::abs(t - times[row - 1]) < 10.0) ||
+                              (row + 1 < times.size() && std::abs(t - times[row + 1]) < 10.0);
+        if (!(t > 1262304000.0 && t < 2208988800.0 && adjacent)) continue;
+        if (first == 0.0 || t < first) first = t;
+        last = std::max(last, t);
+        for (int x = 0; x < width; x += columnStride) {
+            const double angle = edge - x * step;
+            const double sampleTime = t + (x - 0.5 * (width - 1)) * 0.000025;
+            double lat = 0.0, lon = 0.0;
+            if (!geo.locate(sampleTime, angle, 0.0, &lat, &lon)) continue;
+            const auto i = row * std::size_t(width) + std::size_t(x);
+            const float values[] = {float(thermal[i]), colour ? float(visible[i]) : 0.0f, colour ? float(infrared[i]) : 0.0f};
+            // Match the across-scan footprint, with enough radius to cover a projected cell.
+            const float radius = float(std::max(1.65, geo.groundSpacingKm(sampleTime, angle, step * columnStride)));
+            grid.add(lat, lon, values, radius);
+        }
+    }
+    if (!grid.build(resolution)) {
+        report = QStringLiteral("AVHRR map could not form a grid from the scan times.");
+        return {};
+    }
+    GeoGrid::Legend legend;
+    const auto startTime = QDateTime::fromMSecsSinceEpoch(qint64(first * 1000), QTimeZone::utc());
+    const double ageHours = (first - orbit.epochUnix) / 3600.0;
+    legend.detail = QStringLiteral("%1 UTC · %2° grid · TLE offset %3 h · Approximate geolocation")
+        .arg(startTime.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss")))
+        .arg(resolution).arg(ageHours, 0, 'f', 1);
+    const auto compress = [](float value, const std::pair<double, double>& r) {
+        return std::clamp((value - r.first) / (r.second - r.first), 0.0, 1.0);
+    };
+    QDir output(dir);
+    QStringList paths;
+    const auto irRange = range(grid, 0, 8.0);
+    legend.title = QStringLiteral("MetOp AVHRR/3 · 10.8 µm enhanced infrared");
+    legend.ramp = rampCloudTop;
+    legend.lowLabel = QStringLiteral("Warmer");
+    legend.highLabel = QStringLiteral("Colder");
+    auto image = grid.render([&](const GeoGrid& g, int x, int y) {
+        const float v = g.at(x, y, 0);
+        return std::isfinite(v) ? rampCloudTop(compress(v, irRange)) : QRgb(0);
+    }, 1, mapsDir, legend);
+    const QString irPath = output.filePath(QStringLiteral("AVHRR_IR108_Map.png"));
+    if (image.save(irPath, "PNG")) paths << irPath;
+    const QString counts = output.filePath(QStringLiteral("AVHRR_IR108_Map_Counts.png"));
+    if (grid.saveRaw16(0, 1.0, 0.0, counts)) paths << counts;
+    if (colour) {
+        const auto red = range(grid, 2, 8.0), blue = range(grid, 1, 8.0);
+        legend.title = QStringLiteral("MetOp AVHRR/3 · 221 false colour");
+        legend.ramp = {};
+        image = grid.render([&](const GeoGrid& g, int x, int y) {
+            if (!std::isfinite(g.at(x, y, 0))) return QRgb(0);
+            const int rg = int(std::lround(255 * compress(g.at(x, y, 2), red)));
+            const int b = int(std::lround(255 * compress(g.at(x, y, 1), blue)));
+            return qRgb(rg, rg, b);
+        }, 1, mapsDir, legend);
+        const QString rgbPath = output.filePath(QStringLiteral("AVHRR_RGB_221_Map.png"));
+        if (image.save(rgbPath, "PNG")) paths << rgbPath;
+    }
+    report = QStringLiteral("AVHRR maps: %1 products, %2 s of scan times").arg(paths.size()).arg(last - first, 0, 'f', 1);
+    return paths;
+}
 
 QStringList MetopInstruments::saveMaps(const QString& dir) const {
     QStringList out;

@@ -415,6 +415,7 @@ void WavReceiver::run() {
             break;
         }
 
+        dcBlocker.process(samples->data(), samples->size());
         // Display FFTs are decoupled from the IQ transport; the decoder still receives every block.
         const auto now = std::chrono::steady_clock::now();
         // Waterfall rows every 20 ms of wall clock (a faster-than-real-time replay must not flood
@@ -435,7 +436,6 @@ void WavReceiver::run() {
             }
         }
 
-        dcBlocker.process(samples->data(), samples->size());
         emit samplesReady(samples);
 
         framePos += wantFrames;

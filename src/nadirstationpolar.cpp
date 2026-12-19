@@ -8,9 +8,10 @@
 //              stop for 30 s (end of pass) or reception ends, every channel and the composites are
 //              written to <root>/<MetOp|METEOR>/<time of the first line>/ and shown on the Images page.
 //
-// Simulated thresholds (synthetic signal made from the real CADUs of our own passes, Doppler
+// Simulated thresholds (synthetic signal made from the real CADUs of the user's passes, Doppler
 // 23 kHz drifting 400 Hz/s, 30 ppm clock error): MetOp 99 % of CADUs at Es/N0 1.5 dB (6 MS/s).
 #include "nadirstationdecoder.h"
+#include "metopmaps.h"
 #include "runtime_logger.h"
 #include <QCoreApplication>
 #include <QDir>
@@ -121,12 +122,15 @@ void NadirStationDecoder::finalizePolarPass(const QString& why) {
     QJsonObject mtvzaJson;
     if (metop) {
         const int scid = metopInstr_.spacecraftId();
-        const int norad = scid == 11 ? 38771 : scid == 12 ? 29499 : scid == 13 ? 43689 : 0;
-        double bestEpoch = -1.0;
-        const nadirstation::pass::TleEntry best = findTle(norad, &bestEpoch);
+        const auto orbit = nadirstation::polar::findMetopOrbit(scid, first);
+        const auto& best = orbit.tle;
+        const double bestEpoch = orbit.epochUnix;
         metopInstr_.setAscatContext(best.name, best.line1, best.line2, mapsDir);
         paths << metopInstr_.save(dir);
-        others = metopInstr_.summary() + QStringLiteral("; ") + metopInstr_.ascatLog() + QStringLiteral("; ") + metopInstr_.mapsLog();
+        QString avhrrMaps;
+        paths << nadirstation::polar::saveMetopAvhrrMaps(*polarImager_, orbit, dir, mapsDir, avhrrMaps);
+        others = metopInstr_.summary() + QStringLiteral("; ") + metopInstr_.ascatLog() + QStringLiteral("; ") +
+                 metopInstr_.mapsLog() + QStringLiteral("; ") + avhrrMaps;
         scidSeen = scid;
         ascatJson = QJsonObject{
             {QStringLiteral("log"), metopInstr_.ascatLog()},

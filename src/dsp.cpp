@@ -283,6 +283,56 @@ constexpr long long kUnlockedSymbolsBeforeReacquire = 50000;
 
 void fftInPlace(std::vector<std::complex<double>>& a) {
     const std::size_t n = a.size();
+    if (n < 2) return;
+    struct Plan {
+        std::size_t n = 0;
+        std::vector<std::size_t> bitrev;
+        std::vector<std::complex<double>> twiddles;
+    };
+    thread_local Plan plan;
+    if ((n & (n - 1)) == 0 && plan.n != n) {
+        plan.n = n;
+        plan.bitrev.resize(n);
+        for (std::size_t i = 0; i < n; ++i) plan.bitrev[i] = i;
+        for (std::size_t i = 1, j = 0; i < n; ++i) {
+            std::size_t bit = n >> 1;
+            for (; j & bit; bit >>= 1) j ^= bit;
+            j ^= bit;
+            plan.bitrev[i] = j;
+        }
+        plan.twiddles.resize(n - 1);
+        std::size_t off = 0;
+        for (std::size_t len = 2; len <= n; len <<= 1) {
+            const std::size_t half = len >> 1;
+            const double ang = -2.0 * kPi / static_cast<double>(len);
+            for (std::size_t k = 0; k < half; ++k) {
+                plan.twiddles[off + k] = std::complex<double>(std::cos(ang * static_cast<double>(k)),
+                                                              std::sin(ang * static_cast<double>(k)));
+            }
+            off += half;
+        }
+    }
+    if ((n & (n - 1)) == 0) {
+        for (std::size_t i = 1; i < n; ++i) {
+            const std::size_t j = plan.bitrev[i];
+            if (i < j) std::swap(a[i], a[j]);
+        }
+        std::size_t off = 0;
+        for (std::size_t len = 2; len <= n; len <<= 1) {
+            const std::size_t half = len >> 1;
+            const std::complex<double>* tw = plan.twiddles.data() + off;
+            for (std::size_t i = 0; i < n; i += len) {
+                for (std::size_t k = 0; k < half; ++k) {
+                    const auto u = a[i + k];
+                    const auto v = a[i + k + half] * tw[k];
+                    a[i + k] = u + v;
+                    a[i + k + half] = u - v;
+                }
+            }
+            off += half;
+        }
+        return;
+    }
     for (std::size_t i = 1, j = 0; i < n; ++i) {
         std::size_t bit = n >> 1;
         for (; j & bit; bit >>= 1) j ^= bit;
@@ -406,6 +456,10 @@ void PskDemod::buildFilters() {
     } else {
         aaTaps_.assign(1, 1.0f);
     }
+    aaDup_.assign(2 * aaTaps_.size(), 0.0f);
+    for (std::size_t j = 0; j < aaTaps_.size(); ++j) {
+        aaDup_[2 * j] = aaDup_[2 * j + 1] = aaTaps_[j];
+    }
     if (up_ > 1) {
         // Interpolation filter for zero-stuffing by up_: pass the original band, cut at the
         // original Nyquist frequency; gain up_ so the stuffed zeros do not lower the level.
@@ -456,14 +510,22 @@ void PskDemod::buildFilters() {
         ppHalf_ = static_cast<int>(std::ceil(4.0 * sps_)) + 1;
         const int L = 2 * ppHalf_;
         ppTaps_.assign(static_cast<std::size_t>(kPhases) * static_cast<std::size_t>(L), 0.0f);
-        double norm = 0.0;
-        for (int j = 0; j < L; ++j) norm += rrcAt((ppHalf_ - 1 - j) / sps_, rrcAlpha_);
+        ppTapsDup_.assign(static_cast<std::size_t>(kPhases) * static_cast<std::size_t>(2 * L), 0.0f);
         for (int p = 0; p < kPhases; ++p) {
             const double mu = static_cast<double>(p) / kPhases;
+            double norm = 0.0;
             for (int j = 0; j < L; ++j) {
                 const double off = (mu + (ppHalf_ - 1 - j)) / sps_;     // (t - sample time) in symbols
                 const double v = std::fabs(off) <= 4.0 ? rrcAt(off, rrcAlpha_) : 0.0;
-                ppTaps_[static_cast<std::size_t>(p) * static_cast<std::size_t>(L) + static_cast<std::size_t>(j)] = static_cast<float>(v / norm);
+                ppTaps_[static_cast<std::size_t>(p) * static_cast<std::size_t>(L) + static_cast<std::size_t>(j)] = static_cast<float>(v);
+                norm += v;
+            }
+            const float inv = norm > 0.0 ? static_cast<float>(1.0 / norm) : 1.0f;
+            for (int j = 0; j < L; ++j) {
+                const float scaled = ppTaps_[static_cast<std::size_t>(p) * static_cast<std::size_t>(L) + static_cast<std::size_t>(j)] * inv;
+                ppTaps_[static_cast<std::size_t>(p) * static_cast<std::size_t>(L) + static_cast<std::size_t>(j)] = scaled;
+                ppTapsDup_[static_cast<std::size_t>(p) * static_cast<std::size_t>(2 * L) + static_cast<std::size_t>(2 * j)] = scaled;
+                ppTapsDup_[static_cast<std::size_t>(p) * static_cast<std::size_t>(2 * L) + static_cast<std::size_t>(2 * j + 1)] = scaled;
             }
         }
     }
@@ -476,10 +538,12 @@ void PskDemod::buildFilters() {
 void PskDemod::reset() {
     upHist_.assign(up_ > 1 ? 2 * upLen_ + 4 : 0, {0, 0});
     upPos_ = 0;
-    aaHist_.assign(aaTaps_.size(), {0, 0});
+    aaHist_.assign(2 * aaTaps_.size(), {0, 0});
     aaPos_ = 0;
     aaPhase_ = 0;
     power_ = 1.0f;
+    agcScale_ = 1.0f;
+    agcCount_ = 0;
     phase_ = 0.0;
     freq_ = initialCarrierOffset_;
     mfHist_.assign(2 * rrc_.size() + 4, {0, 0});
@@ -487,7 +551,7 @@ void PskDemod::reset() {
     mfPos_ = 0;
     buf_.clear();
     base_ = 0.0;
-    next_ = 2.0;
+    next_ = filterFirst_ && !ppTaps_.empty() ? static_cast<double>(ppHalf_ + 1) : 2.0;
     period_ = sps_;
     midNext_ = false;
     prevSym_ = mid_ = {0, 0};
@@ -536,7 +600,7 @@ void PskDemod::acquire() {
     mfPos_ = 0;
     buf_.clear();
     base_ = 0.0;
-    next_ = 2.0;
+    next_ = filterFirst_ && !ppTaps_.empty() ? static_cast<double>(ppHalf_ + 1) : 2.0;
     period_ = sps_;
     midNext_ = false;
     prevSym_ = mid_ = {0.0f, 0.0f};
@@ -546,18 +610,67 @@ void PskDemod::acquire() {
     ++acquisitions_;
 }
 
+bool PskDemod::decimateSample(std::complex<float> x, std::complex<float>& z) {
+    const std::size_t aaN = aaTaps_.size();
+    aaHist_[aaPos_] = x;
+    aaHist_[aaPos_ + aaN] = x;
+    if (++aaPos_ == aaN) aaPos_ = 0;
+    if (++aaPhase_ < decim_) return false;
+    aaPhase_ = 0;
+    float re = 0.0f, im = 0.0f;
+    std::size_t k = 0;
+#if defined(__SSE2__)
+    __m128 sums = _mm_setzero_ps();
+    const auto* samples = reinterpret_cast<const float*>(aaHist_.data() + aaPos_);
+    for (; k + 1 < aaN; k += 2) {
+        sums = _mm_add_ps(sums, _mm_mul_ps(_mm_loadu_ps(samples + 2 * k),
+                                           _mm_loadu_ps(aaDup_.data() + 2 * k)));
+    }
+    alignas(16) float lanes[4];
+    _mm_store_ps(lanes, sums);
+    re = lanes[0] + lanes[2];
+    im = lanes[1] + lanes[3];
+#endif
+    for (; k < aaN; ++k) {
+        const auto sample = aaHist_[aaPos_ + k];
+        re += sample.real() * aaTaps_[k];
+        im += sample.imag() * aaTaps_[k];
+    }
+    z = {re, im};
+    return true;
+}
+
 std::complex<float> PskDemod::interpolate(double t) const {
     if (filterFirst_ && !ppTaps_.empty()) {
         const double ft = std::floor(t);
         const long long i = static_cast<long long>(ft - base_);
         const int L = 2 * ppHalf_;
-        const int p = std::min(kPhases - 1, static_cast<int>((t - ft) * kPhases));
+        const int p = std::clamp(static_cast<int>((t - ft) * kPhases), 0, kPhases - 1);
         const float* h = ppTaps_.data() + static_cast<std::size_t>(p) * static_cast<std::size_t>(L);
         const long long first = i - ppHalf_ + 1;
         float re = 0.0f, im = 0.0f;
         if (first >= 0 && first + L <= static_cast<long long>(buf_.size())) {
             const std::complex<float>* x = buf_.data() + first;
+#if defined(__SSE2__)
+            const float* xf = reinterpret_cast<const float*>(x);
+            const float* hd = ppTapsDup_.data() + static_cast<std::size_t>(p) * static_cast<std::size_t>(2 * L);
+            __m128 a0 = _mm_setzero_ps(), a1 = _mm_setzero_ps();
+            int j = 0;
+            for (; j + 4 <= L; j += 4) {
+                a0 = _mm_add_ps(a0, _mm_mul_ps(_mm_loadu_ps(xf + 2 * j), _mm_loadu_ps(hd + 2 * j)));
+                a1 = _mm_add_ps(a1, _mm_mul_ps(_mm_loadu_ps(xf + 2 * j + 4), _mm_loadu_ps(hd + 2 * j + 4)));
+            }
+            for (; j + 2 <= L; j += 2) {
+                a0 = _mm_add_ps(a0, _mm_mul_ps(_mm_loadu_ps(xf + 2 * j), _mm_loadu_ps(hd + 2 * j)));
+            }
+            alignas(16) float lane[4];
+            _mm_store_ps(lane, _mm_add_ps(a0, a1));
+            re = lane[0] + lane[2];
+            im = lane[1] + lane[3];
+            for (; j < L; ++j) { re += x[j].real() * h[j]; im += x[j].imag() * h[j]; }
+#else
             for (int j = 0; j < L; ++j) { re += x[j].real() * h[j]; im += x[j].imag() * h[j]; }
+#endif
         } else {
             for (int j = 0; j < L; ++j) {
                 const long long k = first + j;
@@ -585,7 +698,6 @@ DPSKResult PskDemod::process(const std::vector<std::complex<float>>& iq) {
     if (!configured_) configure(inRate_, symbolRate_, rrcAlpha_, loopBw_);
     out.symbols.reserve(static_cast<std::size_t>(static_cast<double>(iq.size()) / (decim_ * sps_)) + 8);
 
-    const std::size_t aaN = aaTaps_.size();
     for (const auto& x : iq) {
         if (up_ > 1) {
             // 0b. polyphase interpolation: up_ output samples for each input sample. The history is
@@ -621,22 +733,8 @@ DPSKResult PskDemod::process(const std::vector<std::complex<float>>& iq) {
             continue;
         }
         // 1. decimation
-        std::complex<float> z;
-        if (decim_ > 1) {
-            aaHist_[aaPos_] = x;
-            aaPos_ = (aaPos_ + 1) % aaN;
-            if (++aaPhase_ < decim_) continue;
-            aaPhase_ = 0;
-            std::complex<float> acc{0, 0};
-            std::size_t idx = aaPos_;
-            for (std::size_t k = 0; k < aaN; ++k) {
-                acc += aaHist_[idx] * aaTaps_[k];
-                if (++idx == aaN) idx = 0;
-            }
-            z = acc;
-        } else {
-            z = x;
-        }
+        std::complex<float> z = x;
+        if (decim_ > 1 && !decimateSample(x, z)) continue;
         consume(z, out);
     }
 
@@ -659,10 +757,10 @@ std::vector<std::complex<float>> PskDemod::front(const std::vector<std::complex<
     const auto agc = [&](std::complex<float> z) {
         if (!std::isfinite(z.real()) || !std::isfinite(z.imag())) z = {0.0f, 0.0f};
         power_ += 0.001f * (std::norm(z) - power_);
-        z *= 1.0f / std::sqrt(std::max(power_, 1e-20f));
+        if (--agcCount_ <= 0) { agcScale_ = 1.0f / std::sqrt(std::max(power_, 1e-20f)); agcCount_ = 8; }
+        z *= agcScale_;
         out.push_back(z);
     };
-    const std::size_t aaN = aaTaps_.size();
     for (const auto& x : iq) {
         if (up_ > 1) {
             const std::size_t L = upLen_;
@@ -693,22 +791,8 @@ std::vector<std::complex<float>> PskDemod::front(const std::vector<std::complex<
             if (++upPos_ == L) upPos_ = 0;
             continue;
         }
-        std::complex<float> z;
-        if (decim_ > 1) {
-            aaHist_[aaPos_] = x;
-            aaPos_ = (aaPos_ + 1) % aaN;
-            if (++aaPhase_ < decim_) continue;
-            aaPhase_ = 0;
-            std::complex<float> acc{0, 0};
-            std::size_t idx = aaPos_;
-            for (std::size_t k = 0; k < aaN; ++k) {
-                acc += aaHist_[idx] * aaTaps_[k];
-                if (++idx == aaN) idx = 0;
-            }
-            z = acc;
-        } else {
-            z = x;
-        }
+        std::complex<float> z = x;
+        if (decim_ > 1 && !decimateSample(x, z)) continue;
         agc(z);
     }
     return out;
@@ -755,7 +839,8 @@ void PskDemod::consume(std::complex<float> z, DPSKResult& out) {
         if (!std::isfinite(z.real()) || !std::isfinite(z.imag())) z = {0.0f, 0.0f};
         // 2. AGC
         power_ += 0.001f * (std::norm(z) - power_);
-        z *= 1.0f / std::sqrt(std::max(power_, 1e-20f));
+        if (--agcCount_ <= 0) { agcScale_ = 1.0f / std::sqrt(std::max(power_, 1e-20f)); agcCount_ = 8; }
+        z *= agcScale_;
         // 0. acquisition: hold the samples until the carrier has been measured, then run them
         // through the tracking chain so nothing is lost.
         if (acquiring_) {
@@ -873,7 +958,10 @@ void PskDemod::track(std::complex<float> z, DPSKResult& out) {
     const double ahead = filterFirst_ ? static_cast<double>(ppHalf_) + 1.0 : 2.0;
     while (next_ + ahead < base_ + static_cast<double>(buf_.size())) {
         std::complex<float> s = interpolate(next_);
-        if (filterFirst_) s *= ncoConj(phase_);
+        if (filterFirst_) {
+            const double dt = (base_ + static_cast<double>(buf_.size())) - next_;
+            s *= ncoConj(std::remainder(phase_ - freq_ * dt, 2.0 * kPi));
+        }
         if (midNext_) {
             mid_ = s;
             midNext_ = false;
@@ -1064,7 +1152,11 @@ void QpskDemod::reset() {
     ncoCount_ = 0;
     buf_.clear();
     base_ = 0.0;
-    next_ = static_cast<double>(half_ + 2) + timingOffset_;
+    {
+        const double midGuard = lowRate_ ? 0.0 : std::ceil(0.5 * sps_ * (1.0 + clampFrac_));
+        next_ = std::max(static_cast<double>(half_ + 2) + midGuard + timingOffset_,
+                         static_cast<double>(half_ + 1) + midGuard);
+    }
     period_ = sps_;
     prevSym_ = {0, 0};
     ampAvg_ = 0.0;
@@ -1114,7 +1206,11 @@ void QpskDemod::acquire() {
     phase_ = 0.0;
     buf_.clear();
     base_ = 0.0;
-    next_ = static_cast<double>(half_ + 2) + timingOffset_;
+    {
+        const double midGuard = lowRate_ ? 0.0 : std::ceil(0.5 * sps_ * (1.0 + clampFrac_));
+        next_ = std::max(static_cast<double>(half_ + 2) + midGuard + timingOffset_,
+                         static_cast<double>(half_ + 1) + midGuard);
+    }
     period_ = sps_;
     prevSym_ = {0, 0};
     ampAvg_ = 0.0;
@@ -1182,12 +1278,22 @@ void QpskDemod::acquireOqpsk() {
 std::complex<float> QpskDemod::mf(double t) const {
     // y(t) = sum_k x[k] h(t - k), k from floor(t)-half .. floor(t)+half+1, evaluated from the
     // contiguous polyphase rows built in configure().
-    const double ft = static_cast<double>(static_cast<long long>(t));   // t is positive
+    const double ft = std::floor(t);
     const double mu = t - ft;
     const long first = static_cast<long>(ft - base_) - half_;
     const int taps = 2 * half_ + 2;
-    const int r = static_cast<int>(mu * kPhases + 0.5);
+    const int r = std::clamp(static_cast<int>(mu * kPhases + 0.5), 0, kPhases);
     const float* h = poly_.data() + static_cast<std::size_t>(r) * taps * 2;
+    if (first < 0 || static_cast<std::size_t>(first + taps) > buf_.size()) {
+        float re = 0.0f, im = 0.0f;
+        for (int j = 0; j < taps; ++j) {
+            const long idx = first + j;
+            if (idx < 0 || static_cast<std::size_t>(idx) >= buf_.size()) continue;
+            re += buf_[static_cast<std::size_t>(idx)].real() * h[2 * j];
+            im += buf_[static_cast<std::size_t>(idx)].imag() * h[2 * j + 1];
+        }
+        return {re, im};
+    }
     const float* x = reinterpret_cast<const float*>(buf_.data() + first);
 #if defined(__SSE2__)
     __m128 acc = _mm_setzero_ps();
@@ -1353,7 +1459,8 @@ void QpskDemod::track(std::complex<float> z, DPSKResult& out) {
     }
     // (buf_ can only hold more than 16384 samples past base_ after enough input has arrived, so the
     // floor() below is skipped for most samples.)
-    const double keepFrom = buf_.size() > 16384 ? std::floor(next_) - static_cast<double>(half_) - 4.0 : base_;
+    const double minHist = static_cast<double>(half_) + std::ceil(0.5 * periodMax) + 4.0;
+    const double keepFrom = buf_.size() > 16384 ? std::floor(next_) - minHist : base_;
     if (keepFrom - base_ > 16384.0) {
         const std::size_t drop = static_cast<std::size_t>(keepFrom - base_);
         buf_.erase(buf_.begin(), buf_.begin() + static_cast<std::ptrdiff_t>(drop));

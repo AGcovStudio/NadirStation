@@ -10,6 +10,14 @@
 class UhdReceiver : public QObject {
     Q_OBJECT
 public:
+    struct Limits {
+        static constexpr double minSampleRate = 200000.0;
+        static constexpr double maxSampleRate = 61440000.0;
+        static constexpr double maxShiftFraction = 0.45;
+        static constexpr double minGainDb = 0.0;
+        static constexpr double maxGainDb = 76.0;
+    };
+
     struct Parameters {
         double frequencyHz, sampleRate, bandwidthHz, gainDb, frequencyShiftHz;
         QString serial;

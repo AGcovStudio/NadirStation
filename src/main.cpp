@@ -154,7 +154,7 @@ int main(int argc, char** argv) {
             QDir().mkpath(dir);
             const QStringList pages{QStringLiteral("processing"), QStringLiteral("image"), QStringLiteral("add"),
                                     QStringLiteral("system"), QStringLiteral("telemetry"), QStringLiteral("settings"),
-                                    QStringLiteral("ggak"), QStringLiteral("globe"), QStringLiteral("passes")};
+                                    QStringLiteral("ggak"), QStringLiteral("globe"), QStringLiteral("passes"), QStringLiteral("dcp")};
             for (int i = 0; i < pages.size(); ++i) {
                 w.showPageByName(pages.at(i));
                 for (int k = 0; k < 10; ++k) QCoreApplication::processEvents();

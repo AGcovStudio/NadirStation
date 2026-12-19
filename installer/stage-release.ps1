@@ -44,6 +44,39 @@ $assets = 'brand/nadir_station_wordmark_ui@2x.png', 'fy2/svissr/lut.png', 'icon/
     'models/nowcast_v1.txt', 'orbits/fy2.tle', 'orbits/fy2_calibration2_backup.bin',
     'orbits/fy2_olr_calibration.json', 'orbits/fy2_tle_metadata.json',
     'orbits/nadirstation_scan_calibration.json'
+$assets += @(
+    'inmarsat/bgan_stream.py'
+    'inmarsat/channelize.py'
+    'inmarsat/DecBGAN/bgan/__init__.py'
+    'inmarsat/DecBGAN/bgan/annex.py'
+    'inmarsat/DecBGAN/bgan/bctpdu.py'
+    'inmarsat/DecBGAN/bgan/bctrl.py'
+    'inmarsat/DecBGAN/bgan/beams.py'
+    'inmarsat/DecBGAN/bgan/bulletin.py'
+    'inmarsat/DecBGAN/bgan/carrier.py'
+    'inmarsat/DecBGAN/bgan/decoder.py'
+    'inmarsat/DecBGAN/bgan/findings.py'
+    'inmarsat/DecBGAN/bgan/mod.py'
+    'inmarsat/DecBGAN/bgan/pcapout.py'
+    'inmarsat/DecBGAN/bgan/pipeline.py'
+    'inmarsat/DecBGAN/bgan/recv.py'
+    'inmarsat/DecBGAN/bgan/rtp.py'
+    'inmarsat/DecBGAN/bgan/sip.py'
+    'inmarsat/DecBGAN/bgan/spec.py'
+    'inmarsat/DecBGAN/bgan/terminals.py'
+    'inmarsat/DecBGAN/bgan/turbo.py'
+    'inmarsat/DecBGAN/bgan/tx.py'
+    'inmarsat/DecBGAN/bgan/update.py'
+    'inmarsat/DecBGAN/LICENSE'
+    'inmarsat/DecBGAN/NOTICE'
+    'inmarsat/DecBGAN/requirements.txt'
+    'inmarsat/DecBGAN/SOURCE.txt'
+    'inmarsat/DecBGAN/tools/decode_wav.py'
+    'inmarsat/DecBGAN/tools/scan_bearers.py'
+    'inmarsat/DecBGAN/VERSION'
+    'inmarsat/inmarsat_decode.py'
+    'inmarsat/setup_annex.py'
+)
 foreach ($asset in $assets) {
     $source = Join-Path $root ("resources/" + $asset)
     $dest = Join-Path $stage ("resources/" + $asset)

@@ -195,7 +195,7 @@ void UhdReceiver::run(const Parameters& p) {
         if (!std::isfinite(tunedFrequency) || tunedFrequency <= 0.0)
             throw std::runtime_error("UHD reported an invalid B210 frequency.");
         const double shiftHz = p.frequencyShiftHz == 0.0 ? 0.0 : tunedFrequency - p.frequencyHz;
-        if (std::abs(shiftHz) >= 0.45 * rate)
+        if (std::abs(shiftHz) >= Limits::maxShiftFraction * rate)
             throw std::runtime_error("The frequency shift is outside the actual B210 sample-rate range.");
         double gain = gainDb_.load();
         api.check(api.setGain(s.usrp, gain, channel, ""), "Set B210 gain");

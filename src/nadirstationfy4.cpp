@@ -23,7 +23,7 @@ void NadirStationDecoder::finalizeFy4Observation() {
     if (!fy4_) return;
     fy4_->finish();
     fy4LastSnapshotMs_ = 0;
-    publishFy4Updates();
+    if (!hritDspRunningNow()) publishFy4Updates();
 }
 
 void NadirStationDecoder::processFy4Samples(const std::vector<std::complex<float>>& iq) {
@@ -40,7 +40,7 @@ void NadirStationDecoder::processFy4Samples(const std::vector<std::complex<float
     const auto r = fy4_->process(iq);
     carrierOffsetHz_ = r.carrierOffsetHz;
     if (!r.symbols.empty()) publishConstellation(r.symbols);
-    publishFy4Updates();
+    if (!hritDspRunningNow()) publishFy4Updates();
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     if (lastStatsEmitMs_ == 0 || now - lastStatsEmitMs_ >= 200) {
         const auto count = [](uint64_t n) { return int(std::min<uint64_t>(n, 2147483647u)); };

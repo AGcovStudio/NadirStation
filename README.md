@@ -24,6 +24,17 @@ NADIR Station takes baseband from an SDR or recording on Windows and GNU/Linux. 
 | METEOR-M | HRPT | 1700.0 MHz | PM / Manchester 665.4 kbit/s |
 | METEOR-M | LRPT | 137.100 / 137.900 MHz | OQPSK 72 ksym/s, Viterbi r=1/2, RS(255,223) |
 
+## Additional receivers and data pages
+
+Choose AWS PFM, International DCP, FY-4A EWAIB or Inmarsat from the satellite selector. DCP and EWAIB have dedicated message views. The Inmarsat page shows channel activity and packet details.
+
+For optional Inmarsat BGAN decoding on Windows, install Python 3.11 with the Python launcher. From a writable installation's `resources/inmarsat` directory, run the following commands. The second command downloads the required Annex C tables from ETSI. On Linux use `python3` in place of `py -3.11`.
+
+```powershell
+py -3.11 -m pip install -r DecBGAN/requirements.txt
+py -3.11 setup_annex.py
+```
+
 ## Reception
 
 - Input sources include PlutoSDR over IP or USB, RTL-SDR, HackRF One, Airspy R2, USRP B210, SatDump SDR Server and recorded IQ (`.cs16`, `.cs8`, `.cu8`, `.wav`). To change the Pluto IP, open Settings → PlutoSDR network. The factory address is `192.168.2.1`.

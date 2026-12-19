@@ -496,12 +496,17 @@ QStringList MetopInstruments::save(const QString& dir) const {
     // ASCAT located on the Earth (map products)
     if (!ascatPulses_.empty()) {
         AscatL2Input in;
-        in.pulses = ascatPulses_;
+        in.pulses.reserve(ascatPulses_.size());
+        for (const auto& pulse : ascatPulses_) {
+            if (allowAscatSystemTime_ || !pulse.systemTime) in.pulses.push_back(pulse);
+        }
+        const auto skipped = ascatPulses_.size() - in.pulses.size();
         in.tleName = ascatTleName_;
         in.tleLine1 = ascatTle1_;
         in.tleLine2 = ascatTle2_;
         in.mapsDir = mapsDir_;
         out << makeAscatL2(in, dir, &ascatLog_);
+        if (skipped) ascatLog_ += QStringLiteral("; %1 pulses without packet time excluded").arg(skipped);
     }
     // MHS, AMSU-A and IASI imager on the map (brightness temperature)
     out << saveMaps(dir);

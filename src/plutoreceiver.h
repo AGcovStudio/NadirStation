@@ -19,6 +19,7 @@ public:
     ~PlutoReceiver() override;
 
     void setParameters(double frequencyHz, double sampleRate, double bandwidthHz, double gainDb);
+    void setPackedIq8(bool enabled) { packedIq8_ = enabled; }
     void setIp(const QString& ip);
     // true: open the PlutoSDR over USB (libiio "usb:") instead of the network address.
     void setUsb(bool usb) { usb_ = usb; }
@@ -53,6 +54,7 @@ private:
     bool configurePluto();
     void releaseDevice();
 
+    bool packedIq8_ = false;
     bool usb_ = false;
     QString ip_ = QStringLiteral(NADIRSTATION_DEFAULT_PLUTO_IP);
     double frequencyHz_ = 1687500000.0;

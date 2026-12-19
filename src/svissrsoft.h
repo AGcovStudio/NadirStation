@@ -15,13 +15,12 @@
 #pragma once
 
 #include "softpixel.h"
+#include "taskpool.h"
 
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <future>
-#include <thread>
 #include <vector>
 
 namespace nadirstation::svissrsoft {
@@ -157,15 +156,13 @@ inline Outcome run(const float* x, const uint8_t* running, const SectorGeometry*
         }
         p.done = true;
     };
-    if (pendingCount > 1 && std::thread::hardware_concurrency() > 1) {
-        std::array<std::future<void>, 8> futures;
-        // The first job stays on this thread; the others go to helpers.
-        for (int k = 1; k < pendingCount; ++k)
-            futures[static_cast<std::size_t>(k)] = std::async(std::launch::async, [&, k] { runJob(pending[static_cast<std::size_t>(k)]); });
+    if (pendingCount > 1) {
+        static ForkJoinPool pool;
+        pool.parallelFor(pendingCount, [&](int k) {
+            runJob(pending[static_cast<std::size_t>(k)]);
+        });
+    } else if (pendingCount == 1) {
         runJob(pending[0]);
-        for (int k = 1; k < pendingCount; ++k) futures[static_cast<std::size_t>(k)].get();
-    } else {
-        for (int k = 0; k < pendingCount; ++k) runJob(pending[static_cast<std::size_t>(k)]);
     }
     for (int k = 0; k < pendingCount; ++k) {
         if (!pending[static_cast<std::size_t>(k)].done) continue;

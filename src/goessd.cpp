@@ -309,12 +309,14 @@ Engine::Engine() {
 }
 
 Engine::~Engine() {
-    if (job_.valid()) job_.get();
+    frontWorker_.wait();
+    handleWorker_.wait();
     for (auto& w : writes_) if (w.valid()) w.get();
 }
 
 bool Engine::configure(double sampleRate) {
-    if (job_.valid()) job_.get();
+    frontWorker_.wait();
+    handleWorker_.wait();
     sampleRate_ = sampleRate;
     // 2.62 Msym/s with an excess bandwidth near 1: the PSK chain needs about 1.3 samples a symbol.
     if (sampleRate < 1.3 * kImagerRate) { configured_ = false; return false; }
@@ -331,7 +333,7 @@ void Engine::reset() {
     imager_.reset();
     sounder_.reset();
     pendingFront_.clear();
-    decPos_ = 0.0; accA_ = accB_ = {}; nB_ = 0;
+    decPos_ = 0.0; accA_ = {}; sndHist_.fill({}); sndPos_ = 0; nB_ = 0;
     prevSym_ = 0.f; level_ = 0.f; reg_ = 0; bitCount_ = 0;
     hist_.fill(0.f);
     phase_ = -1; pendingPhase_ = -1; pendingVotes_ = 0; nextStart_ = 0; inBlock_ = false;
@@ -356,7 +358,8 @@ void Engine::reset() {
 }
 
 void Engine::finish() {
-    if (job_.valid()) job_.get();
+    frontWorker_.wait();
+    handleWorker_.wait();
     if (!configured_) {
         for (auto& w : writes_) if (w.valid()) w.get();
         writes_.clear();
@@ -384,9 +387,34 @@ std::vector<Engine::Update> Engine::takeCompleted() {
 
 // ---- sample path --------------------------------------------------------------------------------
 
+namespace {
+template<int N>
+const std::array<float, N>& sounderFirTaps() {
+    static const auto taps = [] {
+        std::array<float, N> h{};
+        constexpr int mid = N / 2;
+        constexpr double cutoff = 0.09;   // 108 kHz at 1.2 MS/s (> +-30 kHz sounder passband, > 70 dB rejection >= 180 kHz)
+        constexpr double pi = 3.14159265358979323846;
+        double sum = 0.0;
+        for (int i = 0; i < N; ++i) {
+            const double m = i - mid;
+            const double s = m == 0.0 ? 2.0 * cutoff : std::sin(2.0 * pi * cutoff * m) / (pi * m);
+            const double w = 0.42 - 0.5 * std::cos(2.0 * pi * i / (N - 1))
+                           + 0.08 * std::cos(4.0 * pi * i / (N - 1));
+            h[size_t(i)] = float(s * w);
+            sum += s * w;
+        }
+        for (float& v : h) v = float(v / sum);
+        return h;
+    }();
+    return taps;
+}
+}  // namespace
+
 void Engine::sounderDecimate(const std::vector<std::complex<float>>& in, std::vector<std::complex<float>>& out) {
     out.clear();
     out.reserve(in.size() / 24 + 4);
+    const auto& fir = sounderFirTaps<kSounderFirTaps>();
     for (const auto& x : in) {
         const double room = decA_ - decPos_;
         std::complex<float> done;
@@ -403,8 +431,19 @@ void Engine::sounderDecimate(const std::vector<std::complex<float>>& in, std::ve
             got = true;
         }
         if (got) {
-            accB_ += done;
-            if (++nB_ == 5) { out.push_back(accB_ / 5.0f); accB_ = {}; nB_ = 0; }
+            sndHist_[size_t(sndPos_)] = done;
+            sndHist_[size_t(sndPos_ + kSounderFirTaps)] = done;
+            if (++sndPos_ == kSounderFirTaps) sndPos_ = 0;
+            if (++nB_ == 5) {
+                nB_ = 0;
+                float re = 0.0f, im = 0.0f;
+                const std::complex<float>* w = sndHist_.data() + sndPos_;
+                for (int k = 0; k < kSounderFirTaps; ++k) {
+                    re += w[k].real() * fir[size_t(k)];
+                    im += w[k].imag() * fir[size_t(k)];
+                }
+                out.emplace_back(re, im);
+            }
         }
     }
 }
@@ -414,18 +453,20 @@ dsp::DPSKResult Engine::process(const std::vector<std::complex<float>>& iq) {
     if (!configured_ || iq.empty()) return d;
     std::vector<std::complex<float>> snd;
     sounderDecimate(iq, snd);
-    // Imager: the filter stage of this block on a helper thread, the loops of the block before here.
-    auto front = std::async(std::launch::async, [this, &iq] { return imager_.frontStage(iq); });
+    // Imager: the filter stage of this block on a helper worker, the loops of the block before here.
+    std::vector<std::complex<float>> frontResult;
+    frontWorker_.submit([this, &iq, &frontResult] { frontResult = imager_.frontStage(iq); });
     if (!pendingFront_.empty()) d = imager_.backStage(pendingFront_);
     dsp::DPSKResult sd = sounder_.process(snd);
     if (!d.symbols.empty()) {
         carrierHz_ = d.carrierOffsetHz;
         lock_ = imager_.lockMeasure();
     }
-    if (job_.valid()) job_.get();
+    handleWorker_.wait();
     if (!d.symbols.empty() || !sd.symbols.empty())
-        job_ = std::async(std::launch::async, [this, a = d.symbols, b = std::move(sd.symbols)]() mutable { handle(std::move(a), std::move(b)); });
-    pendingFront_ = front.get();
+        handleWorker_.submit([this, a = d.symbols, b = std::move(sd.symbols)]() mutable { handle(std::move(a), std::move(b)); });
+    frontWorker_.wait();
+    pendingFront_ = std::move(frontResult);
     return d;
 }
 

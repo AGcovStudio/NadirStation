@@ -423,7 +423,8 @@ int rsCorrect(std::vector<uint8_t>& cadu, int interleaveDepth, bool dualBasis = 
 // Extend the set of validated conventional-basis codewords using posterior bit LLRs.
 // The posteriors describe the transmitted (randomised) payload, with positive meaning 1.
 unsigned rsRecoverConventional(std::vector<uint8_t>& cadu, const std::vector<float>& posterior,
-                               unsigned solved);
+                               unsigned solved, int interleaveDepth = kRsInterleaveDepth,
+                               bool dualBasis = false);
 
 // Convenience: the specification's frame length and offsets.
 constexpr std::size_t kCaduPayloadBytes = kCaduBytes - 4;   // 1020

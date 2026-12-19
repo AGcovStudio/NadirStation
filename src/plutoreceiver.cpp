@@ -1,6 +1,7 @@
 #include "plutoreceiver.h"
 #include "dsp.h"
 #include <QByteArray>
+#include <QTcpSocket>
 #include <cmath>
 #include <chrono>
 #include <numeric>
@@ -138,6 +139,7 @@ bool PlutoReceiver::configurePluto() {
         actualSampleRate_ = sampleRate_;
     }
 
+    if (packedIq8_) return true;  // The board-side sender owns the RX DMA buffer.
     rx0_ = iio_device_find_channel(rxdev_, "voltage0", false);
     rx1_ = iio_device_find_channel(rxdev_, "voltage1", false);
     if (!rx0_ || !rx1_) {
@@ -261,6 +263,22 @@ void PlutoReceiver::run() {
         emit deviceConnected(false);
         return;
     }
+    QTcpSocket stream;
+    QByteArray wire;
+    if (packedIq8_) {
+        stream.setReadBufferSize(4 * 1024 * 1024);
+        stream.connectToHost(ip_, 30432);
+        if (!stream.waitForConnected(3000)) {
+            emit statusMessage(QStringLiteral("Pluto IQ8 sender unavailable on %1:30432 (%2)").arg(ip_, stream.errorString()));
+            releaseDevice();
+            running_ = false;
+            emit deviceConnected(false);
+            return;
+        }
+        stream.setSocketOption(QAbstractSocket::ReceiveBufferSizeSocketOption, 4 * 1024 * 1024);
+        emit statusMessage(QStringLiteral("Pluto signed IQ8 connected at %1 MS/s").arg(actualSampleRate_ / 1e6));
+        emit deviceConnected(true);
+    }
     spectrumTap_.reset();
     dcBlocker_.configure(dcBlocking_, actualSampleRate_);
     shifter_.configure(frequencyShiftHz_, actualSampleRate_);
@@ -273,6 +291,7 @@ void PlutoReceiver::run() {
     if (earlyEmit) SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
 #endif
     std::vector<std::complex<float>> block(earlyEmit ? (1u << 17) : 65536u);
+    if (packedIq8_) wire.resize(static_cast<qsizetype>(block.size() * 2));
     lastMetricEmit_ = std::chrono::steady_clock::now();
     snrHistory_.clear();
     peakSnr_ = -120.0f;
@@ -300,7 +319,21 @@ void PlutoReceiver::run() {
                 emit statusMessage(QStringLiteral("Setting the Pluto gain to %1 dB failed").arg(newGain, 0, 'f', 1));
             }
         }
-        const ssize_t nbytes = iio_buffer_refill(buffer_);
+        if (packedIq8_) {
+            qsizetype offset = 0;
+            while (running_ && offset < wire.size()) {
+                if (!stream.bytesAvailable() && !stream.waitForReadyRead(2000)) break;
+                const auto count = stream.read(wire.data() + offset, wire.size() - offset);
+                if (count <= 0) break;
+                offset += count;
+            }
+            if (offset != wire.size()) {
+                if (running_) emit statusMessage(QStringLiteral("Pluto IQ8 stream interrupted: %1").arg(stream.errorString()));
+                running_ = false;
+                break;
+            }
+        }
+        const ssize_t nbytes = packedIq8_ ? wire.size() : iio_buffer_refill(buffer_);
         if (nbytes < 0) {
             emit statusMessage(QStringLiteral("Pluto buffer refill error: %1").arg(nbytes));
             // Leave running_ honest: the worker is gone, so the UI must not keep showing "receiving".
@@ -328,15 +361,21 @@ void PlutoReceiver::run() {
                 }
             }
         }
-        const ptrdiff_t step = iio_buffer_step(buffer_);
-        char* p0 = static_cast<char*>(iio_buffer_first(buffer_, rx0_));
-        char* end = static_cast<char*>(iio_buffer_end(buffer_));
         std::size_t n = 0;
-        for (char* p = p0; p < end && n < block.size(); p += step) {
-            const auto* iq = reinterpret_cast<const int16_t*>(p);
-            const int16_t I = iq[0];
-            const int16_t Q = iq[1];
-            block[n++] = {static_cast<float>(I) / 2048.0f, static_cast<float>(Q) / 2048.0f};
+        if (packedIq8_) {
+            const auto* iq = reinterpret_cast<const std::int8_t*>(wire.constData());
+            for (; n < block.size(); ++n)
+                block[n] = {iq[2*n] / 128.0f, iq[2*n+1] / 128.0f};
+        } else {
+            const ptrdiff_t step = iio_buffer_step(buffer_);
+            char* p0 = static_cast<char*>(iio_buffer_first(buffer_, rx0_));
+            char* end = static_cast<char*>(iio_buffer_end(buffer_));
+            for (char* p = p0; p < end && n < block.size(); p += step) {
+                const auto* iq = reinterpret_cast<const int16_t*>(p);
+                const int16_t I = iq[0];
+                const int16_t Q = iq[1];
+                block[n++] = {static_cast<float>(I) / 2048.0f, static_cast<float>(Q) / 2048.0f};
+            }
         }
         if (n == 0) continue;
         dcBlocker_.process(block.data(), n);

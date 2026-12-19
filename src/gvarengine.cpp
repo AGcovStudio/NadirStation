@@ -115,7 +115,8 @@ Engine::Engine() {
 }
 
 Engine::~Engine() {
-    if (deframeJob_.valid()) deframeJob_.get();
+    frontWorker_.wait();
+    deframeWorker_.wait();
     {
         std::lock_guard<std::mutex> l(qMutex_);
         qStop_ = true;
@@ -138,7 +139,8 @@ bool Engine::configure(double sampleRate, double symbolRate, float rrcAlpha, flo
     loopBandwidth = std::min(loopBandwidth, 0.003f);
     // The PSK chain works from 1.3 samples a symbol upward; 2.88 MS/s (1.36) was decoded in testing.
     if (sampleRate < 1.3 * symbolRate) { configured_ = false; return false; }
-    if (deframeJob_.valid()) deframeJob_.get();
+    frontWorker_.wait();
+    deframeWorker_.wait();
     pendingFront_.clear();                     // filtered at the old rate
     demod_.configure(float(sampleRate), float(symbolRate), rrcAlpha, loopBandwidth);
     configured_ = true;
@@ -191,16 +193,18 @@ dsp::DPSKResult Engine::process(const std::vector<std::complex<float>>& iq) {
     // of this block on a helper thread, the carrier and timing loops of the previous block on this thread, and
     // block sync / headers of the block before that on another helper. The stages share no state, so the output
     // is the same as running them one after the other, a few tens of milliseconds later.
-    auto front = std::async(std::launch::async, [this, &iq] { return demod_.frontStage(iq); });
+    std::vector<std::complex<float>> frontResult;
+    frontWorker_.submit([this, &iq, &frontResult] { frontResult = demod_.frontStage(iq); });
     if (!pendingFront_.empty()) d = demod_.backStage(pendingFront_);
     if (!d.symbols.empty()) {
         carrierHz_ = d.carrierOffsetHz;
         lock_ = demod_.lockMeasure();
     }
-    if (deframeJob_.valid()) deframeJob_.get();
+    deframeWorker_.wait();
     if (!d.symbols.empty())
-        deframeJob_ = std::async(std::launch::async, [this, syms = d.symbols] { handleSymbols(syms); });
-    pendingFront_ = front.get();
+        deframeWorker_.submit([this, syms = d.symbols] { handleSymbols(syms); });
+    frontWorker_.wait();
+    pendingFront_ = std::move(frontResult);
     return d;
 }
 
@@ -413,7 +417,8 @@ void Engine::saveTelemetry(bool force) {
 
 void Engine::finish() {
     // the last filtered block still waiting for the loop stage
-    if (deframeJob_.valid()) deframeJob_.get();
+    frontWorker_.wait();
+    deframeWorker_.wait();
     if (!pendingFront_.empty()) {
         const dsp::DPSKResult d = demod_.backStage(pendingFront_);
         pendingFront_.clear();

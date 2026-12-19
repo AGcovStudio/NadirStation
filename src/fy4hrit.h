@@ -66,6 +66,9 @@ struct Snapshot {
     // CCSDS layer carried in the UDP datagrams (FY-4B HRIT; empty for FY-4C)
     QString link;                                  // "FY-4C HRIT", "FY-4B HRIT-II"
     quint64 cadus = 0, sourcePackets = 0, hritFiles = 0, keyFiles = 0, clearFiles = 0, partialFiles = 0;
+    quint64 caduGaps = 0, missingCadus = 0, caduCounterDiscontinuities = 0;
+    quint64 bchRecoveredFrames = 0, mpeCadusSaved = 0;
+    bool fileRecovery = false;
     QStringList vcids, apids;                      // "VCID 1 × 272"
     QStringList hritLog;                           // newest last: file headers seen, files written
 };

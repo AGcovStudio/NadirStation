@@ -263,6 +263,8 @@ QStringList makeAscatL2(const AscatL2Input& in, const QString& dir, QString* log
         QFont f = p.font();
         f.setPixelSize(12);
         p.setFont(f);
+        p.save();
+        p.setClipRect(0, 0, W * Z, H * Z);
         for (double la = std::ceil(lat0 / 5) * 5; la <= lat1; la += 5) {
             p.drawLine(toPx(lon0, la), toPx(lon1, la));
             p.drawText(toPx(lon0, la) + QPointF(3, -3), QStringLiteral("%1°%2").arg(std::fabs(la)).arg(la >= 0 ? 'N' : 'S'));
@@ -291,6 +293,7 @@ QStringList makeAscatL2(const AscatL2Input& in, const QString& dir, QString* log
             }
             p.drawPath(path);
         }
+        p.restore();
         // legend
         const int ly = H * Z + 10, lw = std::min(W * Z - 40, 420);
         for (int i = 0; i < lw; ++i) { p.setPen(QColor::fromRgb(colourOf(double(i) / (lw - 1)))); p.drawLine(20 + i, ly, 20 + i, ly + 12); }

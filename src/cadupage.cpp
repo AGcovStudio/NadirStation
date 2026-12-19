@@ -2,10 +2,12 @@
 #include "elektroxrit.h"
 #include "gk2ahritimages.h"
 #include "meteorlrpt.h"
+#include "metopmaps.h"
 #include "polarinstruments.h"
 #include "uikit.h"
 
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
@@ -48,7 +50,7 @@ struct Channel {
 };
 
 struct Result {
-    QString folder, error;
+    QString folder, error, mapStatus;
     quint64 sourceFrames = 0, read = 0, accepted = 0, rejected = 0, tailBytes = 0;
     quint64 files = 0, partialFiles = 0, imageFiles = 0, crcFailures = 0, writeFailures = 0;
     bool cancelled = false;
@@ -66,6 +68,7 @@ QString summary(const Result& r, Profile profile) {
     if (r.partialFiles) s += QStringLiteral(" · %1 partial xRIT").arg(n(r.partialFiles));
     if (r.tailBytes) s += QStringLiteral(" · %1 trailing bytes skipped").arg(n(r.tailBytes));
     if (r.writeFailures) s += QStringLiteral(" · %1 export failures").arg(n(r.writeFailures));
+    if (!r.mapStatus.isEmpty()) s += QStringLiteral("\n") + r.mapStatus;
     return s;
 }
 
@@ -94,13 +97,24 @@ struct MetopProducts {
         instruments.feed(frame);
     }
 
-    void save(Result& result) const {
+    void save(Result& result, const QString& input, const QString& tlePath) {
         const QString dir = QDir(result.folder).filePath(QStringLiteral("MetOp"));
         if (!QDir().mkpath(dir)) {
             ++result.writeFailures;
             return;
         }
-        const QStringList images = imager.save(dir, QStringLiteral("AVHRR")) + instruments.save(dir);
+        const auto first = imager.firstTime().toUTC();
+        const int scid = instruments.spacecraftId();
+        const auto orbit = nadirstation::polar::findMetopOrbit(scid, first, input, tlePath);
+        const QString mapsDir = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("resources/maps"));
+        instruments.setAscatContext(orbit.tle.name, orbit.tle.line1, orbit.tle.line2, mapsDir, false);
+        QString avhrrMapStatus;
+        const auto avhrrMaps = nadirstation::polar::saveMetopAvhrrMaps(imager, orbit, dir, mapsDir, avhrrMapStatus);
+        const QStringList images = imager.save(dir, QStringLiteral("AVHRR")) + instruments.save(dir) + avhrrMaps;
+        const QDateTime epoch = orbit.valid() ? QDateTime::fromMSecsSinceEpoch(qint64(orbit.epochUnix * 1000)).toUTC() : QDateTime{};
+        result.mapStatus = orbit.valid()
+            ? QStringLiteral("%1 · %2 · %3").arg(avhrrMapStatus, instruments.mapsLog(), instruments.ascatLog())
+            : orbit.message;
         result.imageFiles = images.size();
         QJsonArray products;
         for (const auto& path : images) {
@@ -110,10 +124,8 @@ struct MetopProducts {
                 {QStringLiteral("type"), QStringLiteral("png")}, {QStringLiteral("instrument"), instrument}});
         }
         QJsonArray extras;
-        for (const auto& name : QDir(dir).entryList({QStringLiteral("*.csv")}, QDir::Files))
+        for (const auto& name : QDir(dir).entryList({QStringLiteral("*.csv"), QStringLiteral("*.pgw")}, QDir::Files))
             extras.append(name);
-        const auto first = imager.firstTime().toUTC();
-        const int scid = instruments.spacecraftId();
         const QString sat = scid == 11 ? QStringLiteral("MetOp-B") : scid == 12 ? QStringLiteral("MetOp-A")
                           : scid == 13 ? QStringLiteral("MetOp-C") : QStringLiteral("MetOp");
         const QJsonObject observation{
@@ -129,6 +141,12 @@ struct MetopProducts {
             {QStringLiteral("cadus_read"), qint64(result.read)},
             {QStringLiteral("cadus_selected"), qint64(result.accepted)},
             {QStringLiteral("instruments"), instruments.summary()},
+            {QStringLiteral("map_navigation"), QJsonObject{
+                {QStringLiteral("tle_epoch_utc"), epoch.toString(Qt::ISODateWithMs)},
+                {QStringLiteral("tle_source"), orbit.source},
+                {QStringLiteral("tle_line1"), QString::fromStdString(orbit.tle.line1)},
+                {QStringLiteral("tle_line2"), QString::fromStdString(orbit.tle.line2)},
+                {QStringLiteral("status"), result.mapStatus}}},
             {QStringLiteral("products"), products},
             {QStringLiteral("other_files"), extras}};
         if (!writeFile(QDir(dir).filePath(QStringLiteral("MetOp_Observation.json")), QJsonDocument(observation).toJson()))
@@ -137,7 +155,7 @@ struct MetopProducts {
 };
 
 Result decode(Profile profile, const QString& input, const QString& output,
-              const QString& key, bool rawOnly, const std::function<void(int, quint64)>& report) {
+              const QString& key, const QString& tlePath, bool rawOnly, const std::function<void(int, quint64)>& report) {
     using namespace nadirstation;
     Result result;
     QFile stream(input);
@@ -283,7 +301,7 @@ Result decode(Profile profile, const QString& input, const QString& output,
     if (meteorImages && meteorImages->segments()) {
         result.imageFiles = (meteorImages->save(result.folder) + meteorImages->saveDerived(result.folder)).size();
     }
-    if (metop && dataSpacecraft >= 0) metop->save(result);
+    if (metop && dataSpacecraft >= 0) metop->save(result, input, tlePath);
     QByteArray csv("SCID,VCID,Frames,Estimated missing,Other counter jumps\n");
     for (const auto& [ids, c] : result.channels) {
         csv += QStringLiteral("%1,%2,%3,%4,%5\n")
@@ -309,6 +327,9 @@ QWidget* pathRow(QLineEdit*& edit, const QString& name, QWidget* context, bool f
         } else if (name == QStringLiteral("CaduKey")) {
             selected = QFileDialog::getOpenFileName(context, QStringLiteral("Select local GK-2A key file"),
                 path->text(), QStringLiteral("Binary files (*.bin);;All files (*)"));
+        } else if (name == QStringLiteral("CaduTle")) {
+            selected = QFileDialog::getOpenFileName(context, QStringLiteral("Select MetOp orbit file"),
+                path->text(), QStringLiteral("Orbit files (*.tle *.txt);;All files (*)"));
         } else {
             selected = QFileDialog::getOpenFileName(context, QStringLiteral("Open CADU file"),
                 path->text(), QStringLiteral("CADU files (*.cadu *.bin);;All files (*)"));
@@ -345,6 +366,9 @@ CaduPage::CaduPage(const QString& outputRoot, QWidget* parent) : QWidget(parent)
     keyRow_ = pathRow(key_, QStringLiteral("CaduKey"), this);
     key_->setPlaceholderText(QStringLiteral("Optional for encrypted GK-2A images"));
     keyLabel_ = form.row(QStringLiteral("Local key file"), keyRow_);
+    tleRow_ = pathRow(tle_, QStringLiteral("CaduTle"), this);
+    tle_->setPlaceholderText(QStringLiteral("Automatic for maps, or choose a TLE near the observation"));
+    tleLabel_ = form.row(QStringLiteral("Orbit file (TLE)"), tleRow_);
     layout->addWidget(setup.frame);
 
     auto results = card(QStringLiteral("Decode results"));
@@ -408,7 +432,7 @@ void CaduPage::updateProfile() {
     const int profile = profile_->currentIndex();
     exportMode_->clear();
     if (profile == MeteorLrpt) exportMode_->addItem(QStringLiteral("Images and derived products"));
-    else if (profile == MetopAhrpt) exportMode_->addItem(QStringLiteral("Images and instrument data"));
+    else if (profile == MetopAhrpt) exportMode_->addItem(QStringLiteral("Images, instrument data and maps"));
     else {
         if (profile != Gk2aLrit) exportMode_->addItem(QStringLiteral("Images and xRIT files"));
         exportMode_->addItem(QStringLiteral("xRIT files only"));
@@ -417,6 +441,8 @@ void CaduPage::updateProfile() {
     const bool showKey = profile == Gk2aHrit;
     keyRow_->setVisible(showKey);
     keyLabel_->setVisible(showKey);
+    tleRow_->setVisible(profile == MetopAhrpt);
+    tleLabel_->setVisible(profile == MetopAhrpt);
 }
 
 void CaduPage::setBusy(bool busy) {
@@ -424,6 +450,7 @@ void CaduPage::setBusy(bool busy) {
     input_->parentWidget()->setEnabled(!busy);
     output_->parentWidget()->setEnabled(!busy);
     keyRow_->setEnabled(!busy);
+    tleRow_->setEnabled(!busy);
     exportMode_->setEnabled(!busy && exportMode_->count() > 1);
     start_->setEnabled(!busy);
     stop_->setEnabled(busy);
@@ -435,6 +462,7 @@ void CaduPage::start() {
     const QString input = input_->text().trimmed();
     const QString output = output_->text().trimmed();
     const QString key = key_->text().trimmed();
+    const QString tle = tle_->text().trimmed();
     if (input.isEmpty() || output.isEmpty()) {
         status_->setText(QStringLiteral("Select an input file and an output folder."));
         return;
@@ -449,7 +477,7 @@ void CaduPage::start() {
     setBusy(true);
 
     auto result = std::make_shared<Result>();
-    job_ = QThread::create([this, result, profile, input, output, key, rawOnly] {
+    job_ = QThread::create([this, result, profile, input, output, key, tle, rawOnly] {
         const auto report = [this](int progress, quint64 count) {
             QMetaObject::invokeMethod(this, [this, progress, count] {
                 if (progress < 0) {
@@ -463,7 +491,7 @@ void CaduPage::start() {
             }, Qt::QueuedConnection);
         };
         try {
-            *result = decode(profile, input, output, key, rawOnly, report);
+            *result = decode(profile, input, output, key, tle, rawOnly, report);
         } catch (const std::exception&) {
             result->error = QStringLiteral("The decoder stopped while processing the recording.");
         }

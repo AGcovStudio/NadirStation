@@ -19,7 +19,7 @@ void NadirStationDecoder::publishGoesSdUpdates() {
 void NadirStationDecoder::finalizeGoesSdObservation() {
     if (!goessd_) return;
     goessd_->finish();
-    publishGoesSdUpdates();
+    if (!hritDspRunningNow()) publishGoesSdUpdates();
 }
 
 void NadirStationDecoder::processGoesSdSamples(const std::vector<std::complex<float>>& iq) {
@@ -34,7 +34,7 @@ void NadirStationDecoder::processGoesSdSamples(const std::vector<std::complex<fl
     const auto demod = goessd_->process(iq);
     carrierOffsetHz_ = demod.carrierOffsetHz;
     publishConstellation(demod.symbols);
-    publishGoesSdUpdates();
+    if (!hritDspRunningNow()) publishGoesSdUpdates();
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     if (lastStatsEmitMs_ == 0 || now - lastStatsEmitMs_ >= 200) {
         const auto count = [](uint64_t n) { return int(std::min<uint64_t>(n, 2147483647u)); };

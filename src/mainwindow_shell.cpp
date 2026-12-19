@@ -2,6 +2,7 @@
 #include "mainwindow.h"
 #include "fy4page.h"
 #include "ggakpage.h"
+#include "dcppage.h"
 #include "passpage.h"
 #include "decoderpage.h"
 #include "runtime_logger.h"
@@ -31,7 +32,7 @@
 
 namespace {
 // Stack positions, in the order the constructor adds the pages.
-enum Page { Live = 0, Images = 1, AddData = 2, System = 3, Telemetry = 4, Settings = 5, Ggak = 6, Globe = 7, Passes = 8, Decoder = 9, Fy4Packets = 10, Cadu = 11, Plan = 12 };
+enum Page { Live = 0, Images = 1, AddData = 2, System = 3, Telemetry = 4, Settings = 5, Ggak = 6, Globe = 7, Passes = 8, Decoder = 9, Fy4Packets = 10, Dcp = 11, Inmarsat = 12, Ewaib = 13, Cadu = 14, Plan = 15 };
 }
 
 QWidget* MainWindow::makeNavRail() {
@@ -79,6 +80,7 @@ QWidget* MainWindow::makeNavRail() {
     item(QStringLiteral("Decoder"), Decoder, QStringLiteral("Every stage of the receive chain, live: where data is lost and why"));
     item(QStringLiteral("CADU Decoder"), Cadu, QStringLiteral("Decode saved CADU frames into files and images"));
     item(QStringLiteral("FY-4 packets"), Fy4Packets, QStringLiteral("FY-4C / FY-4B HRIT transport stream: PIDs, PSI, MPE / IP flows, CADUs and HRIT files, encryption, latest packets"));
+    item(QStringLiteral("Inmarsat"), Inmarsat, QStringLiteral("BGAN carrier constellation and verified broadcast packets"));
     group(QStringLiteral("Products"));
     item(QStringLiteral("Images"), Images, QStringLiteral("Decoded observations, channels and regional products"));
     item(QStringLiteral("Globe"), Globe, QStringLiteral("GK-2A imagery on a globe, with the AI nowcast"));
@@ -86,6 +88,8 @@ QWidget* MainWindow::makeNavRail() {
     group(QStringLiteral("Telemetry"));
     item(QStringLiteral("Spacecraft telemetry"), Telemetry, QStringLiteral("FY-2 DOC, MANAM and calibration; GOES GVAR block 0"));
     item(QStringLiteral("GGAK && space weather"), Ggak, QStringLiteral("ELEKTRO-L heliogeophysical telemetry and the space-weather view"));
+    item(QStringLiteral("DCP Reports"), Dcp, QStringLiteral("Automatic International DCP carrier search and decoded report data"));
+    item(QStringLiteral("FY-4A EWAIB"), Ewaib, QStringLiteral("Live weather broadcast packets and CRC-verified products"));
     group(QStringLiteral("Planning"));
     item(QStringLiteral("Plan"), Plan, QStringLiteral("Schedule receiver and decoder changes"));
     item(QStringLiteral("Passes"), Passes, QStringLiteral("Orbit prediction: pass table, sky plot, ground track, live az/el/Doppler"));
@@ -137,6 +141,7 @@ QWidget* MainWindow::makeLinkStrip() {
     satelliteSelector_ = new QComboBox;
     satelliteSelector_->setObjectName(QStringLiteral("SatellitePicker"));
     satelliteSelector_->addItem(QStringLiteral("Select satellite"), 0);
+    satelliteSelector_->addItem(QStringLiteral("Inmarsat BGAN · 1525–1559 MHz · 16-QAM"), 26);
     satelliteSelector_->addItem(QStringLiteral("FY-2G · 99.2°E · 1687.500 MHz"), 8);
     satelliteSelector_->addItem(QStringLiteral("FY-2H · 79.0°E · 1687.500 MHz"), 9);
     satelliteSelector_->addItem(QStringLiteral("GK-2A · 128.2°E · 1692.140 MHz"), 10);
@@ -153,6 +158,9 @@ QWidget* MainWindow::makeLinkStrip() {
     satelliteSelector_->addItem(QStringLiteral("FY-4B HRIT-II · 6.0 MSym/s · 1679.000 MHz"), 21);
     satelliteSelector_->addItem(QStringLiteral("METEOR LRPT · 72 ksym/s · 137.900 MHz"), 22);
     satelliteSelector_->addItem(QStringLiteral("METEOR LRPT · 72 ksym/s · 137.100 MHz"), 23);
+    satelliteSelector_->addItem(QStringLiteral("AWS PFM · L-band · 1707.000 MHz"), 24);
+    satelliteSelector_->addItem(QStringLiteral("International DCP · 1697.000 MHz"), 25);
+    satelliteSelector_->addItem(QStringLiteral("FY-4A EWAIB · 1697.000 MHz · LoRa CSS"), 27);
     satelliteSelector_->setMinimumWidth(268);
     satelliteSelector_->setMaximumWidth(400);
     satelliteSelector_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
@@ -213,7 +221,9 @@ void MainWindow::refreshLinkStrip() {
     }
     if (linkFreq_ && freq_) linkFreq_->setText(QStringLiteral("%1 MHz").arg(freq_->value(), 0, 'f', 3));
     if (spectrum_ && freq_)
-        spectrum_->setCenterFrequency(inputSource_ && inputSource_->currentIndex() == 2 ? 0.0 : freq_->value() * 1e6);
+        spectrum_->setCenterFrequency(spectrumCenterOverrideHz_ > 0.0
+            ? spectrumCenterOverrideHz_
+            : (inputSource_ && inputSource_->currentIndex() == 2 ? 0.0 : freq_->value() * 1e6));
 
     const int source = inputSource_ ? inputSource_->currentIndex() : 0;
     const bool pluto = receiver_ && receiver_->isRunning();
@@ -289,11 +299,14 @@ void MainWindow::showPageByName(const QString& name) {
     else if (key.startsWith(QStringLiteral("tel"))) index = Telemetry;
     else if (key.startsWith(QStringLiteral("set"))) index = Settings;
     else if (key.startsWith(QStringLiteral("ggak"))) index = Ggak;
+    else if (key.startsWith(QStringLiteral("dcp"))) index = Dcp;
+    else if (key.startsWith(QStringLiteral("inmarsat"))) index = Inmarsat;
+    else if (key.contains(QStringLiteral("ewaib"))) index = Ewaib;
+    else if (key.startsWith(QStringLiteral("cadu"))) index = Cadu;
     else if (key.startsWith(QStringLiteral("globe"))) index = Globe;
     else if (key == QStringLiteral("plan")) index = Plan;
     else if (key.startsWith(QStringLiteral("pass")) || key.startsWith(QStringLiteral("orbit"))) index = Passes;
     else if (key.startsWith(QStringLiteral("dec")) || key.startsWith(QStringLiteral("pipe"))) index = Decoder;
-    else if (key.startsWith(QStringLiteral("cadu"))) index = Cadu;
     else if (key.startsWith(QStringLiteral("space")) || key == QStringLiteral("sw")) {
         index = Ggak;
         if (ggakPage_) ggakPage_->showTab(QStringLiteral("Space Weather"));
@@ -320,6 +333,7 @@ void MainWindow::switchPage(int index) {
     // The decoder page animates only while it is shown; it collects its history either way.
     if (decoderPage_) decoderPage_->setActive(index == Decoder);
     if (fy4Page_) fy4Page_->setActive(index == Fy4Packets);
+    if (dcpPage_) dcpPage_->setActive(index == Dcp);
     if (index == System) refreshSystemStatus();
     refreshLinkStrip();
 }
@@ -481,6 +495,7 @@ void MainWindow::restoreUiState() {
         const int idx = satelliteSelector_->findData(sat);
         if (idx > 0) satelliteSelector_->setCurrentIndex(idx);
     }
+    if (wavFy4bRecovery_) wavFy4bRecovery_->setChecked(s.value(QStringLiteral("fy4bFileRecovery"), false).toBool());
     const int page = s.value(QStringLiteral("page"), 0).toInt();
     if (page >= 0 && stack_ && page < stack_->count()) switchPage(page);
     s.endGroup();
@@ -494,6 +509,7 @@ void MainWindow::closeEvent(QCloseEvent* event) {
     if (inputSource_) s.setValue(QStringLiteral("inputSource"), inputSource_->currentIndex());
     if (wavPath_) s.setValue(QStringLiteral("filePath"), wavPath_->text().trimmed());
     if (satelliteSelector_) s.setValue(QStringLiteral("satellite"), satelliteSelector_->currentData().toInt());
+    if (wavFy4bRecovery_) s.setValue(QStringLiteral("fy4bFileRecovery"), wavFy4bRecovery_->isChecked());
     if (stack_) s.setValue(QStringLiteral("page"), stack_->currentIndex());
     s.endGroup();
     QMainWindow::closeEvent(event);

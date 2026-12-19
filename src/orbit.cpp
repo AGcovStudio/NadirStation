@@ -45,6 +45,10 @@ QString preferredTleFilePath() {
     const QString writable = QDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation))
         .filePath(QStringLiteral("fy2.tle"));
     if (QFileInfo::exists(writable)) return writable;
+    // Before the NADIR rename the application data folder was <LocalAppData>/OpenAI-MGAS/MGAS_Station.
+    const QString legacy = QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation))
+        .filePath(QStringLiteral("OpenAI-MGAS/MGAS_Station/fy2.tle"));
+    if (QFileInfo::exists(legacy)) return legacy;
     return QCoreApplication::applicationDirPath() + QStringLiteral("/resources/orbits/fy2.tle");
 }
 

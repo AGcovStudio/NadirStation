@@ -122,8 +122,9 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
     const bool acquiring = uptime < kAcquireGraceS;
 
     // ---- which link, and how its stages are built ------------------------------------------------
-    enum class Link { Fy2, Gk2aLrit, Gk2aHrit, ElektroLrit, ElektroHrit, Gvar, GoesSd, Fy4, Metop, Meteor, MeteorLrpt, Ggak };
+    enum class Link { Fy2, Gk2aLrit, Gk2aHrit, ElektroLrit, ElektroHrit, Gvar, GoesSd, Fy4, Metop, Meteor, MeteorLrpt, Ggak, Aws };
     const Link link = isGgak() ? Link::Ggak
+                    : isAws() ? Link::Aws
                     : isMeteorLrpt() ? Link::MeteorLrpt
                     : isPolar() ? (isMetop() ? Link::Metop : Link::Meteor)
                     : isElektro() ? (isElektroHrit() ? Link::ElektroHrit : Link::ElektroLrit)
@@ -136,7 +137,10 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
     // SNR zones (dB on the read-out): below the first, frames do not come; below the second, little
     // margin. The same numbers as the Live page's SNR meter.
     double weak = 2.0, good = 6.0;
-    switch (link) {
+    if (isEwaib()) {
+        snap.link = QStringLiteral("FY-4A EWAIB");
+        snap.chain = QStringLiteral("LoRa CSS SF9 · 812.5 kHz · PHY CRC16 · file CRC32");
+    } else switch (link) {
     case Link::Fy2: snap.link = satelliteName_.isEmpty() ? QStringLiteral("FY-2 S-VISSR") : satelliteName_ + QStringLiteral(" S-VISSR");
         snap.chain = QStringLiteral("BPSK 660 ksym/s · NRZ-M · PN sync · S-VISSR sectors"); weak = 1.5; good = 4.0; break;
     case Link::Gk2aLrit: snap.link = QStringLiteral("GK-2A LRIT");
@@ -157,6 +161,8 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
         snap.chain = QStringLiteral("QPSK 2.33 Msym/s · Viterbi r=3/4 · ASM · RS · AVHRR / MHS / AMSU / IASI"); weak = 4.0; good = 5.5; break;
     case Link::Meteor: snap.link = QStringLiteral("METEOR HRPT");
         snap.chain = QStringLiteral("PM / Manchester 665.4 kbit/s · frame marker · MSU-MR"); weak = 6.0; good = 9.0; break;
+    case Link::Aws: snap.link = QStringLiteral("AWS PFM");
+        snap.chain = QStringLiteral("QPSK 1.785 MSym/s · soft Viterbi · RS(255,223) ×5 · CCSDS packets"); weak = 2.0; good = 4.0; break;
     case Link::MeteorLrpt: snap.link = QStringLiteral("METEOR LRPT");
         snap.chain = QStringLiteral("OQPSK 72 ksym/s · soft Viterbi r=1/2 · NRZ-M · ASM · RS · MSU-MR"); weak = 2.0; good = 4.0; break;
     case Link::Ggak: snap.link = QStringLiteral("ELEKTRO-L GGAK");
@@ -215,6 +221,39 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
         snap.stages << st;
     }
 
+    if (isEwaib()) {
+        const auto& stats = ewaibLinkStats_;
+        Stage phy;
+        phy.key = QStringLiteral("ewaib-phy");
+        phy.title = QStringLiteral("LoRa PHY");
+        phy.detail = QStringLiteral("Preamble → header checksum → payload CRC16");
+        phy.headline = stats.locked ? QStringLiteral("Locked") : QStringLiteral("Searching");
+        phy.caption = QStringLiteral("Preamble status");
+        phy.health = stats.locked ? Ok : Idle;
+        phy.metrics << metric(QStringLiteral("Valid headers"), n0(double(stats.headers)))
+                    << metric(QStringLiteral("CRC-valid packets"), n0(double(stats.packets)))
+                    << metric(QStringLiteral("CRC failures"), n0(double(stats.crcFailures)))
+                    << metric(QStringLiteral("Carrier offset"), stats.locked ? hz(stats.offsetHz) : QStringLiteral("—"))
+                    << metric(QStringLiteral("Preamble SNR"), stats.locked ? n1(diagSnrDb_.load()) + QStringLiteral(" dB") : QStringLiteral("—"));
+        phy.passed = double(stats.packets);
+        phy.rejected = double(stats.crcFailures);
+        phy.unit = QStringLiteral("packets");
+        snap.stages << phy;
+        Stage files;
+        files.key = QStringLiteral("ewaib-files");
+        files.title = QStringLiteral("Broadcast files");
+        files.detail = QStringLiteral("File header → block assembly → CRC32");
+        files.headline = n0(double(stats.files));
+        files.caption = QStringLiteral("Verified receptions");
+        files.health = stats.files ? Ok : Idle;
+        files.metrics << metric(QStringLiteral("Incomplete or failed"), n0(double(stats.fileFailures)));
+        files.passed = double(stats.files);
+        files.rejected = double(stats.fileFailures);
+        files.unit = QStringLiteral("files");
+        snap.stages << files;
+        return snap;
+    }
+
     // ---- per-link numbers used by several stages ---------------------------------------------------
     double carrierMeasure = std::nan("");
     int acquisitions = -1;
@@ -236,6 +275,9 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
     case Link::Meteor:
         carrierMeasure = meteorDemod_.lockMeasure(); acquisitions = meteorDemod_.acquisitions();
         carrierFound = meteorDemod_.acquired(); break;
+    case Link::Aws:
+        carrierFound = awsDecoder_.locked();
+        break;
     case Link::MeteorLrpt:
         carrierMeasure = meteorLrpt_.carrierLockMeasure(); acquisitions = meteorLrpt_.acquisitions();
         carrierErrDeg = meteorLrpt_.carrierErrorRms() * 57.29578; timingErrRms = meteorLrpt_.timingErrorRms(); break;
@@ -332,6 +374,19 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
     case Link::ElektroHrit: ccsds(elektroHrit_.stats(), elektroHrit_.locked());
         syncMetrics << metric(QStringLiteral("Re-acquisitions"), QString::number(elektroReacq_), elektroReacq_ > 0 ? Warn : Ok); break;
     case Link::Metop: ccsds(metopDecoder_.stats(), metopDecoder_.locked()); break;
+    case Link::Aws: {
+        const auto& aws = awsDecoder_.stats();
+        nadirstation::gk2a::DecodeStats stats;
+        stats.cadusWithGoodRs = aws.good;
+        stats.cadusWithSync = aws.good + aws.failed;
+        stats.cadusAssembled = stats.cadusWithSync;
+        stats.cadusCorrected = aws.corrected;
+        stats.rescueOk = aws.rescued;
+        stats.rescueTried = aws.rescueAttempts;
+        ccsds(stats, awsDecoder_.locked());
+        fecDetail = QStringLiteral("K=7 rate 1/2 · RS(255,223), interleave 5");
+        break;
+    }
     case Link::MeteorLrpt: {
         nadirstation::gk2a::DecodeStats stats;
         stats.cadusWithGoodRs = meteorLrpt_.goodFrames();
@@ -734,6 +789,18 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
             }
             break;
         }
+        case Link::Aws:
+            st.detail = QStringLiteral("TM transfer frames → CCSDS source packets");
+            st.unit = QStringLiteral("packets");
+            st.passed = double(awsScience_ + awsNav_);
+            st.rejected = double(awsPackets_.badCrc());
+            st.headline = n0(st.passed);
+            st.caption = QStringLiteral("Direct broadcast packets");
+            h = st.passed > 0 ? Ok : Idle;
+            st.metrics << metric(QStringLiteral("Science packets"), n0(double(awsScience_)))
+                       << metric(QStringLiteral("Navigation packets"), n0(double(awsNav_)))
+                       << metric(QStringLiteral("CRC failures"), n0(st.rejected));
+            break;
         case Link::MeteorLrpt: {
             st.detail = QStringLiteral("CCSDS packets → MSU-MR image segments");
             st.unit = QStringLiteral("segments");
@@ -808,6 +875,8 @@ Snapshot NadirStationDecoder::buildPipelineSnapshot(double winSignal, double win
             st.detail = QStringLiteral("FY4C_HRIT.ts, FY4C_HRIT_MPE.pcap, session JSON"); break;
         case Link::GoesSd: files = goessd_ ? double(goessd_->scans()) : 0.0; what = QStringLiteral("scans");
             st.detail = QStringLiteral("Imager pictures, sounder frames"); break;
+        case Link::Aws: files = double(awsScience_ + awsNav_); what = QStringLiteral("packets");
+            st.detail = QStringLiteral("AWS CADUs, CCSDS packet streams, session JSON"); break;
         case Link::MeteorLrpt: files = double(meteorLrptImages_.segments()); what = QStringLiteral("segments");
             st.detail = QStringLiteral("MSU-MR channel images"); break;
         case Link::Metop: case Link::Meteor: files = polarImager_ ? double(polarImager_->lines()) : 0.0; what = QStringLiteral("lines");

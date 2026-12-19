@@ -36,7 +36,7 @@ void NadirStationDecoder::finalizeHritObservation() {
     hritImages_->drain();
     hritImages_->requestFinalize();
     hritImages_->drain();
-    publishHritPreview();
+    if(!hritDspRunningNow())publishHritPreview();
 }
 void NadirStationDecoder::handleHritFrame(nadirstation::gk2a::Cadu&& frame) {
     if(!frame.rsOk)return;
@@ -89,7 +89,7 @@ void NadirStationDecoder::processHritSamples(const std::vector<std::complex<floa
         hritSnrY1_=std::isfinite(y1)?y1:0.0;
         hritSnrY2_=std::isfinite(y2)?y2:0.0;
     }
-    publishHritPreview();
+    if(!hritDspRunningNow())publishHritPreview();
     const qint64 now=QDateTime::currentMSecsSinceEpoch();
     if(lastStatsEmitMs_==0 || now-lastStatsEmitMs_>=200) {
         const auto& stats=hritDecoder_.stats();

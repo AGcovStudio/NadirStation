@@ -172,6 +172,7 @@ private:
     QLabel* linkUtc_ = nullptr;
     QString linkStateText_ = QStringLiteral("Idle");
     QString linkStateTone_ = QStringLiteral("idle");
+    double dcpHomeOffsetHz_ = std::numeric_limits<double>::quiet_NaN();
     float lastSnrDb_ = std::numeric_limits<float>::quiet_NaN();
     // The symbol SNR as shown: the decoder's estimate jumps from one 200 ms report to the next, so the
     // read-out is a median of the last five reports followed by a 1 s exponential average; the peak is
@@ -184,6 +185,8 @@ private:
     void resetSnrSmoothing();
     float lastCarrierHz_ = std::numeric_limits<float>::quiet_NaN();
     class GgakPage* ggakPage_ = nullptr;
+    class DcpPage* dcpPage_ = nullptr;
+    class EwaibPage* ewaibPage_ = nullptr;
     class SpaceWeatherPage* spaceWeatherPage_ = nullptr;
     class GlobePage* globePage_ = nullptr;
     // Orbit / pass prediction (passpage.*); the ground station it uses is entered on the Settings page.
@@ -243,11 +246,7 @@ private:
     QCheckBox* dcBlocking_ = nullptr;
     QWidget* satDumpOptions_ = nullptr;
     QLineEdit* satDumpHost_ = nullptr;
-    QWidget* b210Options_ = nullptr;
-    QLineEdit* b210Serial_ = nullptr;
-    QComboBox* b210Channel_ = nullptr;
-    QComboBox* b210Antenna_ = nullptr;
-    QComboBox* b210Wire_ = nullptr;
+    class B210Options* b210Options_ = nullptr;
     QSpinBox* satDumpPort_ = nullptr;
     QSpinBox* satDumpDevice_ = nullptr;
     QDoubleSpinBox* freqShift_ = nullptr;   // kHz, issue #4
@@ -258,6 +257,7 @@ private:
     QPushButton* wavBrowse_ = nullptr;
     QComboBox* wavSpeed_ = nullptr;
     QComboBox* wavRange_ = nullptr;
+    QCheckBox* wavFy4bRecovery_ = nullptr;
     QLabel* snr_ = nullptr;
     QLabel* peakSnr_ = nullptr;
     QLabel* avgSnr_ = nullptr;
@@ -293,6 +293,7 @@ private:
     int lastBad_ = 0;
     float lastQuality_ = 0.0f;
     SpectrumWidget* spectrum_ = nullptr;
+    double spectrumCenterOverrideHz_ = 0.0;
     ConstellationWidget* constellation_ = nullptr;
     QLabel* decodeState_ = nullptr;
     QLabel* preview_ = nullptr;

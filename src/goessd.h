@@ -24,6 +24,7 @@
 // Format as worked out from SatDump (goesn_sd), the GOES-N databook and two recordings of
 // 2026-11-22; this is an independent implementation.
 #include "dsp.h"
+#include "taskpool.h"
 #include <QImage>
 #include <QString>
 #include <QStringList>
@@ -116,11 +117,15 @@ private:
     FrameSink frameSink_;
     dsp::PskDemod imager_, sounder_;
     std::vector<std::complex<float>> pendingFront_;
-    std::future<void> job_;
+    SingleWorker frontWorker_;
+    SingleWorker handleWorker_;
     std::deque<std::future<void>> writes_;
-    // sounder pre-decimation (fractional boxcar to 1.2 MS/s, then 5-sample boxcar to 240 kS/s)
+    // sounder pre-decimation (fractional boxcar to 1.2 MS/s, then 31-tap Blackman windowed-sinc lowpass / 5 to 240 kS/s)
     double decA_ = 5.0, decPos_ = 0.0;
-    std::complex<float> accA_{}, accB_{};
+    std::complex<float> accA_{};
+    static constexpr int kSounderFirTaps = 31;
+    std::array<std::complex<float>, kSounderFirTaps * 2> sndHist_{};
+    int sndPos_ = 0;
     int nB_ = 0;
 
     // imager bit sync

@@ -59,8 +59,10 @@ public:
     // MetOp spacecraft id from the frames (11 = MetOp-B, 12 = MetOp-A, 13 = MetOp-C), -1 before any.
     int spacecraftId() const { return scid_; }
     // For the ASCAT map products: the TLE of this MetOp and the folder with the coastline file.
-    void setAscatContext(const std::string& tleName, const std::string& l1, const std::string& l2, const QString& mapsDir) {
+    void setAscatContext(const std::string& tleName, const std::string& l1, const std::string& l2,
+                         const QString& mapsDir, bool allowSystemTime = true) {
         ascatTleName_ = tleName; ascatTle1_ = l1; ascatTle2_ = l2; mapsDir_ = mapsDir;
+        allowAscatSystemTime_ = allowSystemTime;
     }
     QString ascatLog() const { return ascatLog_; }
 
@@ -107,6 +109,7 @@ private:
     // ASCAT echo per beam: rows of 256 samples
     std::array<std::vector<std::array<float, 256>>, 6> ascat6_;
     std::vector<AscatPulse> ascatPulses_;
+    bool allowAscatSystemTime_ = true;
     int scid_ = -1;
     std::string ascatTleName_, ascatTle1_, ascatTle2_;
     QString mapsDir_;

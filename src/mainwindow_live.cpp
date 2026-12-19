@@ -1,6 +1,7 @@
 // The Live page: receiver controls on the left, the spectrum in the middle, the constellation,
 // receive quality and the image preview on the right.
 #include "mainwindow.h"
+#include "b210options.h"
 #include "uikit.h"
 #include "snrtrend.h"
 #include "snrmeter.h"
@@ -164,26 +165,7 @@ QWidget* MainWindow::makeControlPanel() {
     sourceForm.row(QString(), satDumpOptions_);
     satDumpOptions_->hide();
 
-    b210Options_ = new QWidget;
-    Form b210Form(b210Options_);
-    const QSettings b210Settings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-    b210Serial_ = new QLineEdit(b210Settings.value(QStringLiteral("b210/serial")).toString());
-    b210Serial_->setPlaceholderText(QStringLiteral("Automatic"));
-    b210Serial_->setToolTip(QStringLiteral("Optional UHD device serial. Enter one when multiple USRPs are connected."));
-    b210Channel_ = new QComboBox;
-    b210Channel_->addItems({QStringLiteral("A (RX 1)"), QStringLiteral("B (RX 2)")});
-    b210Channel_->setCurrentIndex(b210Settings.value(QStringLiteral("b210/channel")).toInt() == 1 ? 1 : 0);
-    b210Antenna_ = new QComboBox;
-    b210Antenna_->addItems({QStringLiteral("RX2"), QStringLiteral("TX/RX")});
-    b210Antenna_->setCurrentIndex(b210Settings.value(QStringLiteral("b210/antenna")).toInt() == 1 ? 1 : 0);
-    b210Wire_ = new QComboBox;
-    b210Wire_->addItems({QStringLiteral("16-bit (sc16)"), QStringLiteral("8-bit (sc8)")});
-    b210Wire_->setCurrentIndex(b210Settings.value(QStringLiteral("b210/wire")).toInt() == 1 ? 1 : 0);
-    b210Wire_->setToolTip(QStringLiteral("USB transport format. Recording format is selected separately."));
-    b210Form.row(QStringLiteral("Device serial"), b210Serial_);
-    b210Form.row(QStringLiteral("RX channel"), b210Channel_);
-    b210Form.row(QStringLiteral("Antenna port"), b210Antenna_);
-    b210Form.row(QStringLiteral("USB sample format"), b210Wire_);
+    b210Options_ = new B210Options;
     sourceForm.row(QString(), b210Options_);
     b210Options_->hide();
 
@@ -228,6 +210,9 @@ QWidget* MainWindow::makeControlPanel() {
     wavRange_->addItems({"Full file", "First 50%", "First 25%"});
     wavRange_->setCurrentIndex(0);   // full file, also with Max
     sourceForm.row(QStringLiteral("Range"), wavRange_);
+    wavFy4bRecovery_ = new QCheckBox(QStringLiteral("Recover weak FY-4B frames"));
+    wavFy4bRecovery_->setToolTip(QStringLiteral("Use the recording-only recovery decoder and wait for weak-frame validation."));
+    sourceForm.row(QString(), wavFy4bRecovery_);
     lay->addWidget(sourceBox);
 
     // ---- Tuning ----
@@ -292,7 +277,8 @@ QWidget* MainWindow::makeControlPanel() {
     sampleRateManual_->setValue(2.5);
     sampleRateManual_->setToolTip(QStringLiteral("Sample rate in MS/s. RTL-SDR: up to 3.2. HackRF One: 2 to 20. "
                                                  "PlutoSDR: up to 61.44 (about 12.5 lossless over the network). "
-                                                 "USRP B210: up to 61.44 with one RX channel over USB 3."));
+                                                 "USRP B210: %1 to %2 with one RX channel over USB 3.")
+        .arg(UhdReceiver::Limits::minSampleRate / 1e6).arg(UhdReceiver::Limits::maxSampleRate / 1e6));
     sampleRateManual_->hide();
     auto* sampleRateRow = new QWidget;
     auto* sampleRateLay = new QHBoxLayout(sampleRateRow);
@@ -688,6 +674,7 @@ QString modulationOf(int sat) {
     case 19: case 20: return QStringLiteral("DVB-S2 8PSK 3/4 (LDPC)");
     case 21: return QStringLiteral("DVB-S2 QPSK 8/9 (LDPC)");
     case 22: case 23: return QStringLiteral("OQPSK · NRZ-M");
+    case 24: return QStringLiteral("QPSK · NRZ-L");
     default: return QStringLiteral("—");
     }
 }

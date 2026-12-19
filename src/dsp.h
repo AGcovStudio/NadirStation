@@ -101,6 +101,7 @@ public:
 
 private:
     void buildFilters();
+    bool decimateSample(std::complex<float> x, std::complex<float>& z);
     std::complex<float> interpolate(double t) const;
     void acquire();
     void track(std::complex<float> z, DPSKResult& out);
@@ -130,12 +131,15 @@ private:
 
     // decimator
     std::vector<float> aaTaps_;
+    std::vector<float> aaDup_;
     std::vector<std::complex<float>> aaHist_;
     std::size_t aaPos_ = 0;
     int aaPhase_ = 0;
 
     // AGC and carrier NCO
     float power_ = 1.0f;
+    float agcScale_ = 1.0f;
+    int agcCount_ = 0;
     double phase_ = 0.0, freq_ = 0.0;      // rad / sample at the demodulator rate
     double cKp_ = 0.0, cKi_ = 0.0;         // per symbol
 
@@ -147,6 +151,7 @@ private:
     std::vector<std::complex<float>> ffHist_;   // unused (kept for layout)
     static constexpr int kPhases = 256;
     std::vector<float> ppTaps_;                  // polyphase matched filter (filter-first mode)
+    std::vector<float> ppTapsDup_;               // SSE copy of ppTaps_: every tap repeated twice
     int ppHalf_ = 0;
 
     // matched-filter output kept for interpolation; buf_[0] is sample number base_

@@ -215,8 +215,8 @@ QWidget* MainWindow::makeSettingsPage() {
         auto* creditTitle = new QLabel(QStringLiteral("Attribution & disclaimer"));
         creditTitle->setObjectName(QStringLiteral("CardTitle"));
         creditLayout->addWidget(creditTitle);
-        // Rich text so the three parts read as sections. Kept in step with THIRD_PARTY_NOTICES.md:
-        // what is someone else's data, what is someone else's code,
+        // Rich text so the three parts read as sections. Kept in step with THIRD_PARTY_NOTICES.md
+        // and CODE_AUDIT_20261022.md: what is someone else's data, what is someone else's code,
         // and what this station does not promise.
         auto* creditBody = new QLabel(QStringLiteral(
             "<p style='margin:0 0 4px 0;color:#d6d8db;'><b>Data attribution</b></p>"

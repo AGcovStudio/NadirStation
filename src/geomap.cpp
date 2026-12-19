@@ -259,6 +259,8 @@ QImage GeoGrid::render(const std::function<QRgb(const GeoGrid&, int, int)>& colo
         }
     QPainter p(&img);
     p.setRenderHint(QPainter::Antialiasing, true);
+    p.save();
+    p.setClipRect(0, 0, W_ * Z, H_ * Z);
     const double lat0 = lat1_ - H_ * res_, lon1 = lon0_ + W_ * res_;
     auto toPx = [&](double lon, double lat) { return QPointF((lon - lon0_) / res_ * Z, (lat1_ - lat) / res_ * Z); };
     QFont f = p.font();
@@ -291,6 +293,8 @@ QImage GeoGrid::render(const std::function<QRgb(const GeoGrid&, int, int)>& colo
         }
         p.drawPath(path);
     }
+    p.restore();
+    p.setFont(f);
     const int ly = H_ * Z + 10;
     p.setPen(QColor(220, 222, 226));
     if (!legend.classes.empty()) {

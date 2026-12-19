@@ -27,6 +27,9 @@ private:
     QLineEdit* key_;
     QWidget* keyRow_;
     QLabel* keyLabel_;
+    QLineEdit* tle_;
+    QWidget* tleRow_;
+    QLabel* tleLabel_;
     QLabel* status_;
     QProgressBar* progress_;
     QTableWidget* channels_;

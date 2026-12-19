@@ -1,12 +1,16 @@
 // Main window: construction, satellite selection, receiving and decoding control.
 #include "mainwindow.h"
 #include "planpage.h"
-#include "cadupage.h"
+#include "b210options.h"
 #include "datapaths.h"
 #include "snrtrend.h"
 #include "mainwindow_common.h"
 #include "decoderpage.h"
 #include "fy4page.h"
+#include "dcppage.h"
+#include "inmarsatpage.h"
+#include "ewaibpage.h"
+#include "cadupage.h"
 #include <QApplication>
 #include <QTimeZone>
 #include <QRegularExpression>
@@ -22,6 +26,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
 
     qRegisterMetaType<std::shared_ptr<std::vector<std::complex<float>>>>();
     qRegisterMetaType<std::vector<float>>();
+    qRegisterMetaType<DcpUpdatePtr>();
+    qRegisterMetaType<EwaibUpdatePtr>();
     receiver_ = std::make_unique<PlutoReceiver>();
     wavReceiver_ = std::make_unique<WavReceiver>();
     rtlReceiver_ = std::make_unique<RtlSdrReceiver>();
@@ -73,7 +79,76 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(decoder_.get(), &NadirStationDecoder::pipelineSnapshot, decoderPage_, &DecoderPage::setSnapshot, Qt::QueuedConnection);
     fy4Page_ = new Fy4HritPage;
     stack_->addWidget(fy4Page_);   // 10
-    stack_->addWidget(new CaduPage(outputRootPath_));   // 11
+    dcpPage_ = new DcpPage;
+    stack_->addWidget(dcpPage_);   // 11
+    auto* inmarsat = new InmarsatPage;
+    inmarsat->setStationAccess([this] { return outputRootPath_; }, [this] { return plutoIp_; }, [this] {
+        return !receiver_->isRunning() && receiver_->readyToStart();
+    });
+    connect(inmarsat, &InmarsatPage::spectrumReady, this,
+            [this](const std::vector<float>& db, float sampleRate, double centerHz) {
+        if (!spectrum_ || db.empty()) return;
+        spectrumCenterOverrideHz_ = centerHz;
+        spectrum_->setCenterFrequency(centerHz);
+        spectrum_->setSpectrum(db, sampleRate);
+    }, Qt::QueuedConnection);
+    stack_->addWidget(inmarsat);   // 12
+    ewaibPage_ = new EwaibPage;
+    stack_->addWidget(ewaibPage_);   // 13
+    stack_->addWidget(new CaduPage(outputRootPath_));   // 14
+    ewaibPage_->setPresetAction([this] {
+        selectSatelliteByName(QStringLiteral("FY-4A EWAIB"));
+        showPageByName(QStringLiteral("Live"));
+    });
+    connect(decoder_.get(), &NadirStationDecoder::ewaibReset, ewaibPage_, &EwaibPage::resetSession, Qt::QueuedConnection);
+    connect(decoder_.get(), &NadirStationDecoder::ewaibUpdate, ewaibPage_, &EwaibPage::applyUpdate, Qt::QueuedConnection);
+    connect(decoder_.get(), &NadirStationDecoder::ewaibReset, this, [this] {
+        if (selectedSatelliteName_ == QStringLiteral("FY-4A EWAIB") && constellation_) constellation_->setPoints({});
+    }, Qt::QueuedConnection);
+    connect(decoder_.get(), &NadirStationDecoder::ewaibUpdate, this, [this](const EwaibUpdatePtr& update) {
+        if (selectedSatelliteName_ != QStringLiteral("FY-4A EWAIB") || !constellation_ || !update->carrier) return;
+        constellation_->setPoints(update->points);
+        constellation_->setAnnotation(QStringLiteral("Constellation · EWAIB LoRa CSS"),
+            QStringLiteral("Dechirped preamble · offset %1 Hz").arg(update->carrierOffsetHz, 0, 'f', 0));
+    }, Qt::QueuedConnection);
+    dcpPage_->setPresetAction([this] { selectSatelliteByName(QStringLiteral("International DCP")); });
+    connect(decoder_.get(), &NadirStationDecoder::dcpReset, dcpPage_, &DcpPage::resetSession, Qt::QueuedConnection);
+    connect(decoder_.get(), &NadirStationDecoder::dcpUpdate, dcpPage_, &DcpPage::applyUpdate, Qt::QueuedConnection);
+    connect(decoder_.get(), &NadirStationDecoder::dcpReset, this, [this] {
+        if (selectedSatelliteName_ != QStringLiteral("International DCP") || !constellation_) return;
+        dcpHomeOffsetHz_ = std::numeric_limits<double>::quiet_NaN();
+        constellation_->setPoints({});
+        constellation_->setAnnotation(QStringLiteral("Constellation · DCP Manchester PM"),
+                                      QStringLiteral("Waiting for a verified burst"));
+    }, Qt::QueuedConnection);
+    connect(decoder_.get(), &NadirStationDecoder::dcpUpdate, this, [this](const DcpUpdatePtr& update) {
+        if (selectedSatelliteName_ != QStringLiteral("International DCP") ||
+            !constellation_ || !update->carriersUpdated) return;
+
+        const nadirstation::dcp::Carrier* chosen = nullptr;
+        float best = -std::numeric_limits<float>::infinity();
+        for (const auto& carrier : update->carriers) {
+            if (carrier.points.empty()) continue;
+            const bool same = std::abs(carrier.offsetHz - dcpHomeOffsetHz_) < 390.0;
+            if (!carrier.synchronized && !same) continue;
+            const float level = std::isfinite(carrier.cn) ? carrier.cn : -80.f;
+            const float score = level + (same ? 20.f : 0.f) + (carrier.synchronized ? 100.f : 0.f);
+            if (score > best) {
+                chosen = &carrier;
+                best = score;
+            }
+        }
+        if (!chosen) return;
+        dcpHomeOffsetHz_ = chosen->offsetHz;
+        constellation_->setPoints(chosen->points);
+        const double center = freq_ ? freq_->value() * 1e6 : 0.0;
+        const QString location = center > 0
+            ? QStringLiteral("%1 MHz").arg((center + chosen->offsetHz) / 1e6, 0, 'f', 6)
+            : QStringLiteral("%1 Hz").arg(chosen->offsetHz, 0, 'f', 0);
+        const QString metric = std::isfinite(chosen->ebn0)
+            ? QStringLiteral(" · preamble Eb/N₀ %1 dB").arg(chosen->ebn0, 0, 'f', 1) : QString();
+        constellation_->setAnnotation(QStringLiteral("Constellation · DCP Manchester PM"), location + metric);
+    }, Qt::QueuedConnection);
     connect(decoder_.get(), &NadirStationDecoder::fy4Snapshot, fy4Page_, &Fy4HritPage::setSnapshot, Qt::QueuedConnection);
     // Space weather is a view of the GGAK data, so it is the first tab of the GGAK page.
     spaceWeatherPage_ = new SpaceWeatherPage;
@@ -569,7 +644,22 @@ void MainWindow::applyMedianPolicy() {
 }
 
 void MainWindow::applySatelliteSelection() {
+    const bool wasDcp = selectedSatelliteName_ == QStringLiteral("International DCP");
+    const bool wasEwaib = selectedSatelliteName_ == QStringLiteral("FY-4A EWAIB");
     const int satelliteId = satelliteSelector_ ? satelliteSelector_->currentData().toInt() : 0;
+    if (satelliteId == 26) {
+        spectrumCenterOverrideHz_ = 0.0;
+        selectedSatelliteName_ = QStringLiteral("Inmarsat BGAN");
+        selectedSatelliteLongitudeDeg_ = 0.0;
+        satelliteSelected_ = true;
+        if (freq_) freq_->setValue(1552.000);
+        if (satelliteState_)
+            satelliteState_->setText(QStringLiteral("Inmarsat BGAN · 16-QAM · choose a carrier on the Inmarsat page"));
+        applyMedianPolicy();
+        showPageByName(QStringLiteral("Inmarsat"));
+        return;
+    }
+    spectrumCenterOverrideHz_ = 0.0;
     if (visCalButton_ != nullptr)
         visCalButton_->setVisible(satelliteId == 8 || satelliteId == 9);
     // Preset the downlink frequency with the spacecraft, since the three are different services
@@ -664,6 +754,24 @@ void MainWindow::applySatelliteSelection() {
         satelliteSelected_ = true;
         presetMHz = satelliteId == 22 ? 137.900 : 137.100;
         satelliteState_->setText(QStringLiteral("METEOR-M · LRPT OQPSK 72 ksym/s · MSU-MR"));
+    } else if (satelliteId == 24) {
+        selectedSatelliteName_ = QStringLiteral("AWS PFM");
+        selectedSatelliteLongitudeDeg_ = 0.0;
+        satelliteSelected_ = true;
+        presetMHz = nadirstation::aws::kFrequencyMHz;
+        satelliteState_->setText(QStringLiteral("Arctic Weather Satellite · QPSK 1.785 MSym/s · RHCP"));
+    } else if (satelliteId == 25) {
+        selectedSatelliteName_ = QStringLiteral("International DCP");
+        selectedSatelliteLongitudeDeg_ = 0.0;
+        satelliteSelected_ = true;
+        presetMHz = 1697.000;
+        satelliteState_->setText(QStringLiteral("International DCP · 100 bit/s Manchester PM · automatic carrier search"));
+    } else if (satelliteId == 27) {
+        selectedSatelliteName_ = QStringLiteral("FY-4A EWAIB");
+        selectedSatelliteLongitudeDeg_ = 0.0;
+        satelliteSelected_ = true;
+        presetMHz = nadirstation::ewaib::centerHz / 1e6;
+        satelliteState_->setText(QStringLiteral("FY-4A EWAIB · LoRa CSS SF9 · 812.5 kHz"));
     } else if (satelliteId == 11) {
         // ELEKTRO-L GGAK: the heliogeophysical telemetry downlink.
         // No imagery, so no sub-satellite longitude is set for projection.
@@ -724,6 +832,8 @@ void MainWindow::applySatelliteSelection() {
                                  : satelliteId == 19 ? 4300000.0 : satelliteId == 20 ? 5700000.0 : satelliteId == 21 ? 6000000.0
                                  : satelliteId == 14 ? 294000.0 : satelliteId == 15 ? 1150000.0
                                  : satelliteId == 16 ? 2333333.0 : satelliteId == 17 ? 665400.0
+                                 : satelliteId == 24 ? nadirstation::aws::kSymbolRate
+                                 : satelliteId == 27 ? nadirstation::ewaib::symbolRate
                                  : (satelliteId == 22 || satelliteId == 23) ? nadirstation::meteor::kSymbolRate : 0.0;
         const QString spacecraft = selectedSatelliteName_;
         NadirStationDecoder* const target = decoder_.get();
@@ -750,6 +860,9 @@ void MainWindow::applySatelliteSelection() {
         case 19: case 20: rateKHz = 8000; break;
         case 21: rateKHz = 10000; break;
         case 22: case 23: rateKHz = 2000; break;
+        case 25: case 27:
+            rateKHz = inputSource_->currentIndex() == int(InputSource::HackRf) ? 2000 : 1500;
+            break;
         default: break;
         }
         if (inputSource_->currentIndex() == int(InputSource::Rtl) && rateKHz)
@@ -767,11 +880,12 @@ void MainWindow::applySatelliteSelection() {
     // service here specifies. The PLL bandwidth is the BPSK carrier loop; GK-2A HRIT runs its own QPSK
     // demodulator with fixed loops (carrier 0.0003, timing 0.0002), so the box shows that and is locked.
     {
-        const bool hrit = satelliteId == 12 || satelliteId == 15 || satelliteId == 16 || satelliteId == 17 || (satelliteId >= 19 && satelliteId <= 21) || satelliteId == 22 || satelliteId == 23;
+        const bool hrit = satelliteId == 12 || satelliteId == 15 || satelliteId == 16 || satelliteId == 17 || (satelliteId >= 19 && satelliteId <= 21) || satelliteId == 22 || satelliteId == 23 || satelliteId == 24;
         // ELEKTRO-L LRIT: a narrower carrier loop than the BPSK default, 0.005 against 0.020, passed
         // 53 % against 44 % and 62 % against 54 % of CADUs on the two LRIT recordings at the same
         // noise (and the same 637 / 635 frames over a 40 s span with a carrier jump in it).
-        const QString pll = satelliteId == 22 || satelliteId == 23 ? QStringLiteral("0.00065")
+        const QString pll = satelliteId == 24 ? QStringLiteral("0.002")
+                          : satelliteId == 22 || satelliteId == 23 ? QStringLiteral("0.00065")
                           : satelliteId == 12 ? QStringLiteral("0.0003") : satelliteId == 15 ? QStringLiteral("0.0003")
                           : satelliteId == 14 ? QStringLiteral("0.005")
                           : satelliteId == 13 ? QStringLiteral("0.002") : satelliteId == 18 ? QStringLiteral("0.003") : QStringLiteral("0.020");
@@ -783,13 +897,14 @@ void MainWindow::applySatelliteSelection() {
         // noise 98 % against 92 % and 98 % against 88 % of CADUs on the two LRIT recordings).
         // Everything else here is shaped with roll-off 0.5.
         if (rrcAlpha_) rrcAlpha_->setCurrentText((satelliteId >= 19 && satelliteId <= 21) ? QStringLiteral("0.35")
+                                                 : satelliteId == 24 ? QStringLiteral("0.45")
                                                  : satelliteId == 15 ? QStringLiteral("0.85")
                                                  : satelliteId == 14 ? QStringLiteral("0.80")
                                                  : (satelliteId == 22 || satelliteId == 23) ? QStringLiteral("0.60") : QStringLiteral("0.50"));
-        if (rrcAlpha_) rrcAlpha_->setEnabled(satelliteId != 22 && satelliteId != 23);
+        if (rrcAlpha_) rrcAlpha_->setEnabled(satelliteId != 22 && satelliteId != 23 && satelliteId != 24 && satelliteId != 27);
         if (pllBandwidth_) {
             pllBandwidth_->setCurrentText(pll);
-            pllBandwidth_->setEnabled(!hrit);
+            pllBandwidth_->setEnabled(!hrit && satelliteId != 27);
             pllBandwidth_->setToolTip(hrit
                 ? QStringLiteral("This service uses its own QPSK / OQPSK demodulator with fixed carrier and timing loops; this setting does not apply.")
                 : QStringLiteral("Carrier loop bandwidth (normalised, 0.0005–0.25). Type a value or pick one; used from the next Start Decode. "
@@ -807,8 +922,10 @@ void MainWindow::applySatelliteSelection() {
                                    : source == static_cast<int>(InputSource::B210) ? QStringLiteral("USRP B210")
                                    : source == int(InputSource::Airspy) ? QStringLiteral("Airspy R2")
                                    : source == 4 ? QStringLiteral("PlutoSDR USB") : QStringLiteral("PlutoSDR");
-        const QString service = satelliteId == 16 ? QStringLiteral("MetOp AHRPT")
+        const QString service = satelliteId == 27 ? QStringLiteral("FY-4A EWAIB")
+                              : satelliteId == 16 ? QStringLiteral("MetOp AHRPT")
                               : satelliteId == 17 ? QStringLiteral("METEOR HRPT")
+                              : satelliteId == 24 ? QStringLiteral("AWS PFM L-band")
                               : satelliteId == 22 || satelliteId == 23 ? QStringLiteral("METEOR LRPT")
                               : satelliteId == 15 ? QStringLiteral("ELEKTRO-L HRIT")
                               : satelliteId == 14 ? QStringLiteral("ELEKTRO-L LRIT")
@@ -828,7 +945,21 @@ void MainWindow::applySatelliteSelection() {
     if (constellation_ != nullptr) {
         // Absolute or differential is the difference that matters to a reader: an absolute service
         // needs its polarity resolved and a differential one does not.
-        if (satelliteId == 11)
+        if (satelliteId == 25 || wasDcp || satelliteId == 27 || wasEwaib) {
+            std::lock_guard lock(displayMailbox_->mutex);
+            displayMailbox_->constellation.reset();
+            constellation_->setPoints({});
+            dcpHomeOffsetHz_ = std::numeric_limits<double>::quiet_NaN();
+        }
+        if (satelliteId == 25) {
+            constellation_->setTint(QColor(84, 191, 184));
+            constellation_->setAnnotation(QStringLiteral("Constellation · DCP Manchester PM"),
+                                          QStringLiteral("Normalized half-bit I/Q · verified bursts"));
+        } else if (satelliteId == 27) {
+            constellation_->setTint(QColor(84, 191, 184));
+            constellation_->setAnnotation(QStringLiteral("Constellation · EWAIB LoRa CSS"),
+                                          QStringLiteral("Waiting for a decoded preamble"));
+        } else if (satelliteId == 11)
             constellation_->setAnnotation(QStringLiteral("Constellation · GGAK BPSK (5 kHz subcarrier)"),
                                           QStringLiteral("Re axis · after carrier PLL and subcarrier shift"));
         else if (satelliteId == 16)
@@ -837,6 +968,9 @@ void MainWindow::applySatelliteSelection() {
         else if (satelliteId == 17)
             constellation_->setAnnotation(QStringLiteral("Constellation · METEOR HRPT soft bits"),
                                           QStringLiteral("Manchester matched filter · Re axis · 2 clusters"));
+        else if (satelliteId == 24)
+            constellation_->setAnnotation(QStringLiteral("Constellation · AWS PFM QPSK"),
+                                          QStringLiteral("Matched-filter I/Q symbols"));
         else if (satelliteId == 22 || satelliteId == 23)
             constellation_->setAnnotation(QStringLiteral("Constellation · METEOR LRPT OQPSK"),
                                           QStringLiteral("Matched-filter I and Q aligned to the same symbol · four decision points"));
@@ -872,10 +1006,16 @@ void MainWindow::applySatelliteSelection() {
                                           QStringLiteral("Re +Im · 1:1 aspect"));
     }
     if (chainHint_ != nullptr) {
-        chainHint_->setText(satelliteId == 16
+        chainHint_->setText(satelliteId == 27
+            ? QStringLiteral("IQ → chirp synchronization → LoRa PHY CRC16 → file blocks → CRC32 → EWAIB products")
+            : satelliteId == 25
+            ? QStringLiteral("IQ → narrowband carrier search → Manchester PM → BCH address and byte parity → DCP Reports")
+            : satelliteId == 16
             ? QStringLiteral("IQ → carrier search ±100 kHz → RRC 0.5 → Gardner → QPSK Costas → soft Viterbi → RS → CCSDS packets → AVHRR lines (live)")
             : satelliteId == 17
             ? QStringLiteral("IQ → residual-carrier PLL → PM detection → Manchester matched filter → early/late clock → soft frame sync → MSU-MR lines (live)")
+            : satelliteId == 24
+            ? QStringLiteral("IQ → QPSK → soft Viterbi → Reed–Solomon ×5 → CADUs → CRC-checked CCSDS packets")
             : satelliteId == 22 || satelliteId == 23
             ? QStringLiteral("IQ → carrier search and frequency correction → OQPSK carrier and symbol timing → RRC → "
                              "soft Viterbi and differential decoding → Reed–Solomon with erasures → "
@@ -904,6 +1044,10 @@ void MainWindow::applySatelliteSelection() {
             : QStringLiteral("IQ → RRC → AGC → M&M timing → BPSK Costas PLL → PN / S-VISSR "
                              "deframe → image products"));
     }
+    if (wavFy4bRecovery_) {
+        const bool file = inputSource_ && inputSource_->currentIndex() == static_cast<int>(InputSource::File);
+        wavFy4bRecovery_->setVisible(file && satelliteId == 21);
+    }
     // Called once at construction, before the labels exist, so guard on that too.
     if (modeNote_ == nullptr && chainHint_ == nullptr) return;
 }
@@ -913,6 +1057,9 @@ void MainWindow::applySatelliteSelection() {
 // when they differed the operator was refused a start while looking at a satellite they had chosen.
 // The ids are the ones the selector's entries carry.
 int MainWindow::satelliteIdFromName(const QString& text) {
+    if (text.contains(QStringLiteral("EWAIB"), Qt::CaseInsensitive)) return 27;
+    if (text.contains(QStringLiteral("International DCP"), Qt::CaseInsensitive)) return 25;
+    if (text.contains(QStringLiteral("AWS PFM"), Qt::CaseInsensitive)) return 24;
     if (text.contains(QStringLiteral("GK-2A HRIT"))) return 12;
     if (text.contains(QStringLiteral("GOES SD"))) return 18;
     if (text.contains(QStringLiteral("FY-4B HRIT"))) return 21;
@@ -1041,7 +1188,25 @@ bool MainWindow::requireSatellite(const QString& action) {
 }
 
 void MainWindow::startRx() {
-    if (activeInput_ != InputSource::None || !requireSatellite(QStringLiteral("startRx"))) return;
+    if (satelliteSelector_ && satelliteSelector_->currentData().toInt() == 26) {
+        statusBar()->showMessage(QStringLiteral("Use Start Pluto on the Inmarsat page for BGAN reception."), 6000);
+        showPageByName(QStringLiteral("Inmarsat"));
+        return;
+    }
+    const auto* inmarsat = findChild<InmarsatPage*>();
+    if (inmarsat && inmarsat->usesPluto()) {
+        statusBar()->showMessage(QStringLiteral("Stop Pluto on the Inmarsat page before starting Live."), 5000);
+        return;
+    }
+    if (activeInput_ != InputSource::None) return;
+    if (inputSource_ && inputSource_->currentIndex() == static_cast<int>(InputSource::File) && wavPath_) {
+        if (!satelliteSelected_ || selectedSatelliteName_ == QStringLiteral("International DCP"))
+            selectSatelliteForFile(wavPath_->text().trimmed());
+    }
+    if (!requireSatellite(QStringLiteral("startRx"))) return;
+    const auto startDcp = [this] {
+        if (selectedSatelliteName_ == QStringLiteral("International DCP") && !decoder_->enabled()) startDecode();
+    };
     const bool dcBlocking = dcBlocking_->isChecked();
     receiver_->setDcBlocking(dcBlocking);
     rtlReceiver_->setDcBlocking(dcBlocking);
@@ -1084,14 +1249,22 @@ void MainWindow::startRx() {
         QDateTime recordingStart = QDateTime::fromString(QFileInfo(path).fileName().left(19),
                                                          QStringLiteral("yyyy-MM-dd_HH-mm-ss"));
         if (recordingStart.isValid()) recordingStart.setTimeZone(QTimeZone::utc());
+        const double dcpCenter = freq_ ? freq_->value() * 1e6 : 0.0;
+        if (selectedSatelliteName_ == QStringLiteral("International DCP") && dcpPage_) dcpPage_->setCenter(dcpCenter);
+        const bool recovery = selectedSatelliteName_ == QStringLiteral("FY-4B HRIT") &&
+                              wavFy4bRecovery_ && wavFy4bRecovery_->isChecked();
         if (decoderThread_ && decoderThread_->isRunning()) {
-            QMetaObject::invokeMethod(decoder_.get(), [this, wavSr, recordingStart] {
+            QMetaObject::invokeMethod(decoder_.get(), [this, wavSr, dcpCenter, recovery, recordingStart] {
                 decoder_->setMeteorRecordingStart(recordingStart);
+                decoder_->setFy4bFileRecovery(recovery);
+                decoder_->setDcpCenterHz(dcpCenter);
                 decoder_->setSampleRate(wavSr);
                 nadirstation::log::write(QStringLiteral("WAV decoder sample rate armed before playback: %1").arg(wavSr, 0, 'f', 0));
             }, Qt::BlockingQueuedConnection);
         } else {
             decoder_->setMeteorRecordingStart(recordingStart);
+            decoder_->setFy4bFileRecovery(recovery);
+            decoder_->setDcpCenterHz(dcpCenter);
             decoder_->setSampleRate(wavSr);
         }
         // Max-speed WAV uses the same bounded streaming transport as real-time playback.
@@ -1112,7 +1285,7 @@ void MainWindow::startRx() {
         if (!wavReceiver_->start()) {
             decoder_->setIngressBackpressureEnabled(false);
             stopDecode();
-            QMetaObject::invokeMethod(decoder_.get(), [this] { decoder_->setMeteorRecordingStart({}); }, Qt::QueuedConnection);
+            QMetaObject::invokeMethod(decoder_.get(), [this] { decoder_->setMeteorRecordingStart({}); decoder_->setFy4bFileRecovery(false); }, Qt::QueuedConnection);
             return;
         }
         activeInput_ = InputSource::File;
@@ -1166,6 +1339,7 @@ void MainWindow::startRx() {
         rtlReceiver_->setFrequencyShift(frequencyShiftHz());
         rtlReceiver_->start();
         activeInput_ = InputSource::Rtl;
+        startDcp();
         if (recordBtn_ && recordBtn_->isChecked()) startIqRecording(rtlRate, freq_->value() * 1e6, true);
         rxBtn_->setText("Stop RTL-SDR Receiving");
         updateInputUi();
@@ -1204,6 +1378,7 @@ void MainWindow::startRx() {
             .arg(freq_->value() * 1e6, 0, 'f', 0).arg(shift, 0, 'f', 0).arg(rate, 0, 'f', 0).arg(gain_->value(), 0, 'f', 1));
         hackrfReceiver_->start();
         activeInput_ = InputSource::HackRf;
+        startDcp();
         if (recordBtn_ && recordBtn_->isChecked()) startIqRecording(rate, freq_->value() * 1e6, false);
         rxBtn_->setText("Stop HackRF Receiving");
         updateInputUi();
@@ -1231,6 +1406,7 @@ void MainWindow::startRx() {
         activeInput_ = InputSource::SatDump;
         satDumpReceiver_->start({host, quint16(satDumpPort_->value()), satDumpDevice_->value(), rate,
                                  frequency, shift, dcBlocking});
+        startDcp();
         if (recordBtn_ && recordBtn_->isChecked()) startIqRecording(rate, frequency, false);
         rxBtn_->setText(QStringLiteral("Stop SatDump Receiving"));
         updateInputUi();
@@ -1253,6 +1429,7 @@ void MainWindow::startRx() {
         }, Qt::BlockingQueuedConnection);
         airspyConnected_ = false;
         activeInput_ = InputSource::Airspy;
+        startDcp();
         airspyReceiver_->start({frequency, rate, shift, airspyGain_->value(),
                                 airspyMode_->currentIndex() == 1, airspyBias_->isChecked(), dcBlocking});
         rxBtn_->setText(QStringLiteral("Stop Airspy Receiving"));
@@ -1262,45 +1439,40 @@ void MainWindow::startRx() {
     }
 
     if (requested == InputSource::B210) {
-        const auto serial = b210Serial_->text().trimmed();
-        const double rate = sampleRateHz();
-        const double shift = frequencyShiftHz();
-        if (!serial.isEmpty() && !QRegularExpression(QStringLiteral("^[A-Za-z0-9_-]+$")).match(serial).hasMatch()) {
-            updateStatus(QStringLiteral("Enter a valid USRP serial number, or leave it empty for automatic selection."));
+        UhdReceiver::Parameters parameters{
+            .frequencyHz = freq_->value() * 1e6,
+            .sampleRate = sampleRateHz(),
+            .bandwidthHz = rfBandwidthHz(),
+            .gainDb = gain_->value(),
+            .frequencyShiftHz = frequencyShiftHz(),
+            .serial = {},
+            .secondChannel = false,
+            .sharedAntenna = false,
+            .eightBitWire = false,
+            .dcBlocking = dcBlocking,
+        };
+        const QString error = b210Options_->readAndSave(parameters);
+        if (!error.isEmpty()) {
+            updateStatus(error);
             return;
         }
-        if (rate < 200000.0 || rate > 61440000.0 || std::abs(shift) >= 0.45 * rate) {
-            updateStatus(QStringLiteral("Choose 0.2 to 61.44 MS/s and a frequency shift within ±45% of the sample rate."));
-            return;
-        }
-        const int channel = b210Channel_->currentIndex();
-        const int antenna = b210Antenna_->currentIndex();
-        const int wire = b210Wire_->currentIndex();
-        QSettings settings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"));
-        settings.beginGroup(QStringLiteral("b210"));
-        settings.setValue(QStringLiteral("serial"), serial);
-        settings.setValue(QStringLiteral("channel"), channel);
-        settings.setValue(QStringLiteral("antenna"), antenna);
-        settings.setValue(QStringLiteral("wire"), wire);
-        settings.endGroup();
         // Keep USB capture moving if the decoder falls behind.
         decoder_->setIngressBackpressureEnabled(false);
-        QMetaObject::invokeMethod(decoder_.get(), [this, channel] {
-            decoder_->setSourceLabel(channel == 0 ? QStringLiteral("USRP B210 RX A") : QStringLiteral("USRP B210 RX B"));
+        QMetaObject::invokeMethod(decoder_.get(), [this, secondChannel = parameters.secondChannel] {
+            decoder_->setSourceLabel(secondChannel ? QStringLiteral("USRP B210 RX B") : QStringLiteral("USRP B210 RX A"));
         }, Qt::QueuedConnection);
         activeInput_ = InputSource::B210;
-        b210Receiver_->start({freq_->value() * 1e6, rate, rfBandwidthHz(), gain_->value(), shift,
-                              serial, channel == 1, antenna == 1, wire == 1, dcBlocking});
+        b210Receiver_->start(parameters);
+        startDcp();
         rxBtn_->setText(QStringLiteral("Stop USRP Receiving"));
         setConnState(QStringLiteral("USRP B210: opening"), QStringLiteral("warn"));
         updateInputUi();
         return;
     }
 
-    // Keep Pluto ingress bounded just like WAV playback. If DSP briefly falls
-    // behind, let the receiver thread wait for the decoder instead of allowing
-    // an ever-growing queue to turn live demodulation into delayed playback.
-    if (decoder_) decoder_->setIngressBackpressureEnabled(true);
+    // Keep draining the hardware during DSP stalls. The bounded decoder queue
+    // can shed old work without interrupting Pluto capture or IQ recording.
+    if (decoder_) decoder_->setIngressBackpressureEnabled(false);
     const bool plutoUsb = inputSource_ && inputSource_->currentIndex() == static_cast<int>(InputSource::PlutoUsb);
     QMetaObject::invokeMethod(decoder_.get(), [this, plutoUsb] {
         decoder_->setSourceLabel(plutoUsb ? QStringLiteral("PlutoSDR USB") : QStringLiteral("PlutoSDR IP"));
@@ -1348,6 +1520,7 @@ void MainWindow::startRx() {
         return;
     }
     activeInput_ = plutoUsb ? InputSource::PlutoUsb : InputSource::Pluto;
+    startDcp();
     if (recordBtn_ && recordBtn_->isChecked()) startIqRecording(sr, freqHz, false);
     rxBtn_->setText("Stop Receiving");
     updateInputUi();
@@ -1455,7 +1628,10 @@ void MainWindow::finishRx(bool inputFinished) {
         if (selectedSatelliteName_ == QStringLiteral("GK-2A HRIT")) hritShowOnFinalize_ = true;
         QMetaObject::invokeMethod(decoder_.get(), [this, quitAfterDecode, source] {
             decoder_->setEnabled(false);
-            if (source == InputSource::File) decoder_->setMeteorRecordingStart({});
+            if (source == InputSource::File) {
+                decoder_->setMeteorRecordingStart({});
+                decoder_->setFy4bFileRecovery(false);
+            }
             if (quitAfterDecode) {
                 nadirstation::log::write(QStringLiteral("Diagnostic WAV decode finalized; closing runner."));
                 QMetaObject::invokeMethod(this, [] { QCoreApplication::quit(); }, Qt::QueuedConnection);
@@ -1476,6 +1652,10 @@ void MainWindow::finishRx(bool inputFinished) {
 // from the width of the signal in it). Returns a note for the status bar; empty when nothing changed.
 QString MainWindow::selectSatelliteForFile(const QString& path) {
     QString note;
+    if (QFileInfo(path).fileName().contains(QStringLiteral("EWAIB"), Qt::CaseInsensitive)) {
+        selectSatelliteByName(QStringLiteral("FY-4A EWAIB"));
+        return QStringLiteral(" · FY-4A EWAIB selected from the recording name");
+    }
     // Recorders commonly put the centre frequency in the name ("..._1693000000Hz.cs8").
     // When it is GK-2A's or ELEKTRO-L's, that satellite is selected, since the decoder chain
     // (and for ELEKTRO the whole demodulator) depends on it; FY-2G and FY-2H share 1687.5 MHz,
@@ -1485,14 +1665,22 @@ QString MainWindow::selectSatelliteForFile(const QString& path) {
     const auto fm = freqRx.match(QFileInfo(path).fileName());
     if (fm.hasMatch()) {
         const double mhz = fm.captured(1).isEmpty() ? fm.captured(2).toDouble() : fm.captured(1).toDouble() / 1e6;
+        if (selectedSatelliteName_ == QStringLiteral("FY-4A EWAIB") && std::abs(mhz - 1697.0) < 0.3) return {};
         if (satelliteSelector_ && (std::abs(mhz - 137.9) < 0.09 || std::abs(mhz - 137.1) < 0.09)) {
             const int id = mhz > 137.5 ? 22 : 23;
             const int index = satelliteSelector_->findData(id);
             if (index >= 0) satelliteSelector_->setCurrentIndex(index);
             return QStringLiteral(" · %1 MHz in the name, satellite set to METEOR LRPT").arg(mhz, 0, 'f', 3);
         }
+        if ((mhz >= 1696.80 && mhz <= 1696.92) ||
+            (selectedSatelliteName_ == QStringLiteral("International DCP") && std::abs(mhz - 1697.0) <= 1.0)) {
+            selectSatelliteByName(QStringLiteral("International DCP"));
+            if (freq_) freq_->setValue(mhz);
+            return QStringLiteral(" · %1 MHz in the name, International DCP scan selected").arg(mhz, 0, 'f', 3);
+        }
         QString sat;
-        if (std::fabs(mhz - 1693.0) < 0.3) sat = QStringLiteral("ELEKTRO-L GGAK");
+        if (std::fabs(mhz - nadirstation::aws::kFrequencyMHz) < 0.15) sat = QStringLiteral("AWS PFM");
+        else if (std::fabs(mhz - 1693.0) < 0.3) sat = QStringLiteral("ELEKTRO-L GGAK");
         else if (std::fabs(mhz - 1691.0) < 0.3) {
             // LRIT and HRIT share 1691 MHz. The width of the signal itself decides when it can be measured: LRIT occupies
             // about 0.3 MHz and HRIT about 1.15 MHz, whatever rate the recording was made at
@@ -1635,10 +1823,14 @@ void MainWindow::updateInputUi() {
     if (wavBrowse_) wavBrowse_->setEnabled(wav && !running);
     if (wavSpeed_) wavSpeed_->setEnabled(wav);
     if (wavRange_) wavRange_->setEnabled(wav);
+    if (wavFy4bRecovery_) {
+        wavFy4bRecovery_->setVisible(wav && selectedSatelliteName_ == QStringLiteral("FY-4B HRIT"));
+        wavFy4bRecovery_->setEnabled(!running);
+    }
     if (freq_) freq_->setEnabled(!wav && !((b210 || airspy) && running));
     if (gain_) {
         gain_->setEnabled(!wav && !hackrf && !remote && !airspy);
-        gain_->setRange(b210 ? 0.0 : -30.0, b210 ? 76.0 : 73.0);
+        gain_->setRange(b210 ? UhdReceiver::Limits::minGainDb : -30.0, b210 ? UhdReceiver::Limits::maxGainDb : 73.0);
     }
     if (dcBlocking_) dcBlocking_->setEnabled(!running);
     // For a raw I/Q file the Sample Rate box is the fallback rate, so it stays usable.
@@ -1712,7 +1904,13 @@ void MainWindow::startDecode() {
     const float pll = pllBandwidth_ ? pllBandwidth_->currentText().toFloat() : 0.02f;
     const bool saveFrames = QSettings(QStringLiteral("AGcov"), QStringLiteral("NadirStation"))
         .value(QStringLiteral("record/decodedFrames"), false).toBool();
-    QMetaObject::invokeMethod(decoder_.get(), [this, alpha, pll, saveFrames] {
+    const double dcpCenter = freq_ ? freq_->value() * 1e6 : 0.0;
+    if (selectedSatelliteName_ == QStringLiteral("International DCP") && dcpPage_) dcpPage_->setCenter(dcpCenter);
+    const bool recovery = activeInput_ == InputSource::File && selectedSatelliteName_ == QStringLiteral("FY-4B HRIT") &&
+                          wavFy4bRecovery_ && wavFy4bRecovery_->isChecked();
+    QMetaObject::invokeMethod(decoder_.get(), [this, alpha, pll, saveFrames, dcpCenter, recovery] {
+        decoder_->setFy4bFileRecovery(recovery);
+        decoder_->setDcpCenterHz(dcpCenter);
         decoder_->setFrameExport(saveFrames);
         decoder_->setDemodParameters(alpha, pll);
         nadirstation::log::write(QStringLiteral("Demod parameters RRC alpha=%1 PLL bandwidth=%2")

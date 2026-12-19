@@ -13,6 +13,7 @@
 #include "gvardecoder.h"
 #include "gvardoc.h"
 #include "gvarimage.h"
+#include "taskpool.h"
 #include <QImage>
 #include <QString>
 #include <QStringList>
@@ -103,7 +104,8 @@ private:
 
     dsp::PskDemod demod_;
     std::vector<std::complex<float>> pendingFront_;   // filtered samples of the previous block, for the loop stage
-    std::future<void> deframeJob_;                      // block sync of the block before (pipeline stage 3)
+    SingleWorker frontWorker_;                        // filter stage worker (pipeline stage 1)
+    SingleWorker deframeWorker_;                      // block sync worker (pipeline stage 3)
     void handleSymbols(const std::vector<std::complex<float>>& symbols);
     Deframer deframer_;
     bool configured_ = false;

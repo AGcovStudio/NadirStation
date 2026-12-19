@@ -43,7 +43,7 @@ void NadirStationDecoder::publishGvarTelemetry(bool force) {
 void NadirStationDecoder::finalizeGvarObservation() {
     if (!gvar_) return;
     gvar_->finish();
-    publishGvarUpdates();
+    if (!hritDspRunningNow()) publishGvarUpdates();
     publishGvarTelemetry(true);
 }
 
@@ -59,7 +59,7 @@ void NadirStationDecoder::processGvarSamples(const std::vector<std::complex<floa
     const auto demod = gvar_->process(iq);
     carrierOffsetHz_ = demod.carrierOffsetHz;
     publishConstellation(demod.symbols);
-    publishGvarUpdates();
+    if (!hritDspRunningNow()) publishGvarUpdates();
     publishGvarTelemetry(false);
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     if (lastStatsEmitMs_ == 0 || now - lastStatsEmitMs_ >= 200) {

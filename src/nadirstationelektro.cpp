@@ -6,7 +6,7 @@
 //         -> HritDecoder with offset pairing (8 I/Q mappings) on its own thread
 //   both  -> RS-checked CADUs -> LritFileAssembler (loss tolerant) -> elektro::XritProducts
 //
-// Checked on off-air recordings (2026-11-14 LRIT at 3 MS/s and 2026-11-15 HRIT
+// Checked on the user's recordings (2026-11-14 LRIT at 3 MS/s and 2026-11-15 HRIT
 // at 5 MS/s): every CADU in lock passed Reed-Solomon. The HRIT link pairs I_k with Q_(k-1)
 // (mapping 4), the LRIT link needs no G2 inversion.
 #include "nadirstationdecoder.h"
@@ -39,7 +39,7 @@ void NadirStationDecoder::finalizeElektro() {
         if (elektroProducts_) elektroProducts_->submit(std::move(file), outputRoot_);
     }
     if (elektroProducts_) elektroProducts_->finalize();
-    publishElektro();
+    if (!hritDspRunningNow()) publishElektro();
     const auto& stats = isElektroHrit() ? elektroHrit_.stats() : elektroLrit_.stats();
     nadirstation::log::write(QStringLiteral("ELEKTRO-L %1 finished: RS ok %2 / sync %3, corrected %4, packets %5, files %6, image segments %7, fill %8, CRC fail %9")
         .arg(isElektroHrit() ? QStringLiteral("HRIT") : QStringLiteral("LRIT"))
@@ -100,7 +100,7 @@ void NadirStationDecoder::processElektroSamples(const std::vector<std::complex<f
         elektroSnrY1_ = std::isfinite(y1) ? y1 : 0.0;
         elektroSnrY2_ = std::isfinite(y2) ? y2 : 0.0;
     }
-    publishElektro();
+    if (!hritDspRunningNow()) publishElektro();
     elektroCheckLock((hrit ? elektroHrit_.stats() : elektroLrit_.stats()).cadusWithGoodRs);
 
     const qint64 now = QDateTime::currentMSecsSinceEpoch();

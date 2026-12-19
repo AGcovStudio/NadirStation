@@ -60,3 +60,7 @@ an independent implementation, not SatDump source code.
 
 Imagery and data received with this software belong to their operators: CMA/NSMC (FY-2),
 KMA (GK-2A), Roshydromet (ELEKTRO-L, METEOR-M), NOAA (GOES) and EUMETSAT (MetOp).
+
+## DecBGAN
+
+The optional Inmarsat backend includes DecBGAN-deprecated (MIT, copyright 2026 Arclamp). See [LICENSE](resources/inmarsat/DecBGAN/LICENSE), [NOTICE](resources/inmarsat/DecBGAN/NOTICE) and [source revision](resources/inmarsat/DecBGAN/SOURCE.txt). ETSI Annex C tables are obtained separately.

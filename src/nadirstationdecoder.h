@@ -10,6 +10,10 @@
 #include "elektroxrit.h"
 #include "polarhrpt.h"
 #include "meteorlrpt.h"
+#include "awsdecoder.h"
+#include "dcpqt.h"
+#include "ewaibqt.h"
+#include <QSet>
 #include <QFile>
 #include "polarinstruments.h"
 #include <QObject>
@@ -70,7 +74,6 @@ public:
     void setSymbolRate(double symbolRate);
     double symbolRate() const { return symbolRate_; }
     void setIngressBackpressureEnabled(bool enabled);
-    void setMeteorRecordingStart(const QDateTime& utc) { meteorRecordingStart_ = utc; }
     void setSourceLabel(const QString& label) { sourceLabel_ = label; }
     // Which spacecraft the operator selected. The decoder needs it to place its
     // products under a per-spacecraft folder: a timestamp alone does not say
@@ -78,6 +81,9 @@ public:
     // directory makes the provenance of every file a guess.
     void setSatelliteName(const QString& name) { satelliteName_ = name; }
     bool enabled() const { return enabled_.load(); }
+    void setMeteorRecordingStart(const QDateTime& utc) { meteorRecordingStart_ = utc; }
+    void setFy4bFileRecovery(bool enabled);
+    void setDcpCenterHz(double hz) { dcpCenterHz_ = hz; }
 
 public slots:
     // Fast ingress: this slot only enqueues IQ and returns immediately. It is
@@ -97,6 +103,10 @@ signals:
     // ELEKTRO-L GGAK: every frame received in this block (224 bytes each, ASM included, checksum
     // not yet filtered), and the receiver state for the GGAK page.
     void ggakFrames(const QByteArray& frames);
+    void dcpReset();
+    void dcpUpdate(const DcpUpdatePtr& update);
+    void ewaibReset();
+    void ewaibUpdate(const EwaibUpdatePtr& update);
     void ggakStatus(int syncState, double carrierOffsetHz, double carrierToNoiseDb, bool carrierFound,
                     double snrDb, qulonglong goodFrames, qulonglong badFrames, const QString& outputDir);
     void demodSnrMetricsReady(float snr, float peak, float average);
@@ -378,6 +388,8 @@ private:
     nadirstation::gk2a::LritFileAssembler gk2aLritAssembler_;
 
     // ELEKTRO-L GGAK service (selected by satellite name). Independent of the FY-2 / GK-2A chain.
+    bool isDcp() const { return satelliteName_ == QStringLiteral("International DCP"); }
+    bool isEwaib() const { return satelliteName_ == QStringLiteral("FY-4A EWAIB"); }
     bool isGgak() const { return satelliteName_.contains(QStringLiteral("GGAK"), Qt::CaseInsensitive); }
 
     // ELEKTRO-L LRIT (BPSK 294 ksym/s) and HRIT (OQPSK 1.15 Msym/s), both at 1691 MHz. Link as
@@ -420,6 +432,18 @@ private:
     bool isMeteorHrpt() const { return satelliteName_.startsWith(QStringLiteral("METEOR"), Qt::CaseInsensitive); }
     bool isPolar() const { return isMetop() || isMeteorHrpt(); }
     void configurePolar();
+    bool isAws() const { return satelliteName_ == QStringLiteral("AWS PFM"); }
+    void beginAws();
+    void processAwsSamples(const std::vector<std::complex<float>>& iq);
+    void takeAwsFrame(std::span<const std::uint8_t> frame);
+    void finishAws();
+    nadirstation::aws::Decoder awsDecoder_;
+    nadirstation::aws::Packets awsPackets_;
+    QFile awsCadu_, awsDirect_, awsDump_;
+    QString awsDirectory_;
+    std::uint64_t awsScience_ = 0, awsNav_ = 0;
+    double awsMoment2_ = 0.0, awsMoment4_ = 0.0;
+    bool awsOutputError_ = false;
     void resetPolar();
     void processPolarSamples(const std::vector<std::complex<float>>& iq);
     void finalizePolarPass(const QString& why);
@@ -444,6 +468,34 @@ private:
     double meteorLastSyncMs_ = 0.0;
     void processGgakSamples(const std::vector<std::complex<float>>& iq);
     void resetGgak();
+    void resetDcp();
+    void resetEwaib();
+    void publishEwaib(nadirstation::ewaib::Update update, bool final = false);
+    nadirstation::ewaib::Decoder ewaib_;
+    QString ewaibDir_;
+    QSet<QString> ewaibArchived_;
+    qint64 ewaibLastUiMs_ = 0;
+    float ewaibPeak_ = 0.0f;
+    struct EwaibLinkStats {
+        std::uint64_t headers = 0, packets = 0, crcFailures = 0, files = 0, fileFailures = 0;
+        double offsetHz = 0;
+        bool locked = false;
+    } ewaibLinkStats_;
+    void processDcpSamples(const std::vector<std::complex<float>>& iq);
+    void publishDcp(nadirstation::dcp::Update update, bool final = false);
+    void archiveDcp(const nadirstation::dcp::Report& report, std::uint64_t index);
+    struct DcpEntry {
+        nadirstation::dcp::Report report;
+        std::uint64_t index;
+    };
+    nadirstation::dcp::Decoder dcp_;
+    std::deque<DcpEntry> dcpEntries_;
+    std::uint64_t dcpReportIndex_ = 0;
+    double dcpCenterHz_ = 0;
+    qint64 dcpLastUiMs_ = 0;
+    QString dcpDir_;
+    std::vector<nadirstation::dcp::Carrier> dcpCarriers_;
+    bool dcpCarriersPending_ = false;
     void storeGgakFrame(const nadirstation::ggak::Frame& frame);
     nadirstation::ggak::Demodulator ggakDemod_;
     double ggakRateScaleLogged_ = 1.0;   // last sample-rate correction reported to the log
@@ -532,9 +584,11 @@ private:
     uint64_t goesSdLastSyncs_ = 0;
     qint64 goesSdLastSyncMs_ = 0;
     // FY-4C HRIT (DVB-S2 8PSK 3/4): 4.3 MSym/s at 1679.000 MHz or 5.7 MSym/s at 1680.000 MHz, fy4hrit.h
-    bool isFy4Hrit() const { return std::fabs(symbolRate_-4300000.0)<1.0 || std::fabs(symbolRate_-5700000.0)<1.0 || isFy4bHrit(); }
-    bool isFy4bHrit() const { return std::fabs(symbolRate_-6000000.0)<1.0; }   // FY-4B HRIT-II, QPSK 8/9
+    bool isFy4Hrit() const { return !isDcp() && (std::fabs(symbolRate_-4300000.0)<1.0 || std::fabs(symbolRate_-5700000.0)<1.0 || isFy4bHrit()); }
+    bool isFy4bHrit() const { return !isDcp() && std::fabs(symbolRate_-6000000.0)<1.0; }   // FY-4B HRIT-II, QPSK 8/9
     std::unique_ptr<nadirstation::fy4hrit::IEngine> fy4_;
+    bool fy4bFileRecovery_ = false;
+    bool fy4bRecoveryEngine_ = false;
     void processFy4Samples(const std::vector<std::complex<float>>& iq);
     void publishFy4Updates();
     void finalizeFy4Observation();

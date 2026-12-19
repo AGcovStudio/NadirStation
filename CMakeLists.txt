@@ -78,6 +78,9 @@ set(SOURCES
     src/satdumpreceiver.cpp
     src/uhdreceiver.cpp
     src/uhdreceiver.h
+    src/b210options.cpp src/b210options.h
+    src/dcppage.cpp src/dcppage.h src/ewaibpage.cpp src/ewaibpage.h
+    src/inmarsatpage.cpp src/inmarsatpage.h
     src/wavreceiver.cpp
     src/nadirstationdecoder.cpp
     src/imageproducts.cpp
@@ -430,7 +433,7 @@ add_executable(NadirStation_LiveProbe
     src/des.cpp src/des.h
     src/runtime_logger.cpp)
 target_include_directories(NadirStation_LiveProbe PRIVATE src)
-target_link_libraries(NadirStation_LiveProbe PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4)
+target_link_libraries(NadirStation_LiveProbe PRIVATE Qt6::Core Qt6::Network Qt6::Gui Qt6::Widgets nadirstation_sgp4)
 if(TARGET PkgConfig::PLUTO_IIO)
     target_link_libraries(NadirStation_LiveProbe PRIVATE PkgConfig::PLUTO_IIO)
     target_compile_definitions(NadirStation_LiveProbe PRIVATE NADIRSTATION_HAS_LIBIIO=1)
@@ -456,7 +459,7 @@ add_executable(NadirStation_GgakProbe
     src/des.cpp src/des.h
     src/runtime_logger.cpp)
 target_include_directories(NadirStation_GgakProbe PRIVATE src)
-target_link_libraries(NadirStation_GgakProbe PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets nadirstation_sgp4)
+target_link_libraries(NadirStation_GgakProbe PRIVATE Qt6::Core Qt6::Network Qt6::Gui Qt6::Widgets nadirstation_sgp4)
 if(TARGET PkgConfig::PLUTO_IIO)
     target_link_libraries(NadirStation_GgakProbe PRIVATE PkgConfig::PLUTO_IIO)
     target_compile_definitions(NadirStation_GgakProbe PRIVATE NADIRSTATION_HAS_LIBIIO=1)
@@ -469,7 +472,7 @@ endif()
 # Records IQ from the PlutoSDR through the application's PlutoReceiver (for offline analysis).
 add_executable(NadirStation_PlutoCapture tools/pluto_capture.cpp src/plutoreceiver.cpp src/plutoreceiver.h src/dsp.cpp src/dsp.h)
 target_include_directories(NadirStation_PlutoCapture PRIVATE src)
-target_link_libraries(NadirStation_PlutoCapture PRIVATE Qt6::Core)
+target_link_libraries(NadirStation_PlutoCapture PRIVATE Qt6::Core Qt6::Network)
 if(TARGET PkgConfig::PLUTO_IIO)
     target_link_libraries(NadirStation_PlutoCapture PRIVATE PkgConfig::PLUTO_IIO)
     target_compile_definitions(NadirStation_PlutoCapture PRIVATE NADIRSTATION_HAS_LIBIIO=1)
@@ -595,6 +598,7 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
     endforeach()
 endif()
 add_library(nadir_fy4 STATIC
+    src/fy4brecovery.cpp src/fy4brecovery.h src/fy4bbch.h src/fy4fft.h src/fy4fill.h
     src/fy4hrit.cpp src/fy4hrit.h src/fy4hrit_ldpc34.inc
     src/fy4bhrit.cpp src/fy4bhrit.h src/fy4bhrit_ldpc89.inc)
 target_link_libraries(nadir_fy4 PUBLIC Qt6::Core)
@@ -605,6 +609,9 @@ get_property(nadir_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
 foreach(nadir_target IN LISTS nadir_targets)
     get_target_property(nadir_sources ${nadir_target} SOURCES)
     if("src/nadirstationdecoder.cpp" IN_LIST nadir_sources)
+        target_sources(${nadir_target} PRIVATE src/awsdecoder.cpp src/awsdecoder.h src/nadirstationaws.cpp
+            src/dcp.cpp src/dcp.h src/dcpqt.h src/nadirstationdcp.cpp
+            src/ewaib.cpp src/ewaib.h src/ewaibqt.h src/nadirstationewaib.cpp)
         target_sources(${nadir_target} PRIVATE src/nadirstationhrit.cpp
             src/gvarengine.cpp src/nadirstationgvar.cpp src/goessd.cpp src/goessd.h src/nadirstationgoessd.cpp src/nadirstationelektro.cpp src/nadirstationdiag.cpp src/pipelinediag.h
             src/polarhrpt.cpp src/polarhrpt.h src/meteorlrpt.cpp src/meteorlrpt.h src/nadirstationframes.cpp src/polarinstruments.cpp src/polarinstruments.h src/ascatl2.cpp src/ascatl2.h src/geomap.cpp src/geomap.h src/metopmaps.cpp src/nadirstationpolar.cpp src/snrmeter.h

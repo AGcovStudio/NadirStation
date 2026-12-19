@@ -15,7 +15,7 @@
 //                 6 channels x 1572 pixels x 10 bit, packed four pixels in five bytes, channel c of
 //                 group g at byte 50 + 30 g + 5 c; hour/minute/second (Moscow time) at bytes 8..10.
 //
-// Both layouts were checked against SatDump's output for our MetOp-B (2026-08-21) and
+// Both layouts were checked against SatDump's output for the user's MetOp-B (2026-08-21) and
 // METEOR-M2-4 (2026-08-27) passes: the AVHRR and MSU-MR channel images agree pixel for pixel.
 //
 // Soft decisions. MetOp: 8-bit soft symbols into the Viterbi decoder (the GK-2A HRIT path), with
