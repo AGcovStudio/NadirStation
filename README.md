@@ -2,7 +2,7 @@
 
 **Meteorological satellite reception and processing station**
 
-By AGcov (BI2QYN) · Version 2.2.3 · [AGPL-3.0](LICENSE)
+By AGcov (BI2QYN) · Version 2.2.4 · [AGPL-3.0](LICENSE)
 
 NADIR Station takes baseband from an SDR or recording on Windows and GNU/Linux. It demodulates the signal, synchronises and corrects frames, then produces imagery and Level-1 and Level-2 products.
 
@@ -32,6 +32,12 @@ NADIR Station takes baseband from an SDR or recording on Windows and GNU/Linux. 
 - Enable **Save decoded frames (CADU or native format)** in Settings to save `frames.cadu` for CCSDS downlinks or protocol-specific binary files for other downlinks.
 - The Decoder page displays stage health, the loss funnel, scope traces and a status timeline.
 - Logs and default images use `NadirStationDATA`. The image output location can be changed in Settings.
+
+### Plan
+
+In **Planning → Plan**, choose the receiver and click **ELEKTRO-L preset** or add individual rules. **Display time** follows the computer by default and can be changed to UTC or a city. **Rule time zone** controls when the entire schedule runs. The ELEKTRO-L preset uses UTC with a three-hour cycle, starting with HRIT at 00:00 and LRIT at 00:30, repeated eight times daily. Each window defines when the receiver listens. Actual transmissions can vary.
+
+Use **Save rule** for edits and **Start plan** to arm the schedule. Keep the application open and the computer awake. On restart, the saved plan is paused. A stopped receiver pauses automation. Check Live and restart the plan after resolving a device fault.
 
 ### METEOR-M HRPT
 

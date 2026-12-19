@@ -31,7 +31,7 @@
 
 namespace {
 // Stack positions, in the order the constructor adds the pages.
-enum Page { Live = 0, Images = 1, AddData = 2, System = 3, Telemetry = 4, Settings = 5, Ggak = 6, Globe = 7, Passes = 8, Decoder = 9, Fy4Packets = 10, Cadu = 11 };
+enum Page { Live = 0, Images = 1, AddData = 2, System = 3, Telemetry = 4, Settings = 5, Ggak = 6, Globe = 7, Passes = 8, Decoder = 9, Fy4Packets = 10, Cadu = 11, Plan = 12 };
 }
 
 QWidget* MainWindow::makeNavRail() {
@@ -87,6 +87,7 @@ QWidget* MainWindow::makeNavRail() {
     item(QStringLiteral("Spacecraft telemetry"), Telemetry, QStringLiteral("FY-2 DOC, MANAM and calibration; GOES GVAR block 0"));
     item(QStringLiteral("GGAK && space weather"), Ggak, QStringLiteral("ELEKTRO-L heliogeophysical telemetry and the space-weather view"));
     group(QStringLiteral("Planning"));
+    item(QStringLiteral("Plan"), Plan, QStringLiteral("Schedule receiver and decoder changes"));
     item(QStringLiteral("Passes"), Passes, QStringLiteral("Orbit prediction: pass table, sky plot, ground track, live az/el/Doppler"));
     group(QStringLiteral("Station"));
     item(QStringLiteral("System"), System, QStringLiteral("CPU, memory, disk and receiver status"));
@@ -289,6 +290,7 @@ void MainWindow::showPageByName(const QString& name) {
     else if (key.startsWith(QStringLiteral("set"))) index = Settings;
     else if (key.startsWith(QStringLiteral("ggak"))) index = Ggak;
     else if (key.startsWith(QStringLiteral("globe"))) index = Globe;
+    else if (key == QStringLiteral("plan")) index = Plan;
     else if (key.startsWith(QStringLiteral("pass")) || key.startsWith(QStringLiteral("orbit"))) index = Passes;
     else if (key.startsWith(QStringLiteral("dec")) || key.startsWith(QStringLiteral("pipe"))) index = Decoder;
     else if (key.startsWith(QStringLiteral("cadu"))) index = Cadu;

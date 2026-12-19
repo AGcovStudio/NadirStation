@@ -1,5 +1,6 @@
 // Main window: construction, satellite selection, receiving and decoding control.
 #include "mainwindow.h"
+#include "planpage.h"
 #include "cadupage.h"
 #include "datapaths.h"
 #include "snrtrend.h"
@@ -483,6 +484,36 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
 
     makeMenus();
     if (startupProgress) startupProgress(QStringLiteral("Restoring the last session…"), 0.92);
+    auto* plan = new PlanPage(satelliteSelector_, inputSource_);
+    stack_->addWidget(plan);
+    plan->hardwareReady = [this] { return receiver_->readyToStart(); };
+    plan->available = [this] {
+        return activeInput_ == InputSource::None && !decoder_->enabled() &&
+               !(scheduledStart_ && scheduledStart_->isActive()) &&
+               !(scheduledStop_ && scheduledStop_->isActive());
+    };
+    plan->owns = [this](int satellite, int source) {
+        return int(activeInput_) == source && satelliteSelector_->currentData().toInt() == satellite &&
+               decodeBtn_->text() == QStringLiteral("Stop Decode");
+    };
+    plan->start = [this](int satellite, int source) {
+        const int index = satelliteSelector_->findData(satellite);
+        if (index < 0 || activeInput_ != InputSource::None) return false;
+        inputSource_->setCurrentIndex(source);
+        if (satelliteSelector_->currentIndex() == index) applySatelliteSelection();
+        else satelliteSelector_->setCurrentIndex(index);
+        startRx();
+        if (int(activeInput_) != source) return false;
+        if (decodeBtn_->text() != QStringLiteral("Stop Decode")) startDecode();
+        return true;
+    };
+    plan->stop = [this, plan] {
+        stopRx();
+        // finishRx posts the decoder's drain and finalization first.
+        QMetaObject::invokeMethod(decoder_.get(), [plan] {
+            QMetaObject::invokeMethod(plan, [plan] { plan->drained(); }, Qt::QueuedConnection);
+        }, Qt::QueuedConnection);
+    };
     restoreUiState();
     statusBar()->showMessage(QStringLiteral("Ready"), 4000);
 
