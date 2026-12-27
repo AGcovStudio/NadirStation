@@ -25,6 +25,7 @@ foreach ($name in $dllNames) {
     $file = Join-Path $resolvedBuild $name
     if (Test-Path -LiteralPath $file -PathType Leaf) { Copy-Item -LiteralPath $file -Destination $stage }
 }
+& (Join-Path $PSScriptRoot 'deploy-airspy.ps1') -Build $resolvedBuild -Stage $stage
 foreach ($dir in 'platforms','styles','imageformats','iconengines','generic','networkinformation','tls') {
     $source = Join-Path $resolvedBuild $dir
     if (!(Test-Path -LiteralPath $source -PathType Container)) { continue }

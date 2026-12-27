@@ -76,7 +76,9 @@ For MetOp, open the exported `MetOp_Observation.json` through **Images → Impor
 
 Connect the R2 by USB, select **Airspy R2 (USB)** in **Live → Input**, and choose a satellite. Standard R2 rates are 2.5 and 10 MS/s. NADIR Station reads the rates reported by the device and offers **Manual** for entering a supported rate. Use **Linearity** or **Sensitivity** with the Airspy gain index (0–21). Enable the bias tee only for equipment designed to take antenna power.
 
-On Windows, use the WinUSB driver and a 64-bit [Airspy runtime](https://github.com/airspy/airspyone_host/releases). Put the runtime and its dependencies in a directory named `drivers/airspy` beside the executable, or set `NADIRSTATION_AIRSPY_DLL` to the full path of `airspy.dll`. An existing x64 SatDump installation can provide the runtime by pointing that variable at its `airspy.dll`. On Linux, install libairspy and its USB permissions rules.
+The refreshed Windows installer includes the Airspy runtime. Use WinUSB and the Microsoft Visual C++ x64 runtime. Keep the bundled libusb beside the executable because libiio loads it before Airspy.
+
+For Windows source builds, set `NADIR_AIRSPY_RUNTIME` to the folder containing the tested x64 SatDump runtime (airspy.dll, pthreadVC3.dll and libusb-1.0.dll) before running build_windows.bat. The installer requires the exact file hashes listed in installer/deploy-airspy.ps1. For custom builds use a compatible 64-bit [Airspy runtime](https://github.com/airspy/airspyone_host/releases). Put the runtime and its dependencies in a directory named `drivers/airspy` beside the executable, or set `NADIRSTATION_AIRSPY_DLL` to the full path of `airspy.dll`. An existing x64 SatDump installation can provide the runtime by pointing that variable at its `airspy.dll`. On Linux, install libairspy and its USB permissions rules.
 
 ### USRP B210
 

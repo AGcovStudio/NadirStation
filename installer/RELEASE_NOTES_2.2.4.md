@@ -1,5 +1,9 @@
 ## NADIR Station 2.2.4
 
+### Airspy R2 startup fix
+
+The refreshed Windows installer includes the x64 Airspy runtime and a compatible libusb shared with PlutoSDR. An older libusb could prevent Airspy from loading even when Windows recognized the device. Close NADIR Station and run the new setup over your existing installation. Keep the WinUSB device driver. The version remains 2.2.4.
+
 ### Updated Windows installer and source
 
 The first 2.2.4 installer and source archive omitted features from the local build. Download the updated installer and run it over your existing installation. The version number stays at 2.2.4. Check the installer against the new SHA256SUMS.txt.

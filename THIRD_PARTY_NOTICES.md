@@ -21,6 +21,7 @@ switch), as its README in this repository notes.
 
 - **Qt 6**: used under the GNU LGPL v3. See https://www.qt.io/licensing.
   Windows builds deploy the Qt DLLs unmodified next to the executable.
+- **Airspy Windows runtime** from SatDump x64. Component sources and license notices are available from [libairspy](https://github.com/airspy/airspyone_host), [libusb](https://github.com/libusb/libusb) and [pthreads4w](https://sourceforge.net/projects/pthreads4w/). Runtime hashes are listed in installer/deploy-airspy.ps1.
 - **libiio** (optional, for ADALM-PLUTO): LGPL-2.1. Analog Devices, https://github.com/analogdevicesinc/libiio
 - **librtlsdr** (optional, loaded at run time from `rtlsdr.dll`): GPL-2.0-or-later. Not distributed with this source.
 

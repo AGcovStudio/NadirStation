@@ -74,6 +74,7 @@ for %%F in (libstdc++-6.dll libgcc_s_seh-1.dll libwinpthread-1.dll) do copy /y "
 if exist "%BUILD%\libxml2-2.dll" copy /y "%BUILD%\libxml2-2.dll" "%BUILD%\libxml2.dll" >nul
 
 echo.
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0installer\deploy-airspy.ps1" -Build "%BUILD%" || goto :fail
 echo Build complete: %EXE%
 goto :end
 
